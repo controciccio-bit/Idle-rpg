@@ -1,0 +1,270 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Persistent RPG progression, hero stats, currencies, companions, astral talents, and claimed quests for a player.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the player."
+        },
+        "heroName": {
+          "type": "string",
+          "description": "Public hero display name chosen by the player (1-30 chars)."
+        },
+        "heroClass": {
+          "type": "string",
+          "enum": ["VANGUARD", "ARCANIST", "BERSERKER", "SHADOW", "PALADIN"],
+          "description": "Hero archetype class."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Main hero level (>= 1)."
+        },
+        "stage": {
+          "type": "integer",
+          "description": "Current combat stage (>= 1)."
+        },
+        "maxStage": {
+          "type": "integer",
+          "description": "Highest stage ever reached by the player (>= 1)."
+        },
+        "gold": {
+          "type": "integer",
+          "description": "Current gold coins (>= 0)."
+        },
+        "gems": {
+          "type": "integer",
+          "description": "Premium astral gems earned from bosses and quests (>= 0)."
+        },
+        "astralShards": {
+          "type": "integer",
+          "description": "Prestige currency granting permanent power bonuses (>= 0)."
+        },
+        "prestigeCount": {
+          "type": "integer",
+          "description": "Number of astral rebirths completed (>= 0)."
+        },
+        "tapDamageLevel": {
+          "type": "integer",
+          "description": "Hero active tap/sword mastery level (>= 1)."
+        },
+        "critChanceLevel": {
+          "type": "integer",
+          "description": "Hero critical strike mastery level (>= 0)."
+        },
+        "goldBonusLevel": {
+          "type": "integer",
+          "description": "Greed/gold multiplier mastery level (>= 0)."
+        },
+        "monstersSlain": {
+          "type": "integer",
+          "description": "Total monsters defeated (>= 0)."
+        },
+        "bossesSlain": {
+          "type": "integer",
+          "description": "Total bosses defeated (>= 0)."
+        },
+        "totalTaps": {
+          "type": "integer",
+          "description": "Total active combat taps performed (>= 0)."
+        },
+        "itemsForged": {
+          "type": "integer",
+          "description": "Total equipment relics forged (>= 0)."
+        },
+        "companions": {
+          "type": "object",
+          "description": "Map of companion IDs to their unlocked/upgrade levels."
+        },
+        "talents": {
+          "type": "object",
+          "description": "Map of astral prestige talent IDs to levels."
+        },
+        "claimedQuestIds": {
+          "type": "array",
+          "description": "List of claimed milestone quest IDs."
+        },
+        "lastActiveEpochMs": {
+          "type": "integer",
+          "description": "Last active timestamp in epoch milliseconds for offline earnings."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last cloud save (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "heroName",
+        "heroClass",
+        "level",
+        "stage",
+        "maxStage",
+        "gold",
+        "gems",
+        "astralShards",
+        "prestigeCount",
+        "tapDamageLevel",
+        "critChanceLevel",
+        "goldBonusLevel",
+        "monstersSlain",
+        "bossesSlain",
+        "totalTaps",
+        "itemsForged",
+        "companions",
+        "talents",
+        "claimedQuestIds",
+        "lastActiveEpochMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EquipmentItem": {
+      "title": "EquipmentItem",
+      "description": "An RPG equipment relic owned by the player in their inventory.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Relic display name."
+        },
+        "slot": {
+          "type": "string",
+          "enum": ["WEAPON", "ARMOR", "AMULET", "RING"],
+          "description": "Equipment slot."
+        },
+        "rarity": {
+          "type": "string",
+          "enum": ["COMMON", "RARE", "EPIC", "LEGENDARY"],
+          "description": "Relic rarity tier."
+        },
+        "upgradeLevel": {
+          "type": "integer",
+          "description": "Enhancement level (1-999)."
+        },
+        "atkBonus": {
+          "type": "integer",
+          "description": "Flat tap attack bonus."
+        },
+        "dpsMultiplierPct": {
+          "type": "integer",
+          "description": "Percentage boost to party DPS."
+        },
+        "critBonusPct": {
+          "type": "integer",
+          "description": "Percentage boost to critical chance."
+        },
+        "goldBonusPct": {
+          "type": "integer",
+          "description": "Percentage boost to gold drops."
+        },
+        "equipped": {
+          "type": "boolean",
+          "description": "Whether this item is currently equipped in its slot."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "slot",
+        "rarity",
+        "upgradeLevel",
+        "atkBonus",
+        "dpsMultiplierPct",
+        "critBonusPct",
+        "goldBonusPct",
+        "equipped",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public Hall of Fame entry displaying non-PII hero ranking stats.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the player."
+        },
+        "heroName": {
+          "type": "string",
+          "description": "Public hero nickname."
+        },
+        "heroClass": {
+          "type": "string",
+          "enum": ["VANGUARD", "ARCANIST", "BERSERKER", "SHADOW", "PALADIN"],
+          "description": "Public hero class."
+        },
+        "maxStage": {
+          "type": "integer",
+          "description": "Highest stage reached (>= 1)."
+        },
+        "totalPower": {
+          "type": "integer",
+          "description": "Computed total combat power (>= 0)."
+        },
+        "prestigeCount": {
+          "type": "integer",
+          "description": "Number of astral ascensions (>= 0)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "heroName",
+        "heroClass",
+        "maxStage",
+        "totalPower",
+        "prestigeCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Private RPG save profile owned by userId."
+    },
+    "/users/{userId}/equipment/{itemId}": {
+      "schema": { "$ref": "#/entities/EquipmentItem" },
+      "description": "User-owned RPG equipment relics."
+    },
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public Hall of Fame leaderboard entries keyed by userId."
+    }
+  }
+}

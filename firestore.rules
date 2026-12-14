@@ -1,0 +1,213 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidHeroClass(cls) {
+      return cls in ['VANGUARD', 'ARCANIST', 'BERSERKER', 'SHADOW', 'PALADIN'];
+    }
+
+    // --- VALIDATION HELPERS ---
+    function isValidPlayerProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.heroName is string &&
+             data.heroName.size() >= 1 &&
+             data.heroName.size() <= 30 &&
+             isValidHeroClass(data.heroClass) &&
+             data.level is int && data.level >= 1 &&
+             data.stage is int && data.stage >= 1 &&
+             data.maxStage is int && data.maxStage >= 1 &&
+             data.gold is int && data.gold >= 0 &&
+             data.gems is int && data.gems >= 0 &&
+             data.astralShards is int && data.astralShards >= 0 &&
+             data.prestigeCount is int && data.prestigeCount >= 0 &&
+             data.tapDamageLevel is int && data.tapDamageLevel >= 1 &&
+             data.critChanceLevel is int && data.critChanceLevel >= 0 &&
+             data.goldBonusLevel is int && data.goldBonusLevel >= 0 &&
+             data.monstersSlain is int && data.monstersSlain >= 0 &&
+             data.bossesSlain is int && data.bossesSlain >= 0 &&
+             data.totalTaps is int && data.totalTaps >= 0 &&
+             data.itemsForged is int && data.itemsForged >= 0 &&
+             data.companions is map && data.companions.size() <= 10 &&
+             data.talents is map && data.talents.size() <= 10 &&
+             data.claimedQuestIds is list &&
+             data.claimedQuestIds.size() <= 50 &&
+             (data.claimedQuestIds.size() == 0 || data.claimedQuestIds[0] is string) &&
+             data.lastActiveEpochMs is int && data.lastActiveEpochMs >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEquipmentItem(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.name is string &&
+             data.name.size() >= 1 &&
+             data.name.size() <= 60 &&
+             data.slot in ['WEAPON', 'ARMOR', 'AMULET', 'RING'] &&
+             data.rarity in ['COMMON', 'RARE', 'EPIC', 'LEGENDARY'] &&
+             data.upgradeLevel is int && data.upgradeLevel >= 1 && data.upgradeLevel <= 999 &&
+             data.atkBonus is int && data.atkBonus >= 0 &&
+             data.dpsMultiplierPct is int && data.dpsMultiplierPct >= 0 &&
+             data.critBonusPct is int && data.critBonusPct >= 0 &&
+             data.goldBonusPct is int && data.goldBonusPct >= 0 &&
+             data.equipped is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.heroName is string &&
+             data.heroName.size() >= 1 &&
+             data.heroName.size() <= 30 &&
+             isValidHeroClass(data.heroClass) &&
+             data.maxStage is int && data.maxStage >= 1 &&
+             data.totalPower is int && data.totalPower >= 0 &&
+             data.prestigeCount is int && data.prestigeCount >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTION RULES ---
+
+    // 1. Private Player RPG Save Profile
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'heroName', 'heroClass', 'level', 'stage', 'maxStage',
+                         'gold', 'gems', 'astralShards', 'prestigeCount',
+                         'tapDamageLevel', 'critChanceLevel', 'goldBonusLevel',
+                         'monstersSlain', 'bossesSlain', 'totalTaps', 'itemsForged',
+                         'companions', 'talents', 'claimedQuestIds', 'lastActiveEpochMs',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'heroName', 'heroClass', 'level', 'stage', 'maxStage',
+                         'gold', 'gems', 'astralShards', 'prestigeCount',
+                         'tapDamageLevel', 'critChanceLevel', 'goldBonusLevel',
+                         'monstersSlain', 'bossesSlain', 'totalTaps', 'itemsForged',
+                         'companions', 'talents', 'claimedQuestIds', 'lastActiveEpochMs',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPlayerProfile(incoming());
+
+      allow update: if isValidPlayerProfile(incoming()) &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Save gameplay progression, upgrades, quests, and prestige state
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'heroName', 'heroClass', 'level', 'stage', 'maxStage',
+                           'gold', 'gems', 'astralShards', 'prestigeCount',
+                           'tapDamageLevel', 'critChanceLevel', 'goldBonusLevel',
+                           'monstersSlain', 'bossesSlain', 'totalTaps', 'itemsForged',
+                           'companions', 'talents', 'claimedQuestIds', 'lastActiveEpochMs',
+                           'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // 2. User-Owned Equipment Inventory Subcollection
+      match /equipment/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+                         isValidId(itemId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'slot', 'rarity', 'upgradeLevel',
+                           'atkBonus', 'dpsMultiplierPct', 'critBonusPct', 'goldBonusPct',
+                           'equipped', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'slot', 'rarity', 'upgradeLevel',
+                           'atkBonus', 'dpsMultiplierPct', 'critBonusPct', 'goldBonusPct',
+                           'equipped', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidEquipmentItem(incoming());
+
+        allow update: if isValidEquipmentItem(incoming()) &&
+                         isValidId(userId) &&
+                         isValidId(itemId) &&
+                         isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: Equip or Unequip item
+                           incoming().diff(existing()).affectedKeys().hasOnly(['equipped', 'updatedAt']) ||
+                           // Action: Upgrade/Enhance item stats
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'upgradeLevel', 'atkBonus', 'dpsMultiplierPct', 'critBonusPct', 'goldBonusPct', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      }
+    }
+
+    // 3. Public Hall of Fame Leaderboard (non-PII public game stats only)
+    match /leaderboard/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && existing().maxStage >= 1;
+      allow list: if isSignedIn() && existing().maxStage >= 1;
+
+      allow create: if isValidId(entryId) &&
+                       isOwner(entryId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'heroName', 'heroClass', 'maxStage',
+                         'totalPower', 'prestigeCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'heroName', 'heroClass', 'maxStage',
+                         'totalPower', 'prestigeCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidLeaderboardEntry(incoming());
+
+      allow update: if isValidLeaderboardEntry(incoming()) &&
+                       isValidId(entryId) &&
+                       isOwner(entryId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'heroName', 'heroClass', 'maxStage', 'totalPower', 'prestigeCount', 'updatedAt'
+                       ]);
+
+      allow delete: if isValidId(entryId) && isOwner(entryId);
+    }
+  }
+}

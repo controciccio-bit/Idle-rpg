@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Aethelgard</string>
+    <string name="auth_title">Aethelgard</string>
+    <string name="auth_subtitle">Cronache dell\'Eroe Astrale</string>
+    <string name="auth_sign_in_google">Accedi con Google</string>
+    <string name="tab_arena">Arena</string>
+    <string name="tab_heroes">Eroi</string>
+    <string name="tab_forge">Forgia</string>
+    <string name="tab_realm">Regno</string>
+    <string name="cd_hero_portrait">Ritratto dell\'eroe</string>
+    <string name="cd_enemy_portrait">Mostro avversario</string>
+    <string name="cd_arena_backdrop">Sfondo dell\'arena di combattimento</string>
+    <string name="cd_welcome_citadel">Cittadella astrale di Aethelgard</string>
+</resources>

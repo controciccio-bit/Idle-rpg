@@ -1,0 +1,6 @@
+{
+  "name": "Aethelgard",
+  "description": "Un coinvolgente Idle RPG fantasy con combattimento automatico, eroi, equipaggiamento, boss epici, prestigio e classifica globale.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
