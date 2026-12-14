@@ -45,17 +45,22 @@ jobs:
           if-no-files-found: error
 
       - name: Build Release APK (if signing secrets configured)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' }}
         env:
-          KEYSTORE_PATH: ${{ github.workspace }}/release-keystore.jks
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$KEYSTORE_PATH"
-          ./gradlew :app:assembleRelease
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            export KEYSTORE_PATH="${{ github.workspace }}/release-keystore.jks"
+            echo "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+            ./gradlew :app:assembleRelease
+            echo "RELEASE_BUILT=true" >> "$GITHUB_ENV"
+          else
+            echo "Release signing secrets not configured; skipping release APK."
+          fi
 
       - name: Upload Release APK Artifact
-        if: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' }}
+        if: env.RELEASE_BUILT == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Aethelgard-release-apk
