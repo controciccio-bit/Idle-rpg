@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
@@ -33,6 +35,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.security.MessageDigest
+
+private const val REGISTERED_DEBUG_SHA1 = "C7:4E:7A:6C:4A:60:1C:1F:90:EE:2B:91:0C:7F:3F:49:D0:A0:AC:CD"
 
 tailrec fun Context?.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -141,13 +146,17 @@ fun onGoogleSignInClicked(
             }
         } catch (e: GetCredentialCancellationException) {
             val elapsedMs = System.currentTimeMillis() - startMs
-            Log.w("Auth", "Google Sign-In flow cancelled or dismissed (${elapsedMs}ms): ${e.message}", e)
-            if (elapsedMs < 800L) {
+            val apkSha1 = getApkSha1(context)
+            Log.w("Auth", "Google Sign-In flow cancelled or dismissed (${elapsedMs}ms, sha1=$apkSha1): ${e.message}", e)
+            if (apkSha1 != null && !apkSha1.equals(REGISTERED_DEBUG_SHA1, ignoreCase = true)) {
                 onAuthError(
-                    "Impossibile aprire la finestra Google (${e.message ?: "verifica account Google, Play Services o firma SHA-1 dell'APK"})."
+                    "Firma APK non registrata su Firebase.\nSHA-1 APK: $apkSha1\nAttesa: $REGISTERED_DEBUG_SHA1"
                 )
             } else {
-                onAuthCancelled("Accesso con Google annullato.")
+                val detail = e.message?.takeIf { it.isNotBlank() }
+                onAuthCancelled(
+                    if (detail != null) "Accesso annullato ($detail)" else "Accesso con Google annullato."
+                )
             }
         } catch (e: NoCredentialException) {
             Log.w("Auth", "No Google credentials found: ${e.message}", e)
@@ -166,6 +175,23 @@ fun onGoogleSignInClicked(
         }
     }
 }
+
+@Suppress("DEPRECATION")
+private fun getApkSha1(context: Context): String? = runCatching {
+    val pm = context.packageManager
+    val pkgName = context.packageName
+    val sigBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val info = pm.getPackageInfo(pkgName, PackageManager.GET_SIGNING_CERTIFICATES)
+        val signingInfo = info.signingInfo ?: return null
+        val signers = if (signingInfo.hasMultipleSigners()) signingInfo.apkContentsSigners else signingInfo.signingCertificateHistory
+        signers.firstOrNull()?.toByteArray()
+    } else {
+        val info = pm.getPackageInfo(pkgName, PackageManager.GET_SIGNATURES)
+        info.signatures?.firstOrNull()?.toByteArray()
+    } ?: return null
+    val digest = MessageDigest.getInstance("SHA-1").digest(sigBytes)
+    digest.joinToString(":") { "%02X".format(it) }
+}.getOrNull()
 
 @SuppressLint("DiscouragedApi")
 private fun resolveDefaultWebClientId(context: Context): String? {
