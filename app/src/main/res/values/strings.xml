@@ -6,6 +6,7 @@
     <string name="tab_arena">Arena</string>
     <string name="tab_heroes">Eroi</string>
     <string name="tab_forge">Forgia</string>
+    <string name="tab_pvp">PvP</string>
     <string name="tab_realm">Regno</string>
     <string name="cd_hero_portrait">Ritratto dell\'eroe</string>
     <string name="cd_enemy_portrait">Mostro avversario</string>

@@ -172,10 +172,12 @@ enum class TutorialStep(
     TAP_ATTACK(1, "Attacca!", "Tocca o scorri nell'arena per colpire il nemico (3 colpi)."),
     UPGRADE_HERO(2, "Potenzia l'Eroe", "Apri Eroi e porta Lama Solare almeno al Lv.2."),
     DEFEAT_BOSS(3, "Primo Boss", "Avanza fino allo Stage 5 e sconfiggi il Boss."),
-    OPEN_FORGE(4, "Forgia una Reliquia", "Apri la Forgia e crea la tua prima reliquia.");
+    OPEN_FORGE(4, "Forgia una Reliquia", "Apri la Forgia e crea la tua prima reliquia."),
+    CLAIM_DAILY_MISSION(5, "Missioni del Giorno", "Apri Regno > Missioni e completa una missione giornaliera."),
+    TRY_PVP_DUEL(6, "Arena dei Campioni", "Apri PvP e sfida il tuo primo avversario fantasma.");
 
     companion object {
-        const val TOTAL_STEPS = 4
+        const val TOTAL_STEPS = 6
     }
 }
 
@@ -243,6 +245,8 @@ data class PlayerProfile(
     val talents: Map<String, Long> = emptyMap(),
     val claimedQuestIds: List<String> = emptyList(),
     val lastActiveEpochMs: Long = 0L,
+    val missionState: MissionState = MissionState(),
+    val pvpState: PvpState = PvpState(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -251,6 +255,7 @@ data class PlayerProfile(
          * Backward-compatible parser handling legacy integer saves (Long/Int)
          * and newer Double values safely without throwing on type mismatches.
          */
+        @Suppress("UNCHECKED_CAST")
         fun fromMap(data: Map<String, Any?>, fallbackUserId: String = ""): PlayerProfile {
             val rawCompanions = (data["companions"] as? Map<*, *>)?.entries
                 ?.mapNotNull { (k, v) ->
@@ -268,6 +273,9 @@ data class PlayerProfile(
                 ?.filterIsInstance<String>()
                 ?.take(50)
                 ?: emptyList()
+
+            val rawMissionMap = data["missionState"] as? Map<String, Any?>
+            val rawPvpMap = data["pvpState"] as? Map<String, Any?>
 
             return PlayerProfile(
                 userId = (data["userId"] as? String).orEmpty().ifBlank { fallbackUserId },
@@ -291,6 +299,8 @@ data class PlayerProfile(
                 talents = rawTalents,
                 claimedQuestIds = rawQuests,
                 lastActiveEpochMs = SafeMath.toSafeLong(data["lastActiveEpochMs"], default = 0L, min = 0L),
+                missionState = MissionState.fromMap(rawMissionMap),
+                pvpState = PvpState.fromMap(rawPvpMap),
                 createdAt = data["createdAt"] as? Timestamp,
                 updatedAt = data["updatedAt"] as? Timestamp
             )
@@ -346,6 +356,16 @@ data class LeaderboardEntry(
     val maxStage: Long = 1L,
     val totalPower: Double = 10.0,
     val prestigeCount: Long = 0L,
+    val level: Long = 1L,
+    val tapDamage: Double = 10.0,
+    val partyDps: Double = 6.0,
+    val critChancePct: Double = 5.0,
+    val equippedSummary: String = "",
+    val companionSummary: String = "",
+    val arenaPoints: Long = 100L,
+    val pvpWins: Long = 0L,
+    val pvpLosses: Long = 0L,
+    val pvpSeasonKey: Int = 0,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -359,6 +379,16 @@ data class LeaderboardEntry(
                 maxStage = SafeMath.toSafeLong(data["maxStage"], default = 1L, min = 1L),
                 totalPower = SafeMath.toSafeDouble(data["totalPower"], default = 10.0, min = 0.0),
                 prestigeCount = SafeMath.toSafeLong(data["prestigeCount"], default = 0L, min = 0L),
+                level = SafeMath.toSafeLong(data["level"], default = 1L, min = 1L),
+                tapDamage = SafeMath.toSafeDouble(data["tapDamage"], default = 0.0, min = 0.0),
+                partyDps = SafeMath.toSafeDouble(data["partyDps"], default = 0.0, min = 0.0),
+                critChancePct = SafeMath.toSafeDouble(data["critChancePct"], default = 5.0, min = 0.0).coerceAtMost(95.0),
+                equippedSummary = (data["equippedSummary"] as? String)?.trim()?.take(120).orEmpty(),
+                companionSummary = (data["companionSummary"] as? String)?.trim()?.take(120).orEmpty(),
+                arenaPoints = SafeMath.toSafeLong(data["arenaPoints"], default = 100L, min = 0L).coerceAtMost(50_000L),
+                pvpWins = SafeMath.toSafeLong(data["pvpWins"], default = 0L, min = 0L),
+                pvpLosses = SafeMath.toSafeLong(data["pvpLosses"], default = 0L, min = 0L),
+                pvpSeasonKey = SafeMath.toSafeLong(data["pvpSeasonKey"], default = 0L, min = 0L).toInt(),
                 createdAt = data["createdAt"] as? Timestamp,
                 updatedAt = data["updatedAt"] as? Timestamp
             )

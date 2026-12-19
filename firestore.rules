@@ -40,44 +40,89 @@ service cloud.firestore {
     }
 
     // Firestore Rules v2 forbids scientific-notation literals (e.g. 1e150) and math.pow(),
-    // so large ceilings are expressed with exact IEEE-754 double multiplication helpers.
-    function pow10_15() { return 1000000000000000.0; }
-    function pow10_30() { return pow10_15() * pow10_15(); }
-    function pow10_48() { return pow10_30() * pow10_15() * 1000.0; }
-    function pow10_90() { return pow10_30() * pow10_30() * pow10_30(); }
-    function pow10_150() { return pow10_90() * pow10_30() * pow10_30(); }
+    // so large ceilings reuse let-bound doubles to minimize CEL expression evaluations.
+    function pow10_150() {
+      let p15 = 1000000000000000.0;
+      let p30 = p15 * p15;
+      let p90 = p30 * p30 * p30;
+      return p90 * p30 * p30;
+    }
 
-    // Tiered server-side plausibility bound for Hall of Fame totalPower.
     function maxPlausiblePower(stage, prestige) {
+      let p15 = 1000000000000000.0;
+      let p30 = p15 * p15;
+      let p48 = p30 * p15 * 1000.0;
+      let p90 = p30 * p30 * p30;
+      let mult = prestige + 1;
       return stage <= 20
-        ? 5000000.0 * (prestige + 1)
+        ? 5000000.0 * mult
         : stage <= 50
-          ? 5000000000.0 * (prestige + 1)
+          ? 5000000000.0 * mult
           : stage <= 100
-            ? 500000000000000.0 * (prestige + 1)
+            ? 500000000000000.0 * mult
             : stage <= 250
-              ? 100000000000.0 * pow10_15() * (prestige + 1)
+              ? 100000000000.0 * p15 * mult
               : stage <= 500
-                ? pow10_48() * (prestige + 1)
+                ? p48 * mult
                 : stage <= 1000
-                  ? pow10_90() * (prestige + 1)
-                  : pow10_150();
+                  ? p90 * mult
+                  : p90 * p30 * p30;
+    }
+
+    function maxPlausibleArenaPoints(stage, prestige) {
+      let raw = 500 + stage * 25 + prestige * 200;
+      return raw <= 50000 ? raw : 50000;
     }
 
     // --- VALIDATION HELPERS ---
+    function isValidMissionState(m) {
+      return m is map &&
+             m.keys().hasOnly([
+               'dailyKey', 'weeklyKey', 'dailyAnchorStage', 'dailyAnchorPrestige',
+               'weeklyAnchorStage', 'weeklyAnchorPrestige', 'dailyProgress', 'weeklyProgress',
+               'claimedKeys', 'dailyAllClearClaimedKey', 'streakDays', 'lastStreakDayKey',
+               'claimedStreakMilestones', 'highestSeenEpochMs'
+             ]) &&
+             m.get('dailyKey', 0) is int &&
+             m.get('weeklyKey', 0) is int &&
+             m.get('streakDays', 0) is int && m.get('streakDays', 0) >= 0 && m.get('streakDays', 0) <= 10000 &&
+             m.get('dailyProgress', {}) is map && m.get('dailyProgress', {}).size() <= 10 &&
+             m.get('weeklyProgress', {}) is map && m.get('weeklyProgress', {}).size() <= 10 &&
+             m.get('claimedKeys', []) is list && m.get('claimedKeys', []).size() <= 60 &&
+             m.get('claimedStreakMilestones', []) is list && m.get('claimedStreakMilestones', []).size() <= 10 &&
+             m.get('highestSeenEpochMs', 0) is int && m.get('highestSeenEpochMs', 0) >= 0 && m.get('highestSeenEpochMs', 0) <= 4102444800000;
+    }
+
+    function isValidPvpState(pv, maxStage, prestigeCount) {
+      let pts = pv.get('arenaPoints', 0);
+      let wins = pv.get('wins', 0);
+      let losses = pv.get('losses', 0);
+      let used = pv.get('battlesUsed', 0);
+      return pv is map &&
+             pv.keys().hasOnly([
+               'arenaPoints', 'wins', 'losses', 'seasonKey', 'battlesUsed',
+               'lastChargeResetAtMs', 'pendingSeasonRewardPoints',
+               'pendingSeasonRewardKey', 'lastClaimedSeasonKey', 'highestSeenEpochMs'
+             ]) &&
+             pts is int && pts >= 0 && pts <= maxPlausibleArenaPoints(maxStage, prestigeCount) &&
+             wins is int && wins >= 0 && wins <= 1000000 &&
+             losses is int && losses >= 0 && losses <= 1000000 &&
+             used is int && used >= 0 && used <= 5 &&
+             pv.get('seasonKey', 0) is int &&
+             pv.get('pendingSeasonRewardPoints', 0) is int && pv.get('pendingSeasonRewardPoints', 0) <= 50000;
+    }
+
     function isValidPlayerProfile(data) {
-      return data.userId is string &&
-             data.userId == request.auth.uid &&
-             data.heroName is string &&
-             data.heroName.size() >= 1 &&
-             data.heroName.size() <= 30 &&
+      let maxD = pow10_150();
+      return data.userId == request.auth.uid &&
+             data.heroName is string && data.heroName.size() >= 1 && data.heroName.size() <= 30 &&
              isValidHeroClass(data.heroClass) &&
              data.level is int && data.level >= 1 && data.level <= 1000000 &&
              data.stage is int && data.stage >= 1 && data.stage <= 10000 &&
              data.maxStage is int && data.maxStage >= data.stage && data.maxStage <= 10000 &&
-             isFiniteNumberInRange(data.gold, 0, pow10_150()) &&
+             isFiniteNumberInRange(data.gold, 0, maxD) &&
              data.gems is int && data.gems >= 0 && data.gems <= 100000000 &&
-             isFiniteNumberInRange(data.astralShards, 0, pow10_150()) &&
+             isFiniteNumberInRange(data.astralShards, 0, maxD) &&
              data.prestigeCount is int && data.prestigeCount >= 0 && data.prestigeCount <= 5000 &&
              data.tapDamageLevel is int && data.tapDamageLevel >= 1 && data.tapDamageLevel <= 1000000 &&
              data.critChanceLevel is int && data.critChanceLevel >= 0 && data.critChanceLevel <= 40 &&
@@ -88,25 +133,23 @@ service cloud.firestore {
              data.itemsForged is int && data.itemsForged >= 0 && data.itemsForged <= 1000000 &&
              data.companions is map && data.companions.size() <= 10 &&
              data.talents is map && data.talents.size() <= 10 &&
-             data.claimedQuestIds is list &&
-             data.claimedQuestIds.size() <= 50 &&
-             (data.claimedQuestIds.size() == 0 || data.claimedQuestIds[0] is string) &&
+             data.claimedQuestIds is list && data.claimedQuestIds.size() <= 50 &&
              data.lastActiveEpochMs is int && data.lastActiveEpochMs >= 0 && data.lastActiveEpochMs <= 4102444800000 &&
+             (!('missionState' in data) || isValidMissionState(data.missionState)) &&
+             (!('pvpState' in data) || isValidPvpState(data.pvpState, data.maxStage, data.prestigeCount)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
     function isValidEquipmentItem(data) {
-      return data.userId is string &&
-             data.userId == request.auth.uid &&
-             data.name is string &&
-             data.name.size() >= 1 &&
-             data.name.size() <= 60 &&
+      let maxD = pow10_150();
+      return data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
              data.slot in ['WEAPON', 'ARMOR', 'AMULET', 'RING'] &&
              data.rarity in ['COMMON', 'RARE', 'EPIC', 'LEGENDARY'] &&
              data.upgradeLevel is int && data.upgradeLevel >= 1 && data.upgradeLevel <= 999 &&
-             isFiniteNumberInRange(data.atkBonus, 0, pow10_150()) &&
-             isFiniteNumberInRange(data.dpsMultiplierPct, 0, pow10_150()) &&
+             isFiniteNumberInRange(data.atkBonus, 0, maxD) &&
+             isFiniteNumberInRange(data.dpsMultiplierPct, 0, maxD) &&
              data.critBonusPct is int && data.critBonusPct >= 0 && data.critBonusPct <= 500 &&
              data.goldBonusPct is int && data.goldBonusPct >= 0 && data.goldBonusPct <= 10000 &&
              data.equipped is bool &&
@@ -118,19 +161,30 @@ service cloud.firestore {
       let profileAfter = getAfter(/databases/$(database)/documents/users/$(uid)).data;
       return profileAfter != null &&
              data.maxStage <= profileAfter.maxStage &&
-             data.prestigeCount <= profileAfter.prestigeCount;
+             data.prestigeCount <= profileAfter.prestigeCount &&
+             (!('arenaPoints' in data) || !('pvpState' in profileAfter) || data.arenaPoints <= profileAfter.pvpState.get('arenaPoints', 0)) &&
+             (!('pvpWins' in data) || !('pvpState' in profileAfter) || data.pvpWins <= profileAfter.pvpState.get('wins', 0));
     }
 
     function isValidLeaderboardEntry(data, uid) {
-      return data.userId is string &&
-             data.userId == uid &&
-             data.heroName is string &&
-             data.heroName.size() >= 1 &&
-             data.heroName.size() <= 30 &&
+      let powerCap = maxPlausiblePower(data.maxStage, data.prestigeCount);
+      let arenaCap = maxPlausibleArenaPoints(data.maxStage, data.prestigeCount);
+      return data.userId == uid &&
+             data.heroName is string && data.heroName.size() >= 1 && data.heroName.size() <= 30 &&
              isValidHeroClass(data.heroClass) &&
              data.maxStage is int && data.maxStage >= 1 && data.maxStage <= 10000 &&
              data.prestigeCount is int && data.prestigeCount >= 0 && data.prestigeCount <= 5000 &&
-             isFiniteNumberInRange(data.totalPower, 0, maxPlausiblePower(data.maxStage, data.prestigeCount)) &&
+             isFiniteNumberInRange(data.totalPower, 0, powerCap) &&
+             data.get('level', 1) is int && data.get('level', 1) >= 1 && data.get('level', 1) <= 1000000 &&
+             isFiniteNumberInRange(data.get('tapDamage', 0), 0, powerCap) &&
+             isFiniteNumberInRange(data.get('partyDps', 0), 0, powerCap) &&
+             isFiniteNumberInRange(data.get('critChancePct', 0), 0, 95) &&
+             data.get('equippedSummary', '') is string && data.get('equippedSummary', '').size() <= 120 &&
+             data.get('companionSummary', '') is string && data.get('companionSummary', '').size() <= 120 &&
+             data.get('arenaPoints', 0) is int && data.get('arenaPoints', 0) >= 0 && data.get('arenaPoints', 0) <= arenaCap &&
+             data.get('pvpWins', 0) is int && data.get('pvpWins', 0) >= 0 && data.get('pvpWins', 0) <= 1000000 &&
+             data.get('pvpLosses', 0) is int && data.get('pvpLosses', 0) >= 0 && data.get('pvpLosses', 0) <= 1000000 &&
+             data.get('pvpSeasonKey', 0) is int &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time &&
              isLeaderboardConsistentWithProfile(data, uid);
@@ -140,11 +194,11 @@ service cloud.firestore {
 
     // 1. Private Player RPG Save Profile
     match /users/{userId} {
-      allow get: if isValidId(userId) && isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(userId);
       allow list: if false;
 
-      allow create: if isValidId(userId) &&
-                       isOwner(userId) &&
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
                        incoming().keys().hasAll([
                          'userId', 'heroName', 'heroClass', 'level', 'stage', 'maxStage',
                          'gold', 'gems', 'astralShards', 'prestigeCount',
@@ -159,13 +213,12 @@ service cloud.firestore {
                          'tapDamageLevel', 'critChanceLevel', 'goldBonusLevel',
                          'monstersSlain', 'bossesSlain', 'totalTaps', 'itemsForged',
                          'companions', 'talents', 'claimedQuestIds', 'lastActiveEpochMs',
-                         'createdAt', 'updatedAt'
+                         'missionState', 'pvpState', 'createdAt', 'updatedAt'
                        ]) &&
                        isValidPlayerProfile(incoming());
 
-      allow update: if isValidPlayerProfile(incoming()) &&
+      allow update: if isOwner(userId) &&
                        isValidId(userId) &&
-                       isOwner(userId) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
@@ -174,10 +227,11 @@ service cloud.firestore {
                          'tapDamageLevel', 'critChanceLevel', 'goldBonusLevel',
                          'monstersSlain', 'bossesSlain', 'totalTaps', 'itemsForged',
                          'companions', 'talents', 'claimedQuestIds', 'lastActiveEpochMs',
-                         'updatedAt'
-                       ]);
+                         'missionState', 'pvpState', 'updatedAt'
+                       ]) &&
+                       isValidPlayerProfile(incoming());
 
-      allow delete: if isValidId(userId) && isOwner(userId);
+      allow delete: if isOwner(userId) && isValidId(userId);
 
       // 2. User-Owned Equipment Inventory Subcollection
       match /equipment/{itemId} {
@@ -216,7 +270,7 @@ service cloud.firestore {
       }
     }
 
-    // 3. Public Hall of Fame Leaderboard (strictly bounded & cross-checked against user profile)
+    // 3. Public Hall of Fame & Async PvP Ghost Data (strictly non-PII, bounded & cross-checked)
     match /leaderboard/{entryId} {
       allow get: if isSignedIn() && isValidId(entryId) && existing().maxStage >= 1;
       allow list: if isSignedIn() && existing().maxStage >= 1;
@@ -229,7 +283,11 @@ service cloud.firestore {
                        ]) &&
                        incoming().keys().hasOnly([
                          'userId', 'heroName', 'heroClass', 'maxStage',
-                         'totalPower', 'prestigeCount', 'createdAt', 'updatedAt'
+                         'totalPower', 'prestigeCount',
+                         'level', 'tapDamage', 'partyDps', 'critChancePct',
+                         'equippedSummary', 'companionSummary',
+                         'arenaPoints', 'pvpWins', 'pvpLosses', 'pvpSeasonKey',
+                         'createdAt', 'updatedAt'
                        ]) &&
                        isValidLeaderboardEntry(incoming(), request.auth.uid);
 
@@ -239,7 +297,11 @@ service cloud.firestore {
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
-                         'heroName', 'heroClass', 'maxStage', 'totalPower', 'prestigeCount', 'updatedAt'
+                         'heroName', 'heroClass', 'maxStage', 'totalPower', 'prestigeCount',
+                         'level', 'tapDamage', 'partyDps', 'critChancePct',
+                         'equippedSummary', 'companionSummary',
+                         'arenaPoints', 'pvpWins', 'pvpLosses', 'pvpSeasonKey',
+                         'updatedAt'
                        ]);
 
       allow delete: if isValidId(entryId) && isOwner(entryId);

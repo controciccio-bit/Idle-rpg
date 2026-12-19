@@ -3,9 +3,12 @@ package com.aistudio.aethelgard.kxrqzp.ui.viewmodel
 import com.aistudio.aethelgard.kxrqzp.data.model.ComputedStats
 import com.aistudio.aethelgard.kxrqzp.data.model.EnemyTemplate
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipmentItem
+import com.aistudio.aethelgard.kxrqzp.data.model.GeneratedMission
 import com.aistudio.aethelgard.kxrqzp.data.model.LeaderboardEntry
 import com.aistudio.aethelgard.kxrqzp.data.model.ObjectiveDef
 import com.aistudio.aethelgard.kxrqzp.data.model.PlayerProfile
+import com.aistudio.aethelgard.kxrqzp.data.model.PvpOpponent
+import com.aistudio.aethelgard.kxrqzp.data.model.PvpRules
 import com.aistudio.aethelgard.kxrqzp.data.model.RpgGameCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.SyncStatus
 import com.aistudio.aethelgard.kxrqzp.data.model.TutorialStep
@@ -57,6 +60,38 @@ data class ObjectiveSnapshot(
     val isReady: Boolean
 )
 
+data class PvpBattleOutcome(
+    val opponent: PvpOpponent,
+    val victory: Boolean,
+    val reason: String,
+    val deltaPoints: Long,
+    val newArenaPoints: Long,
+    val goldEarned: Double,
+    val gemsEarned: Long,
+    val playerHpPct: Float,
+    val opponentHpPct: Float
+)
+
+data class PvpBattleState(
+    val isActive: Boolean = false,
+    val opponent: PvpOpponent? = null,
+    val playerMaxHp: Double = 320.0,
+    val playerHp: Double = 320.0,
+    val opponentMaxHp: Double = 320.0,
+    val opponentHp: Double = 320.0,
+    val timeRemainingSec: Float = PvpRules.MATCH_DURATION_SEC,
+    val ghostSkillCooldownSec: Float = 8f,
+    val ghostTelegraphActive: Boolean = false,
+    val playerShieldRemainingSec: Float = 0f,
+    val hitPulseToken: Long = 0L,
+    val heavyHitToken: Long = 0L,
+    val lastSlashAngleDeg: Float = 35f,
+    val floatingDamages: List<FloatingDamage> = emptyList(),
+    val skillRemainingSec: Map<ActiveSkill, Float> = emptyMap(),
+    val skillCooldownSec: Map<ActiveSkill, Float> = emptyMap(),
+    val lastOutcome: PvpBattleOutcome? = null
+)
+
 data class CombatState(
     val enemy: EnemyTemplate = RpgGameCatalog.enemyForStage(1L),
     val currentHp: Double = 35.0,
@@ -91,5 +126,14 @@ data class RpgDashboardData(
     val syncStatus: SyncStatus = SyncStatus.LOCAL_PENDING,
     val activeTutorialStep: TutorialStep? = null,
     val tutorialTapCount: Int = 0,
-    val currentObjective: ObjectiveSnapshot? = null
+    val currentObjective: ObjectiveSnapshot? = null,
+    val dailyMissions: List<GeneratedMission> = emptyList(),
+    val weeklyMissions: List<GeneratedMission> = emptyList(),
+    val dailyResetInMs: Long = 0L,
+    val weeklyResetInMs: Long = 0L,
+    val claimableMissionCount: Int = 0,
+    val pvpOpponents: List<PvpOpponent> = emptyList(),
+    val pvpChargesAvailable: Int = PvpRules.MAX_CHARGES,
+    val pvpNextChargeInMs: Long = 0L,
+    val pvpSeasonRewardReady: Boolean = false
 )

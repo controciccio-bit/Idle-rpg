@@ -101,6 +101,7 @@ fun BattleScreen(
     onClaimObjective: () -> Unit,
     onSkipTutorial: () -> Unit,
     onActivateDailyGoldHour: () -> Unit,
+    onOpenMissions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val hpFraction = (combat.currentHp / combat.enemy.maxHp.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
@@ -375,6 +376,56 @@ fun BattleScreen(
                     snapshot = objSnap,
                     onClaim = onClaimObjective
                 )
+            }
+
+            AnimatedVisibility(
+                visible = data.claimableMissionCount > 0,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(180))
+            ) {
+                val count = data.claimableMissionCount
+                Surface(
+                    onClick = onOpenMissions,
+                    shape = RoundedCornerShape(12.dp),
+                    color = EmeraldReady.copy(alpha = 0.20f),
+                    border = BorderStroke(1.2.dp, EmeraldReady),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("missions_reward_ready_pill")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = GothicIcons.CrownHall,
+                                contentDescription = null,
+                                tint = BrightGold,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = if (count == 1) {
+                                    "1 ricompensa missione pronta!"
+                                } else {
+                                    "$count ricompense missioni pronte!"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = EmeraldReady,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = "Riscuoti >",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = BrightGold
+                        )
+                    }
+                }
             }
 
             AnimatedVisibility(

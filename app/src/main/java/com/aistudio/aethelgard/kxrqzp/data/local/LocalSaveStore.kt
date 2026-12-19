@@ -96,6 +96,8 @@ class LocalSaveStore(private val storageDir: File) {
             val useLocalPrimary = localAheadInProgress || (localIsNewer && local.prestigeCount >= remote.prestigeCount && local.maxStage >= remote.maxStage)
 
             val mergedQuests = (local.claimedQuestIds + remote.claimedQuestIds).distinct().take(50)
+            val mergedMissions = com.aistudio.aethelgard.kxrqzp.data.model.MissionState.merge(local.missionState, remote.missionState)
+            val mergedPvp = com.aistudio.aethelgard.kxrqzp.data.model.PvpState.merge(local.pvpState, remote.pvpState)
             val mergedProfile = if (useLocalPrimary) {
                 local.copy(
                     maxStage = maxOf(local.maxStage, remote.maxStage),
@@ -104,6 +106,8 @@ class LocalSaveStore(private val storageDir: File) {
                     totalTaps = maxOf(local.totalTaps, remote.totalTaps),
                     itemsForged = maxOf(local.itemsForged, remote.itemsForged),
                     claimedQuestIds = mergedQuests,
+                    missionState = mergedMissions,
+                    pvpState = mergedPvp,
                     createdAt = remote.createdAt ?: local.createdAt
                 )
             } else {
@@ -113,7 +117,9 @@ class LocalSaveStore(private val storageDir: File) {
                     bossesSlain = maxOf(local.bossesSlain, remote.bossesSlain),
                     totalTaps = maxOf(local.totalTaps, remote.totalTaps),
                     itemsForged = maxOf(local.itemsForged, remote.itemsForged),
-                    claimedQuestIds = mergedQuests
+                    claimedQuestIds = mergedQuests,
+                    missionState = mergedMissions,
+                    pvpState = mergedPvp
                 )
             }
             return mergedProfile to useLocalPrimary
@@ -122,7 +128,7 @@ class LocalSaveStore(private val storageDir: File) {
         fun toJsonString(snapshot: LocalSaveSnapshot): String {
             val p = snapshot.profile
             val root = JSONObject()
-            root.put("schemaVersion", 2)
+            root.put("schemaVersion", 3)
             root.put("tutorialCompleted", snapshot.tutorialCompleted)
             root.put("tutorialTapCount", snapshot.tutorialTapCount)
             root.put("visitedForgeInTutorial", snapshot.visitedForgeInTutorial)
@@ -155,6 +161,36 @@ class LocalSaveStore(private val storageDir: File) {
                 put("companions", JSONObject(p.companions))
                 put("talents", JSONObject(p.talents))
                 put("claimedQuestIds", JSONArray(p.claimedQuestIds))
+                val m = p.missionState
+                put("missionState", JSONObject().apply {
+                    put("dailyKey", m.dailyKey)
+                    put("weeklyKey", m.weeklyKey)
+                    put("dailyAnchorStage", m.dailyAnchorStage)
+                    put("dailyAnchorPrestige", m.dailyAnchorPrestige)
+                    put("weeklyAnchorStage", m.weeklyAnchorStage)
+                    put("weeklyAnchorPrestige", m.weeklyAnchorPrestige)
+                    put("dailyProgress", JSONObject(m.dailyProgress))
+                    put("weeklyProgress", JSONObject(m.weeklyProgress))
+                    put("claimedKeys", JSONArray(m.claimedKeys.toList()))
+                    put("dailyAllClearClaimedKey", m.dailyAllClearClaimedKey)
+                    put("streakDays", m.streakDays)
+                    put("lastStreakDayKey", m.lastStreakDayKey)
+                    put("claimedStreakMilestones", JSONArray(m.claimedStreakMilestones.toList()))
+                    put("highestSeenEpochMs", m.highestSeenEpochMs)
+                })
+                val pv = p.pvpState
+                put("pvpState", JSONObject().apply {
+                    put("arenaPoints", pv.arenaPoints)
+                    put("wins", pv.wins)
+                    put("losses", pv.losses)
+                    put("seasonKey", pv.seasonKey)
+                    put("battlesUsed", pv.battlesUsed)
+                    put("lastChargeResetAtMs", pv.lastChargeResetAtMs)
+                    put("pendingSeasonRewardPoints", pv.pendingSeasonRewardPoints)
+                    put("pendingSeasonRewardKey", pv.pendingSeasonRewardKey)
+                    put("lastClaimedSeasonKey", pv.lastClaimedSeasonKey)
+                    put("highestSeenEpochMs", pv.highestSeenEpochMs)
+                })
             }
             root.put("profile", profObj)
 
@@ -183,27 +219,21 @@ class LocalSaveStore(private val storageDir: File) {
         fun fromJsonString(raw: String, fallbackUserId: String = ""): LocalSaveSnapshot? {
             val root = JSONObject(raw)
             val profObj = root.optJSONObject("profile") ?: return null
-            val profileMap = mutableMapOf<String, Any?>()
-            val keys = profObj.keys()
-            while (keys.hasNext()) {
-                val key = keys.next()
-                val value = profObj.opt(key)
-                profileMap[key] = when (value) {
-                    is JSONObject -> {
-                        val sub = mutableMapOf<String, Any?>()
-                        val subKeys = value.keys()
-                        while (subKeys.hasNext()) {
-                            val sk = subKeys.next()
-                            sub[sk] = value.opt(sk)
-                        }
-                        sub
+            fun jsonToMap(obj: JSONObject): MutableMap<String, Any?> {
+                val res = mutableMapOf<String, Any?>()
+                val ks = obj.keys()
+                while (ks.hasNext()) {
+                    val key = ks.next()
+                    val value = obj.opt(key)
+                    res[key] = when (value) {
+                        is JSONObject -> jsonToMap(value)
+                        is JSONArray -> List(value.length()) { idx -> value.opt(idx) }
+                        else -> value
                     }
-                    is JSONArray -> {
-                        List(value.length()) { idx -> value.opt(idx) }
-                    }
-                    else -> value
                 }
+                return res
             }
+            val profileMap = jsonToMap(profObj)
             val profile = PlayerProfile.fromMap(profileMap, fallbackUserId = fallbackUserId)
 
             val eqList = mutableListOf<EquipmentItem>()

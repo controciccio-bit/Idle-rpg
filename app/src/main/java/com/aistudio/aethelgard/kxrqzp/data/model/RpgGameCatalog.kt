@@ -309,6 +309,8 @@ object RpgGameCatalog {
         ObjectiveDef("obj_kaelen_lv3", "Porta Kaelen almeno al Lv.3", 3L, 70.0, 5L) { it.companions["kaelen"] ?: 0L },
         ObjectiveDef("obj_boss_1", "Sconfiggi il boss allo Stage 5", 1L, 120.0, 15L) { it.bossesSlain },
         ObjectiveDef("obj_forge_1", "Forgia la prima reliquia", 1L, 150.0, 20L) { it.itemsForged },
+        ObjectiveDef("obj_daily_1", "Completa una missione giornaliera", 1L, 200.0, 18L) { it.missionState.streakDays.toLong() },
+        ObjectiveDef("obj_pvp_1", "Combatti nell'Arena dei Campioni", 1L, 220.0, 20L) { it.pvpState.wins + it.pvpState.losses },
         ObjectiveDef("obj_lyra", "Sblocca Lyra (Arcanista)", 1L, 250.0, 15L) { (it.companions["lyra"] ?: 0L).coerceAtMost(1L) },
         ObjectiveDef("obj_stage_10", "Raggiungi lo Stage 10", 10L, 450.0, 25L) { it.maxStage },
         ObjectiveDef("obj_stage_15", "Raggiungi lo Stage 15 (Ascensione)", 15L, 900.0, 30L) { it.maxStage },
@@ -488,9 +490,118 @@ object RpgGameCatalog {
         return SafeMath.sanitize(raw, min = 1.0)
     }
 
+    const val MAX_INVENTORY_SIZE = 60
+
+    fun canForgeIntoInventory(currentSize: Int, maxSize: Int = MAX_INVENTORY_SIZE): Boolean =
+        currentSize < maxSize
+
+    /**
+     * Deterministic rating used for sorting, selecting the weakest unequipped item,
+     * and keeping the strongest relic when normalizing duplicate equipped slots.
+     */
+    fun equipmentPowerScore(item: EquipmentItem): Double {
+        val rarityOrdinal = Rarity.fromRaw(item.rarity).ordinal.toDouble()
+        val score = SafeMath.sanitize(item.atkBonus) * 2.0 +
+            SafeMath.sanitize(item.dpsMultiplierPct) * 3.5 +
+            item.critBonusPct.coerceAtLeast(0L) * 12.0 +
+            item.goldBonusPct.coerceAtLeast(0L) * 4.0 +
+            rarityOrdinal * 5.0 +
+            item.upgradeLevel.coerceAtLeast(1L) * 2.0
+        return SafeMath.sanitize(score, min = 0.0)
+    }
+
+    private val strongestItemComparator: Comparator<EquipmentItem> =
+        compareByDescending<EquipmentItem> { equipmentPowerScore(it) }
+            .thenByDescending { Rarity.fromRaw(it.rarity).ordinal }
+            .thenByDescending { it.upgradeLevel }
+            .thenBy { it.id }
+
+    /**
+     * Returns at most one equipped item per EquipSlot, choosing the strongest one
+     * if corrupted data ever contains multiple equipped items for the same slot.
+     */
+    fun effectiveEquippedBySlot(equipment: List<EquipmentItem>): Map<EquipSlot, EquipmentItem> {
+        return equipment
+            .filter { it.equipped }
+            .groupBy { EquipSlot.fromRaw(it.slot) }
+            .mapValues { (_, itemsInSlot) ->
+                itemsInSlot.sortedWith(strongestItemComparator).first()
+            }
+    }
+
+    /**
+     * Normalizes an inventory list so at most one item per slot has equipped = true.
+     * Returns the normalized list alongside the duplicate items that must be unequipped on Firestore.
+     */
+    fun normalizeEquippedPerSlot(equipment: List<EquipmentItem>): Pair<List<EquipmentItem>, List<EquipmentItem>> {
+        val winners = effectiveEquippedBySlot(equipment)
+        val winnerKeys = winners.values.map { it.id to EquipSlot.fromRaw(it.slot) }.toSet()
+        val unequippedDuplicates = mutableListOf<EquipmentItem>()
+        val winnerIdBySlot = mutableMapOf<EquipSlot, String>()
+        val blankWinnerSeenForSlot = mutableSetOf<EquipSlot>()
+
+        val normalized = equipment.map { item ->
+            if (!item.equipped) {
+                item
+            } else {
+                val slot = EquipSlot.fromRaw(item.slot)
+                val winner = winners[slot]
+                val isWinner = if (winner != null && winner.id.isNotBlank()) {
+                    item.id == winner.id && winnerIdBySlot.putIfAbsent(slot, item.id) == null
+                } else {
+                    winner != null && item == winner && blankWinnerSeenForSlot.add(slot)
+                }
+                if (isWinner && (item.id to slot) in winnerKeys) {
+                    item
+                } else {
+                    unequippedDuplicates.add(item.copy(equipped = false))
+                    item.copy(equipped = false)
+                }
+            }
+        }
+        return normalized to unequippedDuplicates
+    }
+
+    /**
+     * Produces the updated local list when equipping targetItem, guaranteeing strictly
+     * one equipped item in targetItem's slot (and preserving single-slot invariant across all slots).
+     */
+    fun applyEquipLocally(previousEquipment: List<EquipmentItem>, targetItem: EquipmentItem): List<EquipmentItem> {
+        val targetSlot = EquipSlot.fromRaw(targetItem.slot)
+        val updated = previousEquipment.map { existing ->
+            val slot = EquipSlot.fromRaw(existing.slot)
+            when {
+                existing.id == targetItem.id -> existing.copy(equipped = true)
+                slot == targetSlot && existing.equipped -> existing.copy(equipped = false)
+                else -> existing
+            }
+        }
+        return normalizeEquippedPerSlot(updated).first
+    }
+
+    fun weakestUnequippedItem(equipment: List<EquipmentItem>): EquipmentItem? {
+        return equipment
+            .filter { !it.equipped }
+            .minWithOrNull(
+                compareBy<EquipmentItem> { equipmentPowerScore(it) }
+                    .thenBy { Rarity.fromRaw(it.rarity).ordinal }
+                    .thenBy { it.upgradeLevel }
+                    .thenBy { it.id }
+            )
+    }
+
+    fun commonUnequippedItems(equipment: List<EquipmentItem>): List<EquipmentItem> {
+        return equipment.filter { !it.equipped && Rarity.fromRaw(it.rarity) == Rarity.COMMON }
+    }
+
+    fun totalSalvageGems(items: List<EquipmentItem>): Long {
+        return items.sumOf { Rarity.fromRaw(it.rarity).gemSalvage }
+    }
+
     fun computeStats(profile: PlayerProfile, equipment: List<EquipmentItem>): ComputedStats {
         val heroClass = HeroClass.fromRaw(profile.heroClass)
-        val equippedItems = equipment.filter { it.equipped }
+        // Strict invariant: count at most one equipped item per slot (the strongest)
+        val equippedItems = effectiveEquippedBySlot(equipment).values
 
         val equipAtk = SafeMath.sanitize(equippedItems.sumOf { SafeMath.sanitize(it.atkBonus) })
         val equipDpsPct = SafeMath.sanitize(equippedItems.sumOf { SafeMath.sanitize(it.dpsMultiplierPct) })

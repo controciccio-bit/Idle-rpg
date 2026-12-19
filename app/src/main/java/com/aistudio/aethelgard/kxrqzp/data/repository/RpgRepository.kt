@@ -226,7 +226,15 @@ class RpgRepository(
         }
     }
 
-    suspend fun saveProgressSnapshot(profile: PlayerProfile, totalPower: Double): Result<Unit> {
+    suspend fun saveProgressSnapshot(
+        profile: PlayerProfile,
+        totalPower: Double,
+        tapDamage: Double = 10.0,
+        partyDps: Double = 6.0,
+        critChancePct: Double = 5.0,
+        equippedSummary: String = "",
+        companionSummary: String = ""
+    ): Result<Unit> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Non autenticato"))
         if (uid != profile.userId) return Result.failure(IllegalStateException("UID non corrispondente"))
         val path = "users/$uid"
@@ -237,13 +245,21 @@ class RpgRepository(
             val safeStage = profile.stage.coerceIn(1L, 10_000L)
             val safeMaxStage = maxOf(profile.maxStage, safeStage).coerceIn(1L, 10_000L)
             val safePrestige = profile.prestigeCount.coerceIn(0L, 5_000L)
+            val safeLevel = profile.level.coerceIn(1L, 1_000_000L)
             val safePower = SafeMath.sanitize(totalPower, min = 0.0, max = 1e150)
+            val safeArenaPoints = profile.pvpState.arenaPoints.coerceIn(
+                0L,
+                com.aistudio.aethelgard.kxrqzp.data.model.PvpRules.maxPlausibleArenaPoints(safeMaxStage, safePrestige)
+            )
+            val safePvpWins = profile.pvpState.wins.coerceIn(0L, 1_000_000L)
+            val safePvpLosses = profile.pvpState.losses.coerceIn(0L, 1_000_000L)
+            val safePvpSeason = profile.pvpState.seasonKey.coerceAtLeast(0).toLong()
 
             val userRef = db.collection("users").document(uid)
             val profileUpdate = mapOf(
                 "heroName" to cleanName,
                 "heroClass" to cleanClass,
-                "level" to profile.level.coerceIn(1L, 1_000_000L),
+                "level" to safeLevel,
                 "stage" to safeStage,
                 "maxStage" to safeMaxStage,
                 "gold" to SafeMath.sanitize(profile.gold, min = 0.0, max = 1e150),
@@ -261,38 +277,44 @@ class RpgRepository(
                 "talents" to profile.talents.entries.take(10).associate { it.key to it.value.coerceAtLeast(0L) },
                 "claimedQuestIds" to profile.claimedQuestIds.take(50),
                 "lastActiveEpochMs" to nowMs,
+                "missionState" to profile.missionState.toFirestoreMap(),
+                "pvpState" to profile.pvpState.copy(arenaPoints = safeArenaPoints).toFirestoreMap(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
 
-            // Update user profile first so leaderboard getAfter() anti-cheat check sees fresh stage & prestige
+            // Update user profile first so leaderboard getAfter() anti-cheat check sees fresh stage, prestige & PvP stats
             val lbRef = db.collection("leaderboard").document(uid)
             val lbSnapshot = lbRef.get().await()
+            val cleanEquipped = equippedSummary.trim().take(120)
+            val cleanSquad = companionSummary.trim().take(120)
+            val lbUpdateFields = mapOf(
+                "heroName" to cleanName,
+                "heroClass" to cleanClass,
+                "maxStage" to safeMaxStage,
+                "totalPower" to safePower,
+                "prestigeCount" to safePrestige,
+                "level" to safeLevel,
+                "tapDamage" to SafeMath.sanitize(tapDamage, min = 0.0, max = 1e150),
+                "partyDps" to SafeMath.sanitize(partyDps, min = 0.0, max = 1e150),
+                "critChancePct" to SafeMath.sanitize(critChancePct, min = 0.0, max = 95.0),
+                "equippedSummary" to cleanEquipped,
+                "companionSummary" to cleanSquad,
+                "arenaPoints" to safeArenaPoints,
+                "pvpWins" to safePvpWins,
+                "pvpLosses" to safePvpLosses,
+                "pvpSeasonKey" to safePvpSeason,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
             val batch = db.batch()
             batch.update(userRef, profileUpdate)
             if (lbSnapshot.exists()) {
-                batch.update(
-                    lbRef,
-                    mapOf(
-                        "heroName" to cleanName,
-                        "heroClass" to cleanClass,
-                        "maxStage" to safeMaxStage,
-                        "totalPower" to safePower,
-                        "prestigeCount" to safePrestige,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
+                batch.update(lbRef, lbUpdateFields)
             } else {
                 batch.set(
                     lbRef,
-                    mapOf(
+                    lbUpdateFields + mapOf(
                         "userId" to uid,
-                        "heroName" to cleanName,
-                        "heroClass" to cleanClass,
-                        "maxStage" to safeMaxStage,
-                        "totalPower" to safePower,
-                        "prestigeCount" to safePrestige,
-                        "createdAt" to FieldValue.serverTimestamp(),
-                        "updatedAt" to FieldValue.serverTimestamp()
+                        "createdAt" to FieldValue.serverTimestamp()
                     )
                 )
             }
@@ -357,27 +379,75 @@ class RpgRepository(
         }
     }
 
-    suspend fun equipItem(userId: String, targetItem: EquipmentItem, allItems: List<EquipmentItem>): Result<Unit> {
+    suspend fun equipItem(
+        userId: String,
+        targetItem: EquipmentItem,
+        previousItems: List<EquipmentItem>
+    ): Result<List<String>> {
         val path = "users/$userId/equipment/${targetItem.id}"
         return try {
             val uid = requireUserId()
             check(uid == userId) { "UID non corrispondente" }
             require(targetItem.id.isNotBlank()) { "ID oggetto non valido" }
 
+            val targetSlot = EquipSlot.fromRaw(targetItem.slot).name
             val equipCol = db.collection("users").document(uid).collection("equipment")
+
+            // Query Firestore directly so no duplicate equipped item can survive even if caller state is stale.
+            val remoteSlotDocs = equipCol
+                .whereEqualTo("slot", targetSlot)
+                .get()
+                .await()
+                .documents
+                .mapNotNull { parseEquipmentSnapshot(it) }
+
+            val idsToUnequip = collectUnequipIdsForSlot(
+                remoteSlotItems = remoteSlotDocs,
+                previousItems = previousItems,
+                targetSlot = targetSlot,
+                targetItemId = targetItem.id
+            )
+
             val batch = db.batch()
-            allItems
-                .filter { it.slot == targetItem.slot && it.equipped && it.id != targetItem.id && it.id.isNotBlank() }
-                .forEach { oldItem ->
-                    batch.update(
-                        equipCol.document(oldItem.id),
-                        mapOf("equipped" to false, "updatedAt" to FieldValue.serverTimestamp())
-                    )
-                }
+            idsToUnequip.forEach { oldId ->
+                batch.update(
+                    equipCol.document(oldId),
+                    mapOf("equipped" to false, "updatedAt" to FieldValue.serverTimestamp())
+                )
+            }
             batch.update(
                 equipCol.document(targetItem.id),
                 mapOf("equipped" to true, "updatedAt" to FieldValue.serverTimestamp())
             )
+            batch.commit().await()
+            Result.success(idsToUnequip)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun unequipItems(userId: String, itemsToUnequip: List<EquipmentItem>): Result<Unit> {
+        val validIds = itemsToUnequip
+            .map { it.id }
+            .filter { it.isNotBlank() && !it.startsWith("local_") }
+            .distinct()
+        if (validIds.isEmpty()) return Result.success(Unit)
+
+        val path = "users/$userId/equipment"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "UID non corrispondente" }
+            val equipCol = db.collection("users").document(uid).collection("equipment")
+            val batch = db.batch()
+            validIds.forEach { docId ->
+                batch.update(
+                    equipCol.document(docId),
+                    mapOf("equipped" to false, "updatedAt" to FieldValue.serverTimestamp())
+                )
+            }
             batch.commit().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -461,6 +531,65 @@ class RpgRepository(
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, path)
             Result.failure(e)
+        }
+    }
+
+    suspend fun salvageEquipmentBatch(
+        userId: String,
+        items: List<EquipmentItem>,
+        newGems: Long
+    ): Result<Unit> {
+        val safeItems = items.filter { !it.equipped && it.id.isNotBlank() && !it.id.startsWith("local_") }
+        val path = "users/$userId/equipment"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "UID non corrispondente" }
+            val userRef = db.collection("users").document(uid)
+            val equipCol = userRef.collection("equipment")
+
+            val batch = db.batch()
+            safeItems.distinctBy { it.id }.forEach { item ->
+                batch.delete(equipCol.document(item.id))
+            }
+            batch.update(
+                userRef,
+                mapOf(
+                    "gems" to newGems.coerceAtLeast(0L),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    companion object {
+        /**
+         * Merges remote slot documents with the caller's previous list to find every other
+         * equipped item in the same slot that must be unequipped atomically.
+         */
+        fun collectUnequipIdsForSlot(
+            remoteSlotItems: List<EquipmentItem>,
+            previousItems: List<EquipmentItem>,
+            targetSlot: String,
+            targetItemId: String
+        ): List<String> {
+            val normalizedSlot = EquipSlot.fromRaw(targetSlot).name
+            return (remoteSlotItems + previousItems)
+                .filter {
+                    EquipSlot.fromRaw(it.slot).name == normalizedSlot &&
+                        it.equipped &&
+                        it.id.isNotBlank() &&
+                        !it.id.startsWith("local_") &&
+                        it.id != targetItemId
+                }
+                .map { it.id }
+                .distinct()
         }
     }
 }

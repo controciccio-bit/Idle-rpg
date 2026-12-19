@@ -90,6 +90,14 @@
           "type": "integer",
           "description": "Last active timestamp in epoch milliseconds for offline earnings."
         },
+        "missionState": {
+          "type": "object",
+          "description": "Optional daily/weekly deterministic mission state, progress, claims, and streak."
+        },
+        "pvpState": {
+          "type": "object",
+          "description": "Optional async PvP Arena points, wins, losses, charges, and monthly season tracking."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -229,6 +237,46 @@
         "prestigeCount": {
           "type": "integer",
           "description": "Number of astral ascensions (>= 0)."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Optional public hero level for PvP ghost preview."
+        },
+        "tapDamage": {
+          "type": "number",
+          "description": "Optional public tap damage bounded server-side by stage and prestige."
+        },
+        "partyDps": {
+          "type": "number",
+          "description": "Optional public companion DPS bounded server-side by stage and prestige."
+        },
+        "critChancePct": {
+          "type": "number",
+          "description": "Optional public crit percentage (0-95)."
+        },
+        "equippedSummary": {
+          "type": "string",
+          "description": "Optional short text summary of equipped relics (max 120 chars, no PII)."
+        },
+        "companionSummary": {
+          "type": "string",
+          "description": "Optional short text summary of active companions (max 120 chars, no PII)."
+        },
+        "arenaPoints": {
+          "type": "integer",
+          "description": "Optional Arena PvP rating points bounded by stage and prestige."
+        },
+        "pvpWins": {
+          "type": "integer",
+          "description": "Optional total PvP wins cross-checked against profile."
+        },
+        "pvpLosses": {
+          "type": "integer",
+          "description": "Optional total PvP losses."
+        },
+        "pvpSeasonKey": {
+          "type": "integer",
+          "description": "Optional YYYYMM active PvP season key."
         },
         "createdAt": {
           "type": "string",

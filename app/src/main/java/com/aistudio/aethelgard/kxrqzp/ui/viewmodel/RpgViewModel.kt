@@ -10,13 +10,21 @@ import com.aistudio.aethelgard.kxrqzp.data.model.CompanionDef
 import com.aistudio.aethelgard.kxrqzp.data.model.ComputedStats
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipSlot
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipmentItem
+import com.aistudio.aethelgard.kxrqzp.data.model.GeneratedMission
 import com.aistudio.aethelgard.kxrqzp.data.model.HeroClass
 import com.aistudio.aethelgard.kxrqzp.data.model.LeaderboardEntry
+import com.aistudio.aethelgard.kxrqzp.data.model.MissionEngine
+import com.aistudio.aethelgard.kxrqzp.data.model.MissionMetric
+import com.aistudio.aethelgard.kxrqzp.data.model.MissionPeriod
 import com.aistudio.aethelgard.kxrqzp.data.model.PlayerProfile
+import com.aistudio.aethelgard.kxrqzp.data.model.PvpMatchmaker
+import com.aistudio.aethelgard.kxrqzp.data.model.PvpOpponent
+import com.aistudio.aethelgard.kxrqzp.data.model.PvpRules
 import com.aistudio.aethelgard.kxrqzp.data.model.QuestDef
 import com.aistudio.aethelgard.kxrqzp.data.model.Rarity
 import com.aistudio.aethelgard.kxrqzp.data.model.RpgGameCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.SafeMath
+import com.aistudio.aethelgard.kxrqzp.data.model.StreakMilestone
 import com.aistudio.aethelgard.kxrqzp.data.model.SyncStatus
 import com.aistudio.aethelgard.kxrqzp.data.model.TalentDef
 import com.aistudio.aethelgard.kxrqzp.data.model.TutorialStep
@@ -65,6 +73,12 @@ class RpgViewModel(
     private val _combatState = MutableStateFlow(CombatState())
     val combatState: StateFlow<CombatState> = _combatState.asStateFlow()
 
+    private val _pvpBattleState = MutableStateFlow(PvpBattleState())
+    val pvpBattleState: StateFlow<PvpBattleState> = _pvpBattleState.asStateFlow()
+
+    private val _pvpRefreshSeed = MutableStateFlow(1L)
+    private val _clockEpochMs = MutableStateFlow(System.currentTimeMillis())
+
     private val _offlineReport = MutableStateFlow<OfflineEarningsReport?>(null)
     val offlineReport: StateFlow<OfflineEarningsReport?> = _offlineReport.asStateFlow()
 
@@ -89,12 +103,15 @@ class RpgViewModel(
     private var isAppInForeground = true
     private var backgroundedAtEpochMs = 0L
     private var combatLoopJob: Job? = null
+    private val normalizingEquipmentIds = mutableSetOf<String>()
 
     val uiState: StateFlow<UiState<RpgDashboardData>> = combine(
         _workingProfile,
         _equipment,
         _leaderboard,
-        _initError,
+        combine(_initError, _pvpRefreshSeed, _clockEpochMs) { err, seed, clock ->
+            Triple(err, seed, clock)
+        },
         combine(
             _syncStatus,
             _tutorialCompleted,
@@ -104,7 +121,8 @@ class RpgViewModel(
         ) { status, tutDone, tutTaps, visitedForge, claimedObj ->
             MetaUiBundle(status, tutDone, tutTaps, visitedForge, claimedObj)
         }
-    ) { profile, equip, lb, err, meta ->
+    ) { profile, equip, lb, env, meta ->
+        val (err, pvpSeed, clockNow) = env
         when {
             err != null && profile == null -> UiState.Error(err)
             profile == null -> UiState.Loading
@@ -118,9 +136,42 @@ class RpgViewModel(
                 )
                 val obj = RpgGameCatalog.currentObjective(profile, meta.claimedObjectiveIds)
                 val objProgress = obj.progressExtractor(profile).coerceAtMost(obj.target)
+
+                val syncedMissions = MissionEngine.syncPeriods(profile.missionState, profile, clockNow)
+                val dailyList = MissionEngine.generatePeriodMissions(
+                    MissionPeriod.DAILY,
+                    syncedMissions.dailyKey,
+                    syncedMissions.dailyAnchorStage,
+                    syncedMissions.dailyAnchorPrestige
+                )
+                val weeklyList = MissionEngine.generatePeriodMissions(
+                    MissionPeriod.WEEKLY,
+                    syncedMissions.weeklyKey,
+                    syncedMissions.weeklyAnchorStage,
+                    syncedMissions.weeklyAnchorPrestige
+                )
+                val syncedPvp = PvpRules.syncState(profile.pvpState, clockNow)
+                val seasonReady = PvpRules.hasSeasonReward(syncedPvp)
+                val readyCount = dailyList.count { MissionEngine.isMissionReady(syncedMissions, it) } +
+                    weeklyList.count { MissionEngine.isMissionReady(syncedMissions, it) } +
+                    (if (MissionEngine.isDailyAllClearReady(syncedMissions, dailyList)) 1 else 0) +
+                    (if (MissionEngine.readyStreakMilestone(syncedMissions) != null) 1 else 0) +
+                    (if (seasonReady) 1 else 0)
+
+                val (chargesAvail, nextChargeMs) = PvpRules.computeAvailableCharges(syncedPvp, clockNow)
+                val opponents = PvpMatchmaker.buildOpponents(
+                    selfUserId = currentUserId,
+                    playerPower = stats.totalPower,
+                    playerMaxStage = profile.maxStage,
+                    playerPrestige = profile.prestigeCount,
+                    playerArenaPoints = syncedPvp.arenaPoints,
+                    leaderboard = lb,
+                    refreshSeed = pvpSeed
+                )
+
                 UiState.Success(
                     RpgDashboardData(
-                        profile = profile,
+                        profile = profile.copy(missionState = syncedMissions, pvpState = syncedPvp),
                         stats = stats,
                         equipment = equip,
                         leaderboard = lb,
@@ -131,7 +182,16 @@ class RpgViewModel(
                             objective = obj,
                             current = objProgress,
                             isReady = objProgress >= obj.target
-                        )
+                        ),
+                        dailyMissions = dailyList,
+                        weeklyMissions = weeklyList,
+                        dailyResetInMs = MissionEngine.millisUntilNextDailyReset(clockNow),
+                        weeklyResetInMs = MissionEngine.millisUntilNextWeeklyReset(clockNow),
+                        claimableMissionCount = readyCount,
+                        pvpOpponents = opponents,
+                        pvpChargesAvailable = chargesAvail,
+                        pvpNextChargeInMs = nextChargeMs,
+                        pvpSeasonRewardReady = seasonReady
                     )
                 )
             }
@@ -166,12 +226,14 @@ class RpgViewModel(
         visitedForge: Boolean
     ): TutorialStep? {
         if (completed) return null
-        if (profile.maxStage > 5L && profile.itemsForged > 0L) return null
+        if (profile.maxStage > 8L && profile.itemsForged > 0L && (profile.pvpState.wins + profile.pvpState.losses) > 0L) return null
         return when {
             tapCount < 3 -> TutorialStep.TAP_ATTACK
             profile.tapDamageLevel < 2L -> TutorialStep.UPGRADE_HERO
             profile.bossesSlain < 1L -> TutorialStep.DEFEAT_BOSS
             profile.itemsForged < 1L && !visitedForge -> TutorialStep.OPEN_FORGE
+            profile.missionState.streakDays < 1 && profile.missionState.claimedKeys.isEmpty() -> TutorialStep.CLAIM_DAILY_MISSION
+            (profile.pvpState.wins + profile.pvpState.losses) < 1L -> TutorialStep.TRY_PVP_DUEL
             else -> null
         }
     }
@@ -220,7 +282,7 @@ class RpgViewModel(
             lastCloudSyncEpochMs = localSnap.lastCloudSyncEpochMs
             hasPendingCloudChanges = localSnap.pendingCloudSync
 
-            _equipment.value = localSnap.equipment
+            applyAndNormalizeEquipment(localSnap.equipment, syncDuplicatesToCloud = false, persistLocal = false)
             val withOffline = applyOfflineEarningsIfEligible(localSnap.profile)
             _workingProfile.value = withOffline
             hasInitializedProfile = true
@@ -341,8 +403,7 @@ class RpgViewModel(
                 }
                 .collect { items ->
                     if (items.isNotEmpty() || _equipment.value.isEmpty()) {
-                        _equipment.value = items
-                        persistLocalSnapshot(markDirty = hasPendingCloudChanges)
+                        applyAndNormalizeEquipment(items, syncDuplicatesToCloud = true, persistLocal = true)
                     }
                 }
         }
@@ -408,6 +469,18 @@ class RpgViewModel(
         }
     }
 
+    private fun withMissionUpdate(
+        profile: PlayerProfile,
+        metric: MissionMetric,
+        delta: Double = 1.0,
+        absoluteValue: Double? = null
+    ): PlayerProfile {
+        val now = System.currentTimeMillis()
+        val synced = MissionEngine.syncPeriods(profile.missionState, profile, now)
+        val updated = MissionEngine.recordProgress(synced, metric, delta = delta, absoluteValue = absoluteValue)
+        return profile.copy(missionState = updated)
+    }
+
     fun activateDailyGoldHour() {
         val now = System.currentTimeMillis()
         val today = currentCalendarDay()
@@ -417,8 +490,12 @@ class RpgViewModel(
         }
         lastDailyEventDay = today
         dailyEventEndsAtEpochMs = now + DAILY_GOLD_DURATION_MS
+        _workingProfile.value?.let { p ->
+            _workingProfile.value = withMissionUpdate(p, MissionMetric.ACTIVATE_GOLD_HOUR, delta = 1.0)
+            hasPendingCloudChanges = true
+        }
         refreshDailyEventState()
-        persistLocalSnapshot(markDirty = false)
+        persistLocalSnapshot(markDirty = hasPendingCloudChanges)
         _feedbackEvents.tryEmit(FeedbackEvent(SfxType.ASCENSION, haptic = true, heavyHaptic = true))
         _toastEvents.tryEmit("Ora d'Oro attivata! +100% Oro per 10 minuti!")
     }
@@ -475,7 +552,15 @@ class RpgViewModel(
             while (isActive && isAppInForeground) {
                 delay(100L)
                 tickCounter++
-                processCombatTick(tickCounter)
+                if (_pvpBattleState.value.isActive) {
+                    processPvpCombatTick()
+                } else {
+                    processCombatTick(tickCounter)
+                }
+                // Update countdowns (daily/weekly reset & PvP charge timer) once per second
+                if (tickCounter % 10 == 0) {
+                    _clockEpochMs.value = System.currentTimeMillis()
+                }
                 // Save locally every 5 seconds continuously
                 if (tickCounter % 50 == 0) {
                     persistLocalSnapshot(markDirty = hasPendingCloudChanges)
@@ -613,6 +698,17 @@ class RpgViewModel(
         val nextMaxStage = maxOf(profile.maxStage, nextStage)
         val nextBosses = if (combat.enemy.isBoss) profile.bossesSlain + 1L else profile.bossesSlain
 
+        var mState = MissionEngine.syncPeriods(profile.missionState, profile, now)
+        mState = MissionEngine.recordProgress(mState, MissionMetric.SLAY_ENEMIES, delta = 1.0)
+        mState = MissionEngine.recordProgress(mState, MissionMetric.EARN_GOLD, delta = goldDrop)
+        mState = MissionEngine.recordProgress(mState, MissionMetric.REACH_STAGE, absoluteValue = nextMaxStage.toDouble())
+        if (combat.enemy.isBoss) {
+            mState = MissionEngine.recordProgress(mState, MissionMetric.SLAY_BOSSES, delta = 1.0)
+            if (combat.enemy.bossModifier != BossModifier.NONE) {
+                mState = MissionEngine.recordProgress(mState, MissionMetric.SLAY_MOD_BOSSES, delta = 1.0)
+            }
+        }
+
         val updatedProfile = profile.copy(
             stage = nextStage,
             maxStage = nextMaxStage,
@@ -620,6 +716,7 @@ class RpgViewModel(
             gems = profile.gems + gemDrop,
             monstersSlain = profile.monstersSlain + 1L,
             bossesSlain = nextBosses,
+            missionState = mState,
             lastActiveEpochMs = now
         )
         _workingProfile.value = updatedProfile
@@ -731,7 +828,16 @@ class RpgViewModel(
         )
 
         val newHp = combat.currentHp - damage
-        val updatedProfile = profile.copy(totalTaps = profile.totalTaps + 1L, lastActiveEpochMs = now)
+        var mState = MissionEngine.syncPeriods(profile.missionState, profile, now)
+        mState = MissionEngine.recordProgress(mState, MissionMetric.ACTIVE_TAPS, delta = 1.0)
+        if (isCrit) {
+            mState = MissionEngine.recordProgress(mState, MissionMetric.CRIT_TAPS, delta = 1.0)
+        }
+        val updatedProfile = profile.copy(
+            totalTaps = profile.totalTaps + 1L,
+            missionState = mState,
+            lastActiveEpochMs = now
+        )
         _workingProfile.value = updatedProfile
         hasPendingCloudChanges = true
 
@@ -778,6 +884,10 @@ class RpgViewModel(
             if (skill.durationSec > 0) this[skill] = skill.durationSec.toFloat()
         }
 
+        val updatedProfileWithSkill = withMissionUpdate(profile, MissionMetric.USE_SKILLS, delta = 1.0)
+        _workingProfile.value = updatedProfileWithSkill
+        hasPendingCloudChanges = true
+
         if (skill == ActiveSkill.SOLAR_SLASH) {
             val isShielded = combat.enemy.isBoss && combat.bossShieldRemainingSec > 0f
             val burstDamage = if (isShielded) 0.0 else SafeMath.sanitize(
@@ -804,7 +914,7 @@ class RpgViewModel(
                 skillRemainingSec = nextDurations
             )
             if (newHp <= 0.0) {
-                handleEnemyDefeated(profile, stats, updatedCombat)
+                handleEnemyDefeated(updatedProfileWithSkill, stats, updatedCombat)
             } else {
                 _combatState.value = updatedCombat
             }
@@ -831,10 +941,14 @@ class RpgViewModel(
         val obj = RpgGameCatalog.currentObjective(profile, _claimedObjectiveIds.value)
         if (obj.progressExtractor(profile) < obj.target) return
         _claimedObjectiveIds.value = _claimedObjectiveIds.value + obj.id
-        _workingProfile.value = profile.copy(
-            gold = SafeMath.sanitize(profile.gold + obj.goldReward),
-            gems = profile.gems + obj.gemReward,
-            lastActiveEpochMs = System.currentTimeMillis()
+        _workingProfile.value = withMissionUpdate(
+            profile.copy(
+                gold = SafeMath.sanitize(profile.gold + obj.goldReward),
+                gems = profile.gems + obj.gemReward,
+                lastActiveEpochMs = System.currentTimeMillis()
+            ),
+            MissionMetric.COMPLETE_OBJECTIVES,
+            delta = 1.0
         )
         hasPendingCloudChanges = true
         _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE, haptic = true))
@@ -850,11 +964,15 @@ class RpgViewModel(
         val profile = _workingProfile.value ?: return
         val cost = RpgGameCatalog.tapUpgradeCost(profile.tapDamageLevel)
         if (profile.gold < cost) return
-        _workingProfile.value = profile.copy(
-            gold = SafeMath.sanitize(profile.gold - cost),
-            tapDamageLevel = profile.tapDamageLevel + 1L,
-            level = profile.level + 1L,
-            lastActiveEpochMs = System.currentTimeMillis()
+        _workingProfile.value = withMissionUpdate(
+            profile.copy(
+                gold = SafeMath.sanitize(profile.gold - cost),
+                tapDamageLevel = profile.tapDamageLevel + 1L,
+                level = profile.level + 1L,
+                lastActiveEpochMs = System.currentTimeMillis()
+            ),
+            MissionMetric.UPGRADE_HERO,
+            delta = 1.0
         )
         hasPendingCloudChanges = true
         checkAndFinishTutorialIfReady()
@@ -866,10 +984,14 @@ class RpgViewModel(
         val profile = _workingProfile.value ?: return
         val cost = RpgGameCatalog.critUpgradeCost(profile.critChanceLevel)
         if (profile.gold < cost || profile.critChanceLevel >= 40L) return
-        _workingProfile.value = profile.copy(
-            gold = SafeMath.sanitize(profile.gold - cost),
-            critChanceLevel = profile.critChanceLevel + 1L,
-            lastActiveEpochMs = System.currentTimeMillis()
+        _workingProfile.value = withMissionUpdate(
+            profile.copy(
+                gold = SafeMath.sanitize(profile.gold - cost),
+                critChanceLevel = profile.critChanceLevel + 1L,
+                lastActiveEpochMs = System.currentTimeMillis()
+            ),
+            MissionMetric.UPGRADE_HERO,
+            delta = 1.0
         )
         hasPendingCloudChanges = true
         _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE))
@@ -880,10 +1002,14 @@ class RpgViewModel(
         val profile = _workingProfile.value ?: return
         val cost = RpgGameCatalog.goldUpgradeCost(profile.goldBonusLevel)
         if (profile.gold < cost) return
-        _workingProfile.value = profile.copy(
-            gold = SafeMath.sanitize(profile.gold - cost),
-            goldBonusLevel = profile.goldBonusLevel + 1L,
-            lastActiveEpochMs = System.currentTimeMillis()
+        _workingProfile.value = withMissionUpdate(
+            profile.copy(
+                gold = SafeMath.sanitize(profile.gold - cost),
+                goldBonusLevel = profile.goldBonusLevel + 1L,
+                lastActiveEpochMs = System.currentTimeMillis()
+            ),
+            MissionMetric.UPGRADE_HERO,
+            delta = 1.0
         )
         hasPendingCloudChanges = true
         _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE))
@@ -900,10 +1026,14 @@ class RpgViewModel(
         val updatedCompanions = profile.companions.toMutableMap().apply {
             this[companion.id] = currentLv + levelsToAdd
         }
-        _workingProfile.value = profile.copy(
-            gold = SafeMath.sanitize(profile.gold - cost),
-            companions = updatedCompanions,
-            lastActiveEpochMs = System.currentTimeMillis()
+        _workingProfile.value = withMissionUpdate(
+            profile.copy(
+                gold = SafeMath.sanitize(profile.gold - cost),
+                companions = updatedCompanions,
+                lastActiveEpochMs = System.currentTimeMillis()
+            ),
+            MissionMetric.UPGRADE_COMPANIONS,
+            delta = levelsToAdd.toDouble()
         )
         hasPendingCloudChanges = true
         _feedbackEvents.tryEmit(FeedbackEvent(if (isUnlock) SfxType.BOSS_DEFEATED else SfxType.UPGRADE, haptic = isUnlock))
@@ -913,44 +1043,125 @@ class RpgViewModel(
         }
     }
 
-    fun forgeEquipment(mythic: Boolean) {
+    private fun applyAndNormalizeEquipment(
+        items: List<EquipmentItem>,
+        syncDuplicatesToCloud: Boolean,
+        persistLocal: Boolean
+    ) {
+        val (normalized, duplicates) = RpgGameCatalog.normalizeEquippedPerSlot(items)
+        _equipment.value = normalized
+
+        if (duplicates.isNotEmpty()) {
+            hasPendingCloudChanges = true
+            if (persistLocal) {
+                persistLocalSnapshot(markDirty = true)
+            }
+            if (syncDuplicatesToCloud) {
+                val remoteDuplicates = duplicates.filter {
+                    it.id.isNotBlank() && !it.id.startsWith("local_") && normalizingEquipmentIds.add(it.id)
+                }
+                if (remoteDuplicates.isNotEmpty()) {
+                    viewModelScope.launch {
+                        val res = repository.unequipItems(currentUserId, remoteDuplicates)
+                        res.onSuccess {
+                            _toastEvents.tryEmit(
+                                "Equipaggiamento normalizzato: rimossi ${remoteDuplicates.size} doppioni dello stesso slot."
+                            )
+                            flushProgressToCloud(force = true)
+                        }.onFailure {
+                            normalizingEquipmentIds.removeAll(remoteDuplicates.map { d -> d.id }.toSet())
+                            _syncStatus.value = SyncStatus.OFFLINE
+                        }
+                    }
+                }
+            }
+        } else if (persistLocal) {
+            persistLocalSnapshot(markDirty = hasPendingCloudChanges)
+        }
+    }
+
+    fun forgeEquipment(mythic: Boolean, autoSalvageWeakest: Boolean = false) {
         val profile = _workingProfile.value ?: return
         val goldCost = if (mythic) 0.0 else RpgGameCatalog.forgeGoldCost(profile.maxStage)
         val gemCost = if (mythic) 30L else 0L
 
-        if (profile.gold < goldCost || profile.gems < gemCost) {
+        val currentItems = _equipment.value
+        val needsSalvage = !RpgGameCatalog.canForgeIntoInventory(currentItems.size)
+        var weakestToSalvage: EquipmentItem? = null
+        var salvageGemsEarned = 0L
+
+        if (needsSalvage) {
+            if (!autoSalvageWeakest) {
+                _toastEvents.tryEmit(
+                    "Inventario pieno (${currentItems.size}/${RpgGameCatalog.MAX_INVENTORY_SIZE})! Ricicla un oggetto per forgiare."
+                )
+                return
+            }
+            weakestToSalvage = RpgGameCatalog.weakestUnequippedItem(currentItems)
+            if (weakestToSalvage == null) {
+                _toastEvents.tryEmit("Nessun oggetto non equipaggiato disponibile da riciclare!")
+                return
+            }
+            salvageGemsEarned = Rarity.fromRaw(weakestToSalvage.rarity).gemSalvage
+        }
+
+        val availableGems = profile.gems + salvageGemsEarned
+        if (profile.gold < goldCost || availableGems < gemCost) {
             _toastEvents.tryEmit("Risorse insufficienti per forgiare!")
             return
         }
 
         val rolled = RpgGameCatalog.rollEquipment(currentUserId, profile.maxStage, mythic)
         val nextGold = SafeMath.sanitize(profile.gold - goldCost)
-        val nextGems = profile.gems - gemCost
+        val gemsAfterSalvage = profile.gems + salvageGemsEarned
+        val nextGems = (gemsAfterSalvage - gemCost).coerceAtLeast(0L)
         val nextForged = profile.itemsForged + 1L
 
-        _workingProfile.value = profile.copy(
-            gold = nextGold,
-            gems = nextGems,
-            itemsForged = nextForged,
-            lastActiveEpochMs = System.currentTimeMillis()
+        _workingProfile.value = withMissionUpdate(
+            profile.copy(
+                gold = nextGold,
+                gems = nextGems,
+                itemsForged = nextForged,
+                lastActiveEpochMs = System.currentTimeMillis()
+            ),
+            MissionMetric.FORGE_ITEMS,
+            delta = 1.0
         )
         checkAndFinishTutorialIfReady()
         _feedbackEvents.tryEmit(FeedbackEvent(SfxType.FORGE, haptic = true))
         hasPendingCloudChanges = true
 
-        // Optimistically add locally so offline forging works seamlessly
+        // Optimistically apply optional weakest-item salvage + add forged item locally
         val localTemp = rolled.copy(id = "local_${UUID.randomUUID()}")
-        _equipment.value = (listOf(localTemp) + _equipment.value)
+        val baseAfterSalvage = if (weakestToSalvage != null) {
+            currentItems.filterNot { it.id == weakestToSalvage.id }
+        } else {
+            currentItems
+        }
+        _equipment.value = listOf(localTemp) + baseAfterSalvage
         persistLocalSnapshot(markDirty = true)
 
         viewModelScope.launch {
+            if (weakestToSalvage != null && !weakestToSalvage.id.startsWith("local_")) {
+                val salvageRes = repository.salvageEquipment(currentUserId, weakestToSalvage, gemsAfterSalvage)
+                if (salvageRes.isFailure) {
+                    _syncStatus.value = SyncStatus.OFFLINE
+                    _toastEvents.tryEmit("Forgiato in locale: ${rolled.name} (sync in attesa di rete)")
+                    return@launch
+                }
+            }
             val result = repository.forgeEquipment(currentUserId, rolled, nextGold, nextGems, nextForged)
             result.onSuccess { remoteId ->
                 _equipment.value = _equipment.value.map {
                     if (it.id == localTemp.id) it.copy(id = remoteId) else it
                 }
                 persistLocalSnapshot(markDirty = false)
-                _toastEvents.tryEmit("Forgiato: ${rolled.name} (${Rarity.fromRaw(rolled.rarity).displayName})!")
+                val salvageSuffix = if (weakestToSalvage != null) {
+                    " (riciclato ${weakestToSalvage.name}: +$salvageGemsEarned Gemme)"
+                } else ""
+                _toastEvents.tryEmit(
+                    "Forgiato: ${rolled.name} (${Rarity.fromRaw(rolled.rarity).displayName})!$salvageSuffix"
+                )
             }.onFailure {
                 _syncStatus.value = SyncStatus.OFFLINE
                 _toastEvents.tryEmit("Forgiato in locale: ${rolled.name} (sync in attesa di rete)")
@@ -959,20 +1170,16 @@ class RpgViewModel(
     }
 
     fun equipItem(item: EquipmentItem) {
-        _equipment.value = _equipment.value.map {
-            when {
-                it.id == item.id -> it.copy(equipped = true)
-                it.slot == item.slot && it.equipped -> it.copy(equipped = false)
-                else -> it
-            }
-        }
+        // Capture state BEFORE local mutation so repository receives previous equipped items too.
+        val previousEquipment = _equipment.value
+        _equipment.value = RpgGameCatalog.applyEquipLocally(previousEquipment, item)
         hasPendingCloudChanges = true
         _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE))
         persistLocalSnapshot(markDirty = true)
 
         if (!item.id.startsWith("local_")) {
             viewModelScope.launch {
-                val result = repository.equipItem(currentUserId, item, _equipment.value)
+                val result = repository.equipItem(currentUserId, item, previousEquipment)
                 result.onSuccess {
                     flushProgressToCloud(force = true)
                 }.onFailure {
@@ -1042,6 +1249,37 @@ class RpgViewModel(
         }
     }
 
+    fun salvageAllCommonUnequipped() {
+        val profile = _workingProfile.value ?: return
+        val targets = RpgGameCatalog.commonUnequippedItems(_equipment.value)
+        if (targets.isEmpty()) return
+
+        val gemsEarned = RpgGameCatalog.totalSalvageGems(targets)
+        val nextGems = profile.gems + gemsEarned
+        val targetIds = targets.map { it.id }.toSet()
+
+        _workingProfile.value = profile.copy(gems = nextGems, lastActiveEpochMs = System.currentTimeMillis())
+        _equipment.value = _equipment.value.filterNot { it.id in targetIds }
+        hasPendingCloudChanges = true
+        _feedbackEvents.tryEmit(FeedbackEvent(SfxType.FORGE))
+        persistLocalSnapshot(markDirty = true)
+
+        val remoteTargets = targets.filter { it.id.isNotBlank() && !it.id.startsWith("local_") }
+        if (remoteTargets.isNotEmpty()) {
+            viewModelScope.launch {
+                val result = repository.salvageEquipmentBatch(currentUserId, remoteTargets, nextGems)
+                result.onSuccess {
+                    _toastEvents.tryEmit("Riciclati ${targets.size} comuni: +$gemsEarned Gemme Astrali!")
+                }.onFailure {
+                    _syncStatus.value = SyncStatus.OFFLINE
+                    _toastEvents.tryEmit("Riciclati in locale ${targets.size} comuni: +$gemsEarned Gemme")
+                }
+            }
+        } else {
+            _toastEvents.tryEmit("Riciclati ${targets.size} comuni: +$gemsEarned Gemme Astrali!")
+        }
+    }
+
     fun claimQuest(quest: QuestDef) {
         val profile = _workingProfile.value ?: return
         if (quest.id in profile.claimedQuestIds) return
@@ -1086,22 +1324,415 @@ class RpgViewModel(
         val stats = RpgGameCatalog.computeStats(profile, _equipment.value)
         if (stats.prestigeShardsEarned <= 0.0) return
 
-        val updatedProfile = profile.copy(
-            stage = 1L,
-            gold = 50.0,
-            tapDamageLevel = 1L,
-            critChanceLevel = 0L,
-            goldBonusLevel = 0L,
-            companions = mapOf("kaelen" to 1L),
-            astralShards = SafeMath.sanitize(profile.astralShards + stats.prestigeShardsEarned),
-            prestigeCount = profile.prestigeCount + 1L,
-            lastActiveEpochMs = System.currentTimeMillis()
+        val updatedProfile = withMissionUpdate(
+            profile.copy(
+                stage = 1L,
+                gold = 50.0,
+                tapDamageLevel = 1L,
+                critChanceLevel = 0L,
+                goldBonusLevel = 0L,
+                companions = mapOf("kaelen" to 1L),
+                astralShards = SafeMath.sanitize(profile.astralShards + stats.prestigeShardsEarned),
+                prestigeCount = profile.prestigeCount + 1L,
+                lastActiveEpochMs = System.currentTimeMillis()
+            ),
+            MissionMetric.ASCEND,
+            delta = 1.0
         )
         _workingProfile.value = updatedProfile
         hasPendingCloudChanges = true
         spawnEnemyForStage(1L, updatedProfile.prestigeCount, farmingMode = false)
         _feedbackEvents.tryEmit(FeedbackEvent(SfxType.ASCENSION, haptic = true, heavyHaptic = true, hitStop = true))
         _toastEvents.tryEmit("Rinascita Astrale! +${RpgGameCatalog.formatCompactNumber(stats.prestigeShardsEarned)} Frammenti Astrali")
+        persistLocalSnapshot(markDirty = true)
+        flushProgressToCloud(force = true)
+    }
+
+    // --- DAILY / WEEKLY MISSIONS & STREAKS ---
+
+    fun claimGeneratedMission(mission: GeneratedMission) {
+        val profile = _workingProfile.value ?: return
+        val now = System.currentTimeMillis()
+        val synced = MissionEngine.syncPeriods(profile.missionState, profile, now)
+        val claimedState = MissionEngine.claimMission(synced, mission, now) ?: return
+        val nextProfile = profile.copy(
+            gold = SafeMath.sanitize(profile.gold + mission.goldReward),
+            gems = profile.gems + mission.gemReward,
+            astralShards = SafeMath.sanitize(profile.astralShards + mission.shardReward),
+            missionState = claimedState,
+            lastActiveEpochMs = now
+        )
+        _workingProfile.value = nextProfile
+        hasPendingCloudChanges = true
+        checkAndFinishTutorialIfReady()
+        _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE, haptic = true))
+        val bonusText = buildList {
+            add("+${RpgGameCatalog.formatCompactNumber(mission.goldReward)} Oro")
+            add("+${mission.gemReward} Gemme")
+            if (mission.shardReward > 0.0) add("+${RpgGameCatalog.formatCompactNumber(mission.shardReward)} Fram.")
+        }.joinToString(" • ")
+        _toastEvents.tryEmit("${mission.title} completata! $bonusText")
+        persistLocalSnapshot(markDirty = true)
+    }
+
+    fun claimDailyAllClearBonus() {
+        val profile = _workingProfile.value ?: return
+        val now = System.currentTimeMillis()
+        val synced = MissionEngine.syncPeriods(profile.missionState, profile, now)
+        val dailyList = MissionEngine.generatePeriodMissions(
+            MissionPeriod.DAILY,
+            synced.dailyKey,
+            synced.dailyAnchorStage,
+            synced.dailyAnchorPrestige
+        )
+        val updatedState = MissionEngine.claimDailyAllClear(synced, dailyList) ?: return
+        val (gold, gems, shards) = MissionEngine.dailyAllClearReward(synced.dailyAnchorStage, synced.dailyAnchorPrestige)
+        _workingProfile.value = profile.copy(
+            gold = SafeMath.sanitize(profile.gold + gold),
+            gems = profile.gems + gems,
+            astralShards = SafeMath.sanitize(profile.astralShards + shards),
+            missionState = updatedState,
+            lastActiveEpochMs = now
+        )
+        hasPendingCloudChanges = true
+        _feedbackEvents.tryEmit(FeedbackEvent(SfxType.BOSS_DEFEATED, haptic = true, heavyHaptic = true))
+        _toastEvents.tryEmit("Bonus Giornaliero! +${RpgGameCatalog.formatCompactNumber(gold)} Oro • +$gems Gemme")
+        persistLocalSnapshot(markDirty = true)
+    }
+
+    fun claimStreakMilestone(milestone: StreakMilestone) {
+        val profile = _workingProfile.value ?: return
+        val now = System.currentTimeMillis()
+        val synced = MissionEngine.syncPeriods(profile.missionState, profile, now)
+        if (synced.streakDays < milestone.days || milestone.days in synced.claimedStreakMilestones) return
+        val gold = MissionEngine.streakRewardGold(milestone, synced.dailyAnchorStage, synced.dailyAnchorPrestige)
+        _workingProfile.value = profile.copy(
+            gold = SafeMath.sanitize(profile.gold + gold),
+            gems = profile.gems + milestone.gemReward,
+            astralShards = SafeMath.sanitize(profile.astralShards + milestone.shardReward),
+            missionState = synced.copy(
+                claimedStreakMilestones = synced.claimedStreakMilestones + milestone.days
+            ),
+            lastActiveEpochMs = now
+        )
+        hasPendingCloudChanges = true
+        _feedbackEvents.tryEmit(FeedbackEvent(SfxType.ASCENSION, haptic = true, heavyHaptic = true))
+        _toastEvents.tryEmit("Serie ${milestone.days} giorni! +${milestone.gemReward} Gemme")
+        persistLocalSnapshot(markDirty = true)
+    }
+
+    // --- ASYNC PVP: ARENA DEI CAMPIONI ---
+
+    fun refreshPvpOpponents() {
+        _pvpRefreshSeed.value = _pvpRefreshSeed.value + 1L
+        _clockEpochMs.value = System.currentTimeMillis()
+    }
+
+    fun startPvpBattle(opponent: PvpOpponent) {
+        val profile = _workingProfile.value ?: return
+        val now = System.currentTimeMillis()
+        val nextPvp = PvpRules.consumeCharge(profile.pvpState, now)
+        if (nextPvp == null) {
+            _toastEvents.tryEmit("Nessuna sfida gratuita disponibile ora. Attendi la ricarica!")
+            return
+        }
+        val stats = RpgGameCatalog.computeStats(profile, _equipment.value)
+        val playerMaxHp = PvpRules.playerBattleMaxHp(stats, profile.maxStage)
+        _workingProfile.value = profile.copy(pvpState = nextPvp, lastActiveEpochMs = now)
+        hasPendingCloudChanges = true
+        persistLocalSnapshot(markDirty = true)
+
+        _pvpBattleState.value = PvpBattleState(
+            isActive = true,
+            opponent = opponent,
+            playerMaxHp = playerMaxHp,
+            playerHp = playerMaxHp,
+            opponentMaxHp = opponent.maxHp,
+            opponentHp = opponent.maxHp,
+            timeRemainingSec = PvpRules.MATCH_DURATION_SEC,
+            ghostSkillCooldownSec = 7.5f,
+            ghostTelegraphActive = false,
+            playerShieldRemainingSec = 0f,
+            lastOutcome = null
+        )
+        _feedbackEvents.tryEmit(FeedbackEvent(SfxType.BOSS_DEFEATED, haptic = true))
+    }
+
+    private fun processPvpCombatTick() {
+        val battle = _pvpBattleState.value
+        val opponent = battle.opponent ?: return
+        val profile = _workingProfile.value ?: return
+        val stats = RpgGameCatalog.computeStats(profile, _equipment.value)
+        val now = System.currentTimeMillis()
+
+        val updatedDurations = battle.skillRemainingSec.mapValues { (_, v) -> (v - 0.1f).coerceAtLeast(0f) }
+        val updatedCooldowns = battle.skillCooldownSec.mapValues { (_, v) -> (v - 0.1f).coerceAtLeast(0f) }
+        val nextShield = (battle.playerShieldRemainingSec - 0.1f).coerceAtLeast(0f)
+
+        val furyActive = (updatedDurations[ActiveSkill.CRIMSON_FURY] ?: 0f) > 0f
+        val playerAutoDmg = SafeMath.sanitize(stats.partyDps * 0.1 * (if (furyActive) 2.0 else 1.0))
+        val newOppHp = (battle.opponentHp - playerAutoDmg).coerceAtLeast(0.0)
+
+        var ghostDmgThisTick = SafeMath.sanitize(opponent.dps * 0.1)
+        var nextGhostCd = battle.ghostSkillCooldownSec - 0.1f
+        var nextTelegraph = battle.ghostTelegraphActive
+        var floating = battle.floatingDamages.filter { now - it.createdAtMs < 850L }
+
+        if (nextGhostCd <= 1.8f && nextGhostCd > 0f) {
+            nextTelegraph = true
+        }
+        if (nextGhostCd <= 0f) {
+            ghostDmgThisTick += opponent.skillBurstDamage
+            nextGhostCd = 8.5f
+            nextTelegraph = false
+            floating = floating.takeLast(6) + FloatingDamage(
+                id = damageIdGen.getAndIncrement(),
+                amount = opponent.skillBurstDamage * (if (nextShield > 0f) 0.35 else 1.0),
+                isCrit = false,
+                offsetXFraction = 0.22f,
+                offsetYFraction = 0.42f,
+                createdAtMs = now,
+                customLabel = if (nextShield > 0f) "PARATO!" else "COLPO NEMICO"
+            )
+        }
+        if (nextShield > 0f) {
+            ghostDmgThisTick *= 0.35
+        }
+        val newPlayerHp = (battle.playerHp - ghostDmgThisTick).coerceAtLeast(0.0)
+        val newTime = (battle.timeRemainingSec - 0.1f).coerceAtLeast(0f)
+
+        when {
+            newOppHp <= 0.0 -> finishPvpBattle(
+                battle.copy(opponentHp = 0.0, playerHp = newPlayerHp, timeRemainingSec = newTime),
+                victory = true,
+                reason = "KO dell'avversario!"
+            )
+            newPlayerHp <= 0.0 -> finishPvpBattle(
+                battle.copy(opponentHp = newOppHp, playerHp = 0.0, timeRemainingSec = newTime),
+                victory = false,
+                reason = "Sconfitto in duello!"
+            )
+            newTime <= 0f -> {
+                val pPct = newPlayerHp / battle.playerMaxHp.coerceAtLeast(1.0)
+                val oPct = newOppHp / battle.opponentMaxHp.coerceAtLeast(1.0)
+                val won = pPct >= oPct
+                finishPvpBattle(
+                    battle.copy(opponentHp = newOppHp, playerHp = newPlayerHp, timeRemainingSec = 0f),
+                    victory = won,
+                    reason = if (won) "Vittoria ai punti (${(pPct * 100).toInt()}% vs ${(oPct * 100).toInt()}%)"
+                    else "Tempo scaduto (${(pPct * 100).toInt()}% vs ${(oPct * 100).toInt()}%)"
+                )
+            }
+            else -> _pvpBattleState.value = battle.copy(
+                playerHp = newPlayerHp,
+                opponentHp = newOppHp,
+                timeRemainingSec = newTime,
+                ghostSkillCooldownSec = nextGhostCd,
+                ghostTelegraphActive = nextTelegraph,
+                playerShieldRemainingSec = nextShield,
+                floatingDamages = floating,
+                skillRemainingSec = updatedDurations,
+                skillCooldownSec = updatedCooldowns
+            )
+        }
+    }
+
+    fun onPvpTapAttack() = executePvpStrike(isSwipe = false, angleDeg = Random.nextFloat() * 70f - 35f)
+    fun onPvpSwipeSlash(angleDeg: Float) = executePvpStrike(isSwipe = true, angleDeg = angleDeg)
+
+    private fun executePvpStrike(isSwipe: Boolean, angleDeg: Float) {
+        val battle = _pvpBattleState.value
+        if (!battle.isActive || battle.opponent == null) return
+        val profile = _workingProfile.value ?: return
+        val stats = RpgGameCatalog.computeStats(profile, _equipment.value)
+        val now = System.currentTimeMillis()
+
+        val furyActive = (battle.skillRemainingSec[ActiveSkill.CRIMSON_FURY] ?: 0f) > 0f
+        val effectiveCrit = (stats.critChancePct + if (furyActive) 35.0 else 0.0).coerceAtMost(95.0)
+        val isCounter = isSwipe && battle.ghostTelegraphActive
+        val isCrit = isCounter || (Random.nextDouble(0.0, 100.0) < effectiveCrit)
+        val swipeMult = when {
+            isCounter -> 2.8
+            isSwipe -> 1.5
+            else -> 1.0
+        }
+        val dmg = SafeMath.sanitize(stats.tapDamage * swipeMult * (if (isCrit) stats.critMultiplier else 1.0), min = 1.0)
+        val newOppHp = (battle.opponentHp - dmg).coerceAtLeast(0.0)
+
+        var updatedProfile = withMissionUpdate(profile, MissionMetric.ACTIVE_TAPS, delta = 1.0)
+        if (isCrit) updatedProfile = withMissionUpdate(updatedProfile, MissionMetric.CRIT_TAPS, delta = 1.0)
+        _workingProfile.value = updatedProfile
+
+        val popup = FloatingDamage(
+            id = damageIdGen.getAndIncrement(),
+            amount = dmg,
+            isCrit = isCrit,
+            offsetXFraction = Random.nextFloat() * 0.35f + 0.35f,
+            offsetYFraction = Random.nextFloat() * 0.25f + 0.22f,
+            createdAtMs = now,
+            customLabel = if (isCounter) "CONTRATTACCO! -${RpgGameCatalog.formatCompactNumber(dmg)}" else null
+        )
+
+        _feedbackEvents.tryEmit(FeedbackEvent(if (isCrit) SfxType.CRIT_HIT else SfxType.NORMAL_HIT, haptic = isCrit, heavyHaptic = isCounter))
+
+        val nextBattle = battle.copy(
+            opponentHp = newOppHp,
+            hitPulseToken = battle.hitPulseToken + 1L,
+            heavyHitToken = if (isCrit || isCounter) battle.heavyHitToken + 1L else battle.heavyHitToken,
+            lastSlashAngleDeg = angleDeg,
+            ghostTelegraphActive = if (isCounter) false else battle.ghostTelegraphActive,
+            ghostSkillCooldownSec = if (isCounter) 9.0f else battle.ghostSkillCooldownSec,
+            floatingDamages = battle.floatingDamages.takeLast(6) + popup
+        )
+        if (newOppHp <= 0.0) {
+            finishPvpBattle(nextBattle, victory = true, reason = "KO dell'avversario!")
+        } else {
+            _pvpBattleState.value = nextBattle
+        }
+    }
+
+    fun triggerPvpSkill(skill: ActiveSkill) {
+        val battle = _pvpBattleState.value
+        if (!battle.isActive || battle.opponent == null) return
+        if ((battle.skillCooldownSec[skill] ?: 0f) > 0f) return
+        val profile = _workingProfile.value ?: return
+        val stats = RpgGameCatalog.computeStats(profile, _equipment.value)
+
+        _workingProfile.value = withMissionUpdate(profile, MissionMetric.USE_SKILLS, delta = 1.0)
+
+        val nextCd = battle.skillCooldownSec.toMutableMap().apply { this[skill] = skill.cooldownSec.toFloat() }
+        val nextDur = battle.skillRemainingSec.toMutableMap().apply {
+            if (skill.durationSec > 0) this[skill] = skill.durationSec.toFloat()
+        }
+
+        when (skill) {
+            ActiveSkill.SOLAR_SLASH -> {
+                val burst = SafeMath.sanitize(stats.tapDamage * 12.0, min = 20.0)
+                val newOppHp = (battle.opponentHp - burst).coerceAtLeast(0.0)
+                val popup = FloatingDamage(
+                    id = damageIdGen.getAndIncrement(),
+                    amount = burst,
+                    isCrit = true,
+                    offsetXFraction = 0.5f,
+                    offsetYFraction = 0.25f,
+                    createdAtMs = System.currentTimeMillis()
+                )
+                _feedbackEvents.tryEmit(FeedbackEvent(SfxType.CRIT_HIT, haptic = true, heavyHaptic = true, hitStop = true))
+                val updated = battle.copy(
+                    opponentHp = newOppHp,
+                    hitPulseToken = battle.hitPulseToken + 1L,
+                    heavyHitToken = battle.heavyHitToken + 1L,
+                    floatingDamages = battle.floatingDamages.takeLast(6) + popup,
+                    skillCooldownSec = nextCd,
+                    skillRemainingSec = nextDur
+                )
+                if (newOppHp <= 0.0) finishPvpBattle(updated, victory = true, reason = "KO con Fendente Solare!")
+                else _pvpBattleState.value = updated
+            }
+            ActiveSkill.CRIMSON_FURY -> {
+                _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE, haptic = true))
+                _pvpBattleState.value = battle.copy(skillCooldownSec = nextCd, skillRemainingSec = nextDur)
+            }
+            ActiveSkill.GOLD_RAIN -> {
+                // Repurposed in PvP as protective Astral Shield (-65% incoming damage for 6s)
+                _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE, haptic = true))
+                _pvpBattleState.value = battle.copy(
+                    playerShieldRemainingSec = 6.0f,
+                    skillCooldownSec = nextCd,
+                    skillRemainingSec = nextDur
+                )
+            }
+        }
+    }
+
+    fun forfeitPvpBattle() {
+        val battle = _pvpBattleState.value
+        if (!battle.isActive || battle.opponent == null) return
+        finishPvpBattle(battle, victory = false, reason = "Ritiro dal duello")
+    }
+
+    fun dismissPvpOutcome() {
+        _pvpBattleState.value = PvpBattleState()
+    }
+
+    private fun finishPvpBattle(battle: PvpBattleState, victory: Boolean, reason: String) {
+        val opponent = battle.opponent ?: return
+        val profile = _workingProfile.value ?: return
+        val oldLeague = profile.pvpState.league
+        val (updatedPvp, deltaPts, goldEarned) = PvpRules.applyBattleResult(
+            state = profile.pvpState,
+            opponent = opponent,
+            victory = victory,
+            maxStage = profile.maxStage,
+            prestigeCount = profile.prestigeCount
+        )
+        val gemsEarned = if (victory) opponent.tier.gemReward else 0L
+        var mState = MissionEngine.syncPeriods(profile.missionState, profile, System.currentTimeMillis())
+        mState = MissionEngine.recordProgress(mState, MissionMetric.PLAY_PVP, delta = 1.0)
+        if (victory) {
+            mState = MissionEngine.recordProgress(mState, MissionMetric.WIN_PVP, delta = 1.0)
+        }
+        val nextProfile = profile.copy(
+            gold = SafeMath.sanitize(profile.gold + goldEarned),
+            gems = profile.gems + gemsEarned,
+            pvpState = updatedPvp,
+            missionState = mState,
+            lastActiveEpochMs = System.currentTimeMillis()
+        )
+        _workingProfile.value = nextProfile
+        hasPendingCloudChanges = true
+        checkAndFinishTutorialIfReady()
+
+        val pPct = (battle.playerHp / battle.playerMaxHp.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
+        val oPct = (battle.opponentHp / battle.opponentMaxHp.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
+        _pvpBattleState.value = battle.copy(
+            isActive = false,
+            lastOutcome = PvpBattleOutcome(
+                opponent = opponent,
+                victory = victory,
+                reason = reason,
+                deltaPoints = deltaPts,
+                newArenaPoints = updatedPvp.arenaPoints,
+                goldEarned = goldEarned,
+                gemsEarned = gemsEarned,
+                playerHpPct = pPct,
+                opponentHpPct = oPct
+            )
+        )
+        _feedbackEvents.tryEmit(
+            FeedbackEvent(
+                if (victory) SfxType.BOSS_DEFEATED else SfxType.ENEMY_DEATH,
+                haptic = victory,
+                heavyHaptic = victory
+            )
+        )
+        persistLocalSnapshot(markDirty = true)
+        if (updatedPvp.league != oldLeague) {
+            _toastEvents.tryEmit("Lega raggiunta: ${updatedPvp.league.displayName}!")
+            flushProgressToCloud(force = true)
+        }
+    }
+
+    fun claimPvpSeasonReward() {
+        val profile = _workingProfile.value ?: return
+        val now = System.currentTimeMillis()
+        val synced = PvpRules.syncState(profile.pvpState, now)
+        if (!PvpRules.hasSeasonReward(synced)) return
+        val (gold, gems, shards) = PvpRules.seasonRewardForPoints(
+            synced.pendingSeasonRewardPoints,
+            profile.maxStage,
+            profile.prestigeCount
+        )
+        _workingProfile.value = profile.copy(
+            gold = SafeMath.sanitize(profile.gold + gold),
+            gems = profile.gems + gems,
+            astralShards = SafeMath.sanitize(profile.astralShards + shards),
+            pvpState = synced.copy(lastClaimedSeasonKey = synced.pendingSeasonRewardKey),
+            lastActiveEpochMs = now
+        )
+        hasPendingCloudChanges = true
+        _feedbackEvents.tryEmit(FeedbackEvent(SfxType.ASCENSION, haptic = true, heavyHaptic = true))
+        _toastEvents.tryEmit("Ricompensa di Stagione! +$gems Gemme • +${RpgGameCatalog.formatCompactNumber(gold)} Oro")
         persistLocalSnapshot(markDirty = true)
         flushProgressToCloud(force = true)
     }
@@ -1149,11 +1780,28 @@ class RpgViewModel(
         if (!force && (!hasPendingCloudChanges || now - lastCloudSyncEpochMs < CLOUD_SYNC_INTERVAL_MS)) {
             return
         }
-        val stats = RpgGameCatalog.computeStats(profile, _equipment.value)
+        val equipSnapshot = _equipment.value
+        val stats = RpgGameCatalog.computeStats(profile, equipSnapshot)
+        val equippedSummary = RpgGameCatalog.effectiveEquippedBySlot(equipSnapshot).values
+            .joinToString(" • ") { it.name }
+            .take(120)
+        val companionSummary = RpgGameCatalog.companions
+            .filter { (profile.companions[it.id] ?: 0L) > 0L }
+            .joinToString(", ") { it.name }
+            .take(120)
+
         viewModelScope.launch {
             _isSaving.value = true
             _syncStatus.value = SyncStatus.SYNCING
-            val result = repository.saveProgressSnapshot(profile, stats.totalPower)
+            val result = repository.saveProgressSnapshot(
+                profile = profile,
+                totalPower = stats.totalPower,
+                tapDamage = stats.tapDamage,
+                partyDps = stats.partyDps,
+                critChancePct = stats.critChancePct,
+                equippedSummary = equippedSummary,
+                companionSummary = companionSummary
+            )
             _isSaving.value = false
             result.onSuccess {
                 hasPendingCloudChanges = false

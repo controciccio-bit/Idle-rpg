@@ -2,6 +2,7 @@ package com.aistudio.aethelgard.kxrqzp.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -29,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,14 +40,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.aistudio.aethelgard.kxrqzp.data.model.GeneratedMission
 import com.aistudio.aethelgard.kxrqzp.data.model.HeroClass
+import com.aistudio.aethelgard.kxrqzp.data.model.PvpLeague
 import com.aistudio.aethelgard.kxrqzp.data.model.QuestDef
 import com.aistudio.aethelgard.kxrqzp.data.model.RpgGameCatalog
+import com.aistudio.aethelgard.kxrqzp.data.model.StreakMilestone
 import com.aistudio.aethelgard.kxrqzp.data.model.TalentDef
 import com.aistudio.aethelgard.kxrqzp.ui.theme.AmethystEpic
 import com.aistudio.aethelgard.kxrqzp.ui.theme.AntiqueBrass
@@ -71,15 +79,25 @@ fun RealmScreen(
     data: RpgDashboardData,
     currentUserId: String,
     reduceEffects: Boolean,
+    openMissionsSignal: Long = 0L,
     onPerformPrestige: () -> Unit,
     onUpgradeTalent: (TalentDef) -> Unit,
     onClaimQuest: (QuestDef) -> Unit,
+    onClaimGeneratedMission: (GeneratedMission) -> Unit,
+    onClaimDailyAllClear: () -> Unit,
+    onClaimStreakMilestone: (StreakMilestone) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedSubTab by remember { mutableIntStateOf(0) }
     var showPrestigeConfirm by remember { mutableStateOf(false) }
     var ascensionReward by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     val profile = data.profile
+
+    LaunchedEffect(openMissionsSignal) {
+        if (openMissionsSignal > 0L) {
+            selectedSubTab = 0
+        }
+    }
 
     if (showPrestigeConfirm) {
         AlertDialog(
@@ -150,25 +168,39 @@ fun RealmScreen(
             Row(
                 modifier = Modifier
                     .widthIn(max = 840.dp)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf("Ascensione", "Missioni", "Classifica").forEachIndexed { index, label ->
+                listOf("Missioni", "Imprese", "Ascensione", "Classifica").forEachIndexed { index, label ->
+                    val showReadyDot = index == 0 && data.claimableMissionCount > 0
                     FilterChip(
                         selected = selectedSubTab == index,
                         onClick = { selectedSubTab = index },
                         label = {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (showReadyDot) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (selectedSubTab == index) ObsidianVoid else EmeraldReady,
+                                        modifier = Modifier.size(8.dp)
+                                    ) {}
+                                }
+                            }
                         },
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
                             selected = selectedSubTab == index,
-                            borderColor = ObsidianBorder,
+                            borderColor = if (showReadyDot) EmeraldReady else ObsidianBorder,
                             selectedBorderColor = BrightGold
                         ),
                         colors = FilterChipDefaults.filterChipColors(
@@ -178,7 +210,6 @@ fun RealmScreen(
                             selectedLabelColor = ObsidianVoid
                         ),
                         modifier = Modifier
-                            .weight(1f)
                             .height(48.dp)
                             .testTag("realm_subtab_$index")
                     )
@@ -188,14 +219,20 @@ fun RealmScreen(
             Spacer(modifier = Modifier.height(10.dp))
 
             when (selectedSubTab) {
-                0 -> PrestigeAndTalentsList(
+                0 -> DailyWeeklyMissionsList(
                     data = data,
-                    onRequestPrestige = { showPrestigeConfirm = true },
-                    onUpgradeTalent = onUpgradeTalent
+                    onClaimMission = onClaimGeneratedMission,
+                    onClaimDailyAllClear = onClaimDailyAllClear,
+                    onClaimStreakMilestone = onClaimStreakMilestone
                 )
                 1 -> QuestsList(
                     data = data,
                     onClaimQuest = onClaimQuest
+                )
+                2 -> PrestigeAndTalentsList(
+                    data = data,
+                    onRequestPrestige = { showPrestigeConfirm = true },
+                    onUpgradeTalent = onUpgradeTalent
                 )
                 else -> LeaderboardList(
                     data = data,
@@ -526,16 +563,95 @@ private fun LeaderboardList(
     data: RpgDashboardData,
     currentUserId: String
 ) {
+    var showPvpRanking by remember { mutableStateOf(false) }
+    val sortedEntries = remember(data.leaderboard, showPvpRanking) {
+        if (showPvpRanking) {
+            data.leaderboard.sortedWith(
+                compareByDescending<com.aistudio.aethelgard.kxrqzp.data.model.LeaderboardEntry> { it.arenaPoints }
+                    .thenByDescending { it.pvpWins }
+                    .thenByDescending { it.maxStage }
+            )
+        } else {
+            data.leaderboard
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (data.leaderboard.isEmpty()) {
+        item {
+            Row(
+                modifier = Modifier
+                    .widthIn(max = 840.dp)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = !showPvpRanking,
+                    onClick = { showPvpRanking = false },
+                    label = {
+                        Text(
+                            text = "Hall of Fame (Stage)",
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = !showPvpRanking,
+                        borderColor = ObsidianBorder,
+                        selectedBorderColor = BrightGold
+                    ),
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = ObsidianCard,
+                        labelColor = TextSecondary,
+                        selectedContainerColor = BurnishedGold,
+                        selectedLabelColor = ObsidianVoid
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("leaderboard_mode_stage")
+                )
+                FilterChip(
+                    selected = showPvpRanking,
+                    onClick = { showPvpRanking = true },
+                    label = {
+                        Text(
+                            text = "Arena PvP (Leghe)",
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = showPvpRanking,
+                        borderColor = ObsidianBorder,
+                        selectedBorderColor = ArcaneCyan
+                    ),
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = ObsidianCard,
+                        labelColor = TextSecondary,
+                        selectedContainerColor = ArcaneCyan,
+                        selectedLabelColor = ObsidianVoid
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("leaderboard_mode_pvp")
+                )
+            }
+        }
+
+        if (sortedEntries.isEmpty()) {
             item {
                 GothicPanel(
-                    accentColor = AntiqueBrass,
+                    accentColor = if (showPvpRanking) ArcaneCyan else AntiqueBrass,
                     modifier = Modifier
                         .widthIn(max = 840.dp)
                         .fillMaxWidth()
@@ -548,13 +664,17 @@ private fun LeaderboardList(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            imageVector = GothicIcons.CrownHall,
+                            imageVector = if (showPvpRanking) GothicIcons.ShieldGlyph else GothicIcons.CrownHall,
                             contentDescription = null,
-                            tint = BurnishedGold,
+                            tint = if (showPvpRanking) ArcaneCyan else BurnishedGold,
                             modifier = Modifier.size(36.dp)
                         )
                         Text(
-                            text = "La Hall of Fame si sta popolando...",
+                            text = if (showPvpRanking) {
+                                "La classifica dell'Arena si sta popolando..."
+                            } else {
+                                "La Hall of Fame si sta popolando..."
+                            },
                             style = MaterialTheme.typography.bodyLarge,
                             color = TextSecondary
                         )
@@ -562,7 +682,7 @@ private fun LeaderboardList(
                 }
             }
         } else {
-            itemsIndexed(data.leaderboard, key = { _, e -> e.userId }) { index, entry ->
+            itemsIndexed(sortedEntries, key = { _, e -> "${if (showPvpRanking) "pvp" else "stage"}_${e.userId}" }) { index, entry ->
                 val isSelf = entry.userId == currentUserId
                 val rankColor = when (index) {
                     0 -> BrightGold
@@ -571,11 +691,14 @@ private fun LeaderboardList(
                     else -> TextSecondary
                 }
                 val heroClass = HeroClass.fromRaw(entry.heroClass)
+                val league = PvpLeague.fromPoints(entry.arenaPoints)
+                val leagueColor = Color(league.colorHex)
 
                 GothicPanel(
                     accentColor = when {
                         isSelf -> BurnishedGold
                         index < 3 -> rankColor
+                        showPvpRanking -> leagueColor.copy(alpha = 0.7f)
                         else -> AntiqueBrass.copy(alpha = 0.5f)
                     },
                     backgroundColor = if (isSelf) ObsidianElevated else ObsidianCard,
@@ -643,7 +766,11 @@ private fun LeaderboardList(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${heroClass.displayName} • Ascensioni: ${entry.prestigeCount}",
+                                text = if (showPvpRanking) {
+                                    "${heroClass.displayName} • ${entry.pvpWins}V / ${entry.pvpLosses}S"
+                                } else {
+                                    "${heroClass.displayName} • Ascensioni: ${entry.prestigeCount}"
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary,
                                 maxLines = 1,
@@ -652,27 +779,59 @@ private fun LeaderboardList(
                         }
 
                         Column(horizontalAlignment = Alignment.End) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = GothicIcons.CrownHall,
-                                    contentDescription = null,
-                                    tint = BurnishedGold,
-                                    modifier = Modifier.size(14.dp)
-                                )
+                            if (showPvpRanking) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = leagueColor.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.dp, leagueColor.copy(alpha = 0.6f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = GothicIcons.ShieldGlyph,
+                                            contentDescription = league.displayName,
+                                            tint = leagueColor,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            text = league.displayName,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = leagueColor
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "Stage ${entry.maxStage}",
+                                    text = "${entry.arenaPoints} pt",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = BurnishedGold
+                                    color = BrightGold
+                                )
+                            } else {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = GothicIcons.CrownHall,
+                                        contentDescription = null,
+                                        tint = BurnishedGold,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Stage ${entry.maxStage}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = BurnishedGold
+                                    )
+                                }
+                                Text(
+                                    text = "Potenza ${RpgGameCatalog.formatCompactNumber(entry.totalPower)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ArcaneCyan
                                 )
                             }
-                            Text(
-                                text = "Potenza ${RpgGameCatalog.formatCompactNumber(entry.totalPower)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = ArcaneCyan
-                            )
                         }
                     }
                 }

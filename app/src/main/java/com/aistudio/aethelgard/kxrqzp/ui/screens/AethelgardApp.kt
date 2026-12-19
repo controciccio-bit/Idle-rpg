@@ -36,6 +36,8 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -64,6 +66,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -130,6 +133,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 const val ROUTE_ARENA = "arena"
 const val ROUTE_HEROES = "heroes"
 const val ROUTE_FORGE = "forge"
+const val ROUTE_PVP = "pvp"
 const val ROUTE_REALM = "realm"
 
 private data class NavTab(
@@ -142,6 +146,7 @@ private val navTabs = listOf(
     NavTab(ROUTE_ARENA, R.string.tab_arena, GothicIcons.CrossedBlades),
     NavTab(ROUTE_HEROES, R.string.tab_heroes, GothicIcons.PartyCrest),
     NavTab(ROUTE_FORGE, R.string.tab_forge, GothicIcons.RunicAnvil),
+    NavTab(ROUTE_PVP, R.string.tab_pvp, GothicIcons.ShieldGlyph),
     NavTab(ROUTE_REALM, R.string.tab_realm, GothicIcons.CrownHall)
 )
 
@@ -178,8 +183,10 @@ fun AethelgardApp(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val combatState by viewModel.combatState.collectAsStateWithLifecycle()
+    val pvpBattleState by viewModel.pvpBattleState.collectAsStateWithLifecycle()
     val offlineReport by viewModel.offlineReport.collectAsStateWithLifecycle()
     var isAppInForeground by remember { mutableStateOf(true) }
+    var openMissionsSignal by remember { mutableLongStateOf(0L) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(viewModel) {
@@ -363,11 +370,29 @@ fun AethelgardApp(
                                                 }
                                             },
                                             icon = {
-                                                Icon(
-                                                    imageVector = tab.icon,
-                                                    contentDescription = stringResource(tab.labelRes),
-                                                    modifier = Modifier.size(22.dp)
-                                                )
+                                                val badgeCount = when (tab.route) {
+                                                    ROUTE_REALM -> data.claimableMissionCount
+                                                    ROUTE_PVP -> if (data.pvpSeasonRewardReady) 1 else 0
+                                                    else -> 0
+                                                }
+                                                BadgedBox(
+                                                    badge = {
+                                                        if (badgeCount > 0) {
+                                                            Badge(
+                                                                containerColor = EmeraldReady,
+                                                                contentColor = ObsidianVoid
+                                                            ) {
+                                                                Text(if (tab.route == ROUTE_REALM) "$badgeCount" else "!")
+                                                            }
+                                                        }
+                                                    }
+                                                ) {
+                                                    Icon(
+                                                        imageVector = tab.icon,
+                                                        contentDescription = stringResource(tab.labelRes),
+                                                        modifier = Modifier.size(22.dp)
+                                                    )
+                                                }
                                             },
                                             label = {
                                                 Text(
@@ -417,11 +442,29 @@ fun AethelgardApp(
                                             }
                                         },
                                         icon = {
-                                            Icon(
-                                                imageVector = tab.icon,
-                                                contentDescription = stringResource(tab.labelRes),
-                                                modifier = Modifier.size(22.dp)
-                                            )
+                                            val badgeCount = when (tab.route) {
+                                                ROUTE_REALM -> data.claimableMissionCount
+                                                ROUTE_PVP -> if (data.pvpSeasonRewardReady) 1 else 0
+                                                else -> 0
+                                            }
+                                            BadgedBox(
+                                                badge = {
+                                                    if (badgeCount > 0) {
+                                                        Badge(
+                                                            containerColor = EmeraldReady,
+                                                            contentColor = ObsidianVoid
+                                                        ) {
+                                                            Text(if (tab.route == ROUTE_REALM) "$badgeCount" else "!")
+                                                        }
+                                                    }
+                                                }
+                                            ) {
+                                                Icon(
+                                                    imageVector = tab.icon,
+                                                    contentDescription = stringResource(tab.labelRes),
+                                                    modifier = Modifier.size(22.dp)
+                                                )
+                                            }
                                         },
                                         label = {
                                             Text(
@@ -494,7 +537,17 @@ fun AethelgardApp(
                                     onChallengeBoss = viewModel::challengeNextStageBoss,
                                     onClaimObjective = viewModel::claimCurrentObjective,
                                     onSkipTutorial = viewModel::skipTutorial,
-                                    onActivateDailyGoldHour = viewModel::activateDailyGoldHour
+                                    onActivateDailyGoldHour = viewModel::activateDailyGoldHour,
+                                    onOpenMissions = {
+                                        openMissionsSignal++
+                                        navController.navigate(ROUTE_REALM) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
                                 )
                             }
                             composable(ROUTE_HEROES) {
@@ -512,9 +565,28 @@ fun AethelgardApp(
                                     reduceEffects = settings.reduceEffects,
                                     onForgeNormal = { viewModel.forgeEquipment(mythic = false) },
                                     onForgeMythic = { viewModel.forgeEquipment(mythic = true) },
+                                    onForgeWithAutoSalvage = { isMythic ->
+                                        viewModel.forgeEquipment(mythic = isMythic, autoSalvageWeakest = true)
+                                    },
                                     onEquipItem = viewModel::equipItem,
                                     onUpgradeItem = viewModel::upgradeEquipment,
-                                    onSalvageItem = viewModel::salvageEquipment
+                                    onSalvageItem = viewModel::salvageEquipment,
+                                    onSalvageAllCommon = viewModel::salvageAllCommonUnequipped
+                                )
+                            }
+                            composable(ROUTE_PVP) {
+                                PvpArenaScreen(
+                                    data = data,
+                                    battle = pvpBattleState,
+                                    settings = settings,
+                                    onRefreshOpponents = viewModel::refreshPvpOpponents,
+                                    onStartBattle = viewModel::startPvpBattle,
+                                    onTapAttack = viewModel::onPvpTapAttack,
+                                    onSwipeSlash = viewModel::onPvpSwipeSlash,
+                                    onTriggerSkill = viewModel::triggerPvpSkill,
+                                    onForfeit = viewModel::forfeitPvpBattle,
+                                    onDismissOutcome = viewModel::dismissPvpOutcome,
+                                    onClaimSeasonReward = viewModel::claimPvpSeasonReward
                                 )
                             }
                             composable(ROUTE_REALM) {
@@ -522,9 +594,13 @@ fun AethelgardApp(
                                     data = data,
                                     currentUserId = currentUserId,
                                     reduceEffects = settings.reduceEffects,
+                                    openMissionsSignal = openMissionsSignal,
                                     onPerformPrestige = viewModel::performPrestige,
                                     onUpgradeTalent = viewModel::upgradeTalent,
-                                    onClaimQuest = viewModel::claimQuest
+                                    onClaimQuest = viewModel::claimQuest,
+                                    onClaimGeneratedMission = viewModel::claimGeneratedMission,
+                                    onClaimDailyAllClear = viewModel::claimDailyAllClearBonus,
+                                    onClaimStreakMilestone = viewModel::claimStreakMilestone
                                 )
                             }
                         }

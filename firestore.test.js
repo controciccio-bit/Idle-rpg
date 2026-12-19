@@ -224,3 +224,100 @@ test("Leaderboard: enforces profile consistency and rejects implausible totalPow
     })
   );
 });
+
+test("Missions & PvP Ghost Data: validates missionState, pvpState, and blocks inflated Arena points/wins or PII", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const profileRef = aliceDb.collection("users").doc(ALICE_UID);
+  const lbRef = aliceDb.collection("leaderboard").doc(ALICE_UID);
+  const now = new Date(Date.now() - 1500);
+
+  // Create profile at stage 10 with valid missionState and pvpState
+  await assertSucceeds(
+    profileRef.set(
+      validProfilePayload(ALICE_UID, {
+        stage: 10,
+        maxStage: 10,
+        prestigeCount: 0,
+        missionState: {
+          dailyKey: 20261219,
+          weeklyKey: 202651,
+          dailyAnchorStage: 10,
+          dailyAnchorPrestige: 0,
+          weeklyAnchorStage: 10,
+          weeklyAnchorPrestige: 0,
+          dailyProgress: { slay_enemies: 5 },
+          weeklyProgress: { slay_enemies: 5 },
+          claimedKeys: ["D_20261219_active_taps"],
+          dailyAllClearClaimedKey: 0,
+          streakDays: 3,
+          lastStreakDayKey: 20261219,
+          claimedStreakMilestones: [],
+          highestSeenEpochMs: Date.now(),
+        },
+        pvpState: {
+          arenaPoints: 420,
+          wins: 6,
+          losses: 2,
+          seasonKey: 202612,
+          battlesUsed: 2,
+          lastChargeResetAtMs: Date.now() - 1000,
+          pendingSeasonRewardPoints: 0,
+          pendingSeasonRewardKey: 0,
+          lastClaimedSeasonKey: 0,
+          highestSeenEpochMs: Date.now(),
+        },
+      }, now)
+    )
+  );
+
+  // Valid leaderboard ghost entry with Arena fields matching profile succeeds
+  await assertSucceeds(
+    lbRef.set(
+      validLeaderboardPayload(ALICE_UID, {
+        maxStage: 10,
+        totalPower: 2500.0,
+        level: 14,
+        tapDamage: 120.5,
+        partyDps: 450.2,
+        critChancePct: 18.5,
+        equippedSummary: "Lama Runica • Corazza d'Argento",
+        companionSummary: "Kaelen, Lyra",
+        arenaPoints: 420,
+        pvpWins: 6,
+        pvpLosses: 2,
+        pvpSeasonKey: 202612,
+      }, now)
+    )
+  );
+
+  // Implausible Arena points at stage 10 (> 500 + 10*25 = 750) fails on profile AND leaderboard
+  await assertFails(
+    profileRef.update({
+      pvpState: {
+        arenaPoints: 9999,
+        wins: 6,
+        losses: 2,
+        seasonKey: 202612,
+        battlesUsed: 2,
+      },
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Claiming higher pvpWins in leaderboard than profile fails
+  await assertFails(
+    lbRef.update({
+      pvpWins: 99,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Adding private email field to public leaderboard ghost entry fails
+  await assertFails(
+    lbRef.update({
+      email: "secret@example.com",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+});
+
