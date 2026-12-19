@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +34,6 @@ import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MonetizationOn
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.SportsKabaddi
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.EmojiEvents
@@ -75,8 +75,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -106,6 +108,7 @@ import com.example.ui.theme.BrightGold
 import com.example.ui.theme.BurnishedGold
 import com.example.ui.theme.CrimsonBoss
 import com.example.ui.theme.EmeraldReady
+import com.example.ui.theme.GothicArtwork
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianCard
 import com.example.ui.theme.ObsidianElevated
@@ -476,16 +479,22 @@ private fun HeroHudTopBar(
                         .testTag("hero_profile_button")
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = BurnishedGold.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, BurnishedGold.copy(alpha = 0.6f)),
-                        modifier = Modifier.size(40.dp)
+                        shape = RoundedCornerShape(
+                            topStart = 16.dp,
+                            topEnd = 16.dp,
+                            bottomStart = 10.dp,
+                            bottomEnd = 10.dp
+                        ),
+                        color = ObsidianVoid,
+                        border = BorderStroke(1.5.dp, GothicArtwork.heroAccentColor(heroClass)),
+                        shadowElevation = 4.dp,
+                        modifier = Modifier.size(44.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Person,
-                            contentDescription = "Profilo Eroe",
-                            tint = BurnishedGold,
-                            modifier = Modifier.padding(8.dp)
+                        Image(
+                            painter = painterResource(id = GothicArtwork.heroDrawable(heroClass)),
+                            contentDescription = "Ritratto di $heroName",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                     Column {
@@ -674,22 +683,61 @@ private fun HeroProfileDialog(
                 Text("Classe Eroe", style = MaterialTheme.typography.labelLarge, color = ArcaneCyan)
 
                 HeroClass.entries.forEach { cls ->
-                    Row(
+                    val isSelected = selectedClass == cls
+                    val clsAccent = GothicArtwork.heroAccentColor(cls)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) clsAccent.copy(alpha = 0.14f) else ObsidianElevated,
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) clsAccent else ObsidianBorder
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { selectedClass = cls }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RadioButton(
-                            selected = selectedClass == cls,
-                            onClick = { selectedClass = cls },
-                            colors = RadioButtonDefaults.colors(selectedColor = BurnishedGold)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Column {
-                            Text(cls.displayName, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                            Text(cls.perkDescription, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(
+                                    topStart = 14.dp,
+                                    topEnd = 14.dp,
+                                    bottomStart = 8.dp,
+                                    bottomEnd = 8.dp
+                                ),
+                                color = ObsidianVoid,
+                                border = BorderStroke(1.5.dp, clsAccent),
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = GothicArtwork.heroDrawable(cls)),
+                                    contentDescription = cls.displayName,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = cls.displayName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = if (isSelected) BrightGold else TextPrimary
+                                )
+                                Text(
+                                    text = cls.perkDescription,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextSecondary
+                                )
+                            }
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = { selectedClass = cls },
+                                colors = RadioButtonDefaults.colors(selectedColor = clsAccent)
+                            )
                         }
                     }
                 }

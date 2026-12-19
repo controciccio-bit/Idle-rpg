@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -45,7 +46,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.example.data.model.HeroClass
 import com.example.data.model.QuestDef
@@ -56,6 +59,7 @@ import com.example.ui.theme.ArcaneCyan
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.BurnishedGold
 import com.example.ui.theme.EmeraldReady
+import com.example.ui.theme.GothicArtwork
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianCard
 import com.example.ui.theme.ObsidianElevated
@@ -188,16 +192,41 @@ private fun PrestigeAndTalentsList(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    val activeHeroClass = HeroClass.fromRaw(profile.heroClass)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = AmethystEpic)
-                        Text(
-                            text = "Rinascita Astrale (Ascensioni: ${profile.prestigeCount})",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = TextPrimary
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(
+                                topStart = 18.dp,
+                                topEnd = 18.dp,
+                                bottomStart = 10.dp,
+                                bottomEnd = 10.dp
+                            ),
+                            color = ObsidianVoid,
+                            border = BorderStroke(1.5.dp, AmethystEpic),
+                            modifier = Modifier.size(52.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = GothicArtwork.heroDrawable(activeHeroClass)),
+                                contentDescription = activeHeroClass.displayName,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = AmethystEpic)
+                            Text(
+                                text = "Rinascita Astrale (Ascensioni: ${profile.prestigeCount})",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = TextPrimary
+                            )
+                        }
                     }
                     Text(
                         text = "Bonus attivo attuale: +${profile.astralShards * 25}% a tutto il Danno (${profile.astralShards} Frammenti Astrali)",
@@ -472,7 +501,7 @@ private fun LeaderboardList(
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = rankColor.copy(alpha = 0.16f),
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(38.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxSize(),
@@ -485,6 +514,28 @@ private fun LeaderboardList(
                                     color = rankColor
                                 )
                             }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(
+                                topStart = 14.dp,
+                                topEnd = 14.dp,
+                                bottomStart = 8.dp,
+                                bottomEnd = 8.dp
+                            ),
+                            color = ObsidianVoid,
+                            border = BorderStroke(
+                                1.5.dp,
+                                if (index < 3) rankColor else GothicArtwork.heroAccentColor(heroClass)
+                            ),
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = GothicArtwork.heroDrawable(heroClass)),
+                                contentDescription = "${entry.heroName} — ${heroClass.displayName}",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
                         }
 
                         Column(modifier = Modifier.weight(1f)) {

@@ -1,7 +1,10 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.MonetizationOn
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -37,16 +39,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.model.CompanionDef
+import com.example.data.model.HeroClass
 import com.example.data.model.RpgGameCatalog
 import com.example.ui.theme.ArcaneCyan
+import com.example.ui.theme.BrightGold
 import com.example.ui.theme.BurnishedGold
 import com.example.ui.theme.CrimsonBoss
 import com.example.ui.theme.EmeraldReady
+import com.example.ui.theme.GothicArtwork
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianCard
 import com.example.ui.theme.ObsidianElevated
@@ -54,6 +67,7 @@ import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.viewmodel.RpgDashboardData
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 @Composable
@@ -78,6 +92,20 @@ fun HeroesScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        item {
+            HeroShowcaseBanner(
+                heroName = profile.heroName,
+                heroClass = HeroClass.fromRaw(profile.heroClass),
+                tapDamage = data.stats.tapDamage,
+                partyDps = data.stats.partyDps,
+                critChancePct = data.stats.critChancePct,
+                totalPower = data.stats.totalPower,
+                modifier = Modifier
+                    .widthIn(max = 840.dp)
+                    .fillMaxWidth()
+            )
+        }
+
         item {
             Column(
                 modifier = Modifier
@@ -175,13 +203,19 @@ fun HeroesScreen(
             val currentDps = RpgGameCatalog.companionDps(companion, currentLv).roundToLong()
             val canAfford = profile.gold >= cost
 
+            val compAccent = GothicArtwork.companionAccentColor(companion.id)
+            val isUnlocked = currentLv > 0L
+            val lockedColorFilter = remember {
+                ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.15f) })
+            }
+
             Card(
                 colors = CardDefaults.cardColors(containerColor = ObsidianCard),
                 border = BorderStroke(
-                    1.dp,
-                    if (currentLv > 0L) ArcaneCyan.copy(alpha = 0.45f) else ObsidianBorder
+                    if (isUnlocked) 1.5.dp else 1.dp,
+                    if (isUnlocked) compAccent.copy(alpha = 0.65f) else ObsidianBorder
                 ),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .widthIn(max = 840.dp)
                     .fillMaxWidth()
@@ -194,15 +228,28 @@ fun HeroesScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(
+                            topStart = 20.dp,
+                            topEnd = 20.dp,
+                            bottomStart = 12.dp,
+                            bottomEnd = 12.dp
+                        ),
                         color = ObsidianElevated,
-                        modifier = Modifier.size(48.dp)
+                        border = BorderStroke(
+                            1.5.dp,
+                            if (isUnlocked) compAccent else ObsidianBorder
+                        ),
+                        shadowElevation = if (isUnlocked) 6.dp else 0.dp,
+                        modifier = Modifier.size(64.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Shield,
+                        Image(
+                            painter = painterResource(id = GothicArtwork.companionDrawable(companion.id)),
                             contentDescription = companion.name,
-                            tint = if (currentLv > 0L) ArcaneCyan else TextSecondary,
-                            modifier = Modifier.padding(10.dp)
+                            contentScale = ContentScale.Crop,
+                            colorFilter = if (isUnlocked) null else lockedColorFilter,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .alpha(if (isUnlocked) 1f else 0.58f)
                         )
                     }
 
@@ -269,6 +316,125 @@ fun HeroesScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HeroShowcaseBanner(
+    heroName: String,
+    heroClass: HeroClass,
+    tapDamage: Long,
+    partyDps: Long,
+    critChancePct: Double,
+    totalPower: Long,
+    modifier: Modifier = Modifier
+) {
+    val accent = GothicArtwork.heroAccentColor(heroClass)
+    Card(
+        colors = CardDefaults.cardColors(containerColor = ObsidianCard),
+        border = BorderStroke(
+            width = 1.5.dp,
+            brush = Brush.horizontalGradient(
+                colors = listOf(BrightGold, accent, ObsidianBorder)
+            )
+        ),
+        shape = RoundedCornerShape(22.dp),
+        modifier = modifier
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            accent.copy(alpha = 0.16f),
+                            ObsidianCard,
+                            ObsidianCard
+                        )
+                    )
+                )
+                .padding(16.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(
+                        topStart = 28.dp,
+                        topEnd = 28.dp,
+                        bottomStart = 14.dp,
+                        bottomEnd = 14.dp
+                    ),
+                    color = ObsidianVoid,
+                    border = BorderStroke(2.dp, accent),
+                    shadowElevation = 10.dp,
+                    modifier = Modifier.size(92.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = GothicArtwork.heroDrawable(heroClass)),
+                        contentDescription = "$heroName — ${heroClass.displayName}",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = heroName,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = BrightGold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${heroClass.displayName} • ${heroClass.title}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = heroClass.perkDescription,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HeroStatChip("Tocco", RpgGameCatalog.formatCompactNumber(tapDamage), BurnishedGold)
+                        HeroStatChip("DPS", RpgGameCatalog.formatCompactNumber(partyDps), ArcaneCyan)
+                        HeroStatChip("Crit", "${critChancePct.roundToInt()}%", CrimsonBoss)
+                    }
+                    Text(
+                        text = "Potenza Totale: ${RpgGameCatalog.formatCompactNumber(totalPower)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = EmeraldReady
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroStatChip(label: String, value: String, color: Color) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = color.copy(alpha = 0.14f),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.35f))
+    ) {
+        Text(
+            text = "$label $value",
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
     }
 }
 

@@ -52,6 +52,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,8 +62,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.HeroClass
 import com.example.data.model.RpgGameCatalog
-import com.example.ui.arena3d.Arena3DView
-import com.example.ui.arena3d.ArenaRenderState
 import com.example.ui.theme.ArcaneCyan
 import com.example.ui.theme.BrightGold
 import com.example.ui.theme.BurnishedGold
@@ -96,44 +96,21 @@ fun BattleScreen(
     )
     var resetCamSignal by remember { mutableLongStateOf(0L) }
 
-    val activeCompanions = data.profile.companions.values.count { it > 0L }
+    val unlockedCompanionIds = remember(data.profile.companions) {
+        RpgGameCatalog.companions
+            .filter { (data.profile.companions[it.id] ?: 0L) > 0L }
+            .map { it.id }
+    }
+    val heroClass = HeroClass.fromRaw(data.profile.heroClass)
     val furyActive = (combat.skillRemainingSec[ActiveSkill.CRIMSON_FURY] ?: 0f) > 0f
     val goldRainActive = (combat.skillRemainingSec[ActiveSkill.GOLD_RAIN] ?: 0f) > 0f
-
-    val renderState = remember(
-        data.profile.stage,
-        data.profile.heroClass,
-        combat.enemy.isBoss,
-        activeCompanions,
-        furyActive,
-        goldRainActive,
-        combat.bossTelegraphActive,
-        combat.bossTelegraphProgress,
-        combat.hitPulseToken,
-        combat.enemySlainToken,
-        combat.lastSlashAngleDeg
-    ) {
-        ArenaRenderState(
-            stage = data.profile.stage,
-            isBoss = combat.enemy.isBoss,
-            heroClass = HeroClass.fromRaw(data.profile.heroClass),
-            activeCompanions = activeCompanions,
-            furyActive = furyActive,
-            goldRainActive = goldRainActive,
-            bossTelegraphActive = combat.bossTelegraphActive,
-            bossTelegraphProgress = combat.bossTelegraphProgress,
-            hitPulseToken = combat.hitPulseToken,
-            enemySlainToken = combat.enemySlainToken,
-            lastSlashAngleDeg = combat.lastSlashAngleDeg
-        )
-    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(ObsidianVoid)
     ) {
-        // Real-time 3D OpenGL ES Combat Viewport
+        // Gothic Illustrated 2.5D Combat Stage
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -142,18 +119,30 @@ fun BattleScreen(
             val areaWidthPx = constraints.maxWidth.toFloat()
             val areaHeightPx = constraints.maxHeight.toFloat()
 
-            Arena3DView(
-                renderState = renderState,
-                resetCameraSignal = resetCamSignal,
+            GothicBattleStage(
+                stage = data.profile.stage,
+                isBoss = combat.enemy.isBoss,
+                enemyName = combat.enemy.name,
+                heroClass = heroClass,
+                heroName = data.profile.heroName,
+                unlockedCompanionIds = unlockedCompanionIds,
+                furyActive = furyActive,
+                goldRainActive = goldRainActive,
+                bossTelegraphActive = combat.bossTelegraphActive,
+                bossTelegraphProgress = combat.bossTelegraphProgress,
+                hitPulseToken = combat.hitPulseToken,
+                enemySlainToken = combat.enemySlainToken,
+                lastSlashAngleDeg = combat.lastSlashAngleDeg,
+                resetViewSignal = resetCamSignal,
                 onTapAttack = onTapAttack,
                 onSwipeSlash = onSwipeSlash,
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Floating 3D Combat Damage Popups
+            // Floating Gothic Combat Damage Popups with dark shadow outline
             combat.floatingDamages.forEach { dmg ->
-                val xPx = (areaWidthPx * (0.48f + dmg.offsetXFraction * 0.34f)).roundToInt()
-                val yPx = (areaHeightPx * (0.22f + dmg.offsetYFraction * 0.25f)).roundToInt()
+                val xPx = (areaWidthPx * (0.50f + dmg.offsetXFraction * 0.30f)).roundToInt()
+                val yPx = (areaHeightPx * (0.24f + dmg.offsetYFraction * 0.24f)).roundToInt()
                 Text(
                     text = dmg.customLabel ?: if (dmg.isCrit) {
                         "CRIT -${RpgGameCatalog.formatCompactNumber(dmg.amount)}!"
@@ -161,8 +150,13 @@ fun BattleScreen(
                         "-${RpgGameCatalog.formatCompactNumber(dmg.amount)}"
                     },
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = if (dmg.customLabel != null || dmg.isCrit) 16.sp else 13.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = if (dmg.customLabel != null || dmg.isCrit) 18.sp else 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        shadow = Shadow(
+                            color = Color.Black,
+                            offset = Offset(0f, 3f),
+                            blurRadius = 8f
+                        )
                     ),
                     color = when {
                         dmg.customLabel != null -> ArcaneCyan
@@ -262,21 +256,19 @@ fun BattleScreen(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = ObsidianCard.copy(alpha = 0.85f),
                         border = BorderStroke(1.dp, ObsidianBorder)
                     ) {
                         IconButton(
                             onClick = { resetCamSignal++ },
-                            modifier = Modifier
-                                .size(38.dp)
-                                .testTag("reset_3d_camera_button")
+                            modifier = Modifier.testTag("reset_3d_camera_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.CenterFocusStrong,
-                                contentDescription = "Ripristina telecamera 3D",
+                                contentDescription = "Ripristina visuale dell'arena",
                                 tint = ArcaneCyan,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -421,7 +413,7 @@ fun BattleScreen(
                         StatBadge("Oro", "x${String.format("%.1f", data.stats.goldMultiplier)}", EmeraldReady)
                     }
                     Text(
-                        text = "Tocca o scorri in 3D per fendenti e combo • Trascina per ruotare l'arena",
+                        text = "Tocca o scorri per fendenti e combo • Trascina per muovere la scena",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                         maxLines = 1,

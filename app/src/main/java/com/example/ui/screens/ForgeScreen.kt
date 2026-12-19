@@ -1,7 +1,10 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,8 +37,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.model.EquipSlot
 import com.example.data.model.EquipmentItem
@@ -46,6 +55,7 @@ import com.example.ui.theme.ArcaneCyan
 import com.example.ui.theme.BurnishedGold
 import com.example.ui.theme.CrimsonBoss
 import com.example.ui.theme.EmeraldReady
+import com.example.ui.theme.GothicArtwork
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianCard
 import com.example.ui.theme.ObsidianElevated
@@ -90,19 +100,46 @@ fun ForgeScreen(
                     .fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(BurnishedGold.copy(alpha = 0.12f), ObsidianCard)
+                            )
+                        )
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = "Incudine delle Reliquie",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = BurnishedGold
-                    )
-                    Text(
-                        text = "Forgia equipaggiamento scalato sul tuo Stage massimo (${profile.maxStage}). Le reliquie mitiche garantiscono almeno Raro!",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = ObsidianVoid,
+                            border = BorderStroke(1.5.dp, BurnishedGold.copy(alpha = 0.7f)),
+                            modifier = Modifier.size(56.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = GothicArtwork.equipSlotDrawable(EquipSlot.WEAPON)),
+                                contentDescription = "Reliquia forgiata",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Incudine delle Reliquie",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = BurnishedGold
+                            )
+                            Text(
+                                text = "Forgia equipaggiamento scalato sul tuo Stage massimo (${profile.maxStage}). Le reliquie mitiche garantiscono almeno Raro!",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary
+                            )
+                        }
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -184,23 +221,45 @@ fun ForgeScreen(
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = ObsidianCard,
-                            border = BorderStroke(1.dp, rarityColor.copy(alpha = 0.7f)),
+                            border = BorderStroke(
+                                width = if (item != null) 1.5.dp else 1.dp,
+                                color = rarityColor.copy(alpha = if (item != null) 0.85f else 0.55f)
+                            ),
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                modifier = Modifier.padding(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = ObsidianVoid,
+                                    border = BorderStroke(1.dp, rarityColor.copy(alpha = 0.6f)),
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = GothicArtwork.equipSlotDrawable(slot)),
+                                        contentDescription = slot.displayName,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .alpha(if (item != null) 1f else 0.35f)
+                                    )
+                                }
                                 Text(
                                     text = slot.displayName,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary
+                                    color = TextSecondary,
+                                    maxLines = 1
                                 )
                                 Text(
                                     text = item?.name ?: "Vuoto",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = if (item != null) rarityColor else TextSecondary,
-                                    maxLines = 2
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 if (item != null) {
                                     Text(
@@ -284,9 +343,24 @@ fun ForgeScreen(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = ObsidianVoid,
+                                border = BorderStroke(1.5.dp, accent),
+                                shadowElevation = 6.dp,
+                                modifier = Modifier.size(56.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = GothicArtwork.equipSlotDrawable(slot)),
+                                    contentDescription = "${item.name} (${slot.displayName})",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
