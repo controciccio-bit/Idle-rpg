@@ -18,14 +18,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.MonetizationOn
-import androidx.compose.material.icons.filled.Whatshot
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -54,12 +46,16 @@ import androidx.compose.ui.unit.dp
 import com.aistudio.aethelgard.kxrqzp.data.model.CompanionDef
 import com.aistudio.aethelgard.kxrqzp.data.model.HeroClass
 import com.aistudio.aethelgard.kxrqzp.data.model.RpgGameCatalog
+import com.aistudio.aethelgard.kxrqzp.ui.theme.AntiqueBrass
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ArcaneCyan
 import com.aistudio.aethelgard.kxrqzp.ui.theme.BrightGold
 import com.aistudio.aethelgard.kxrqzp.ui.theme.BurnishedGold
 import com.aistudio.aethelgard.kxrqzp.ui.theme.CrimsonBoss
 import com.aistudio.aethelgard.kxrqzp.ui.theme.EmeraldReady
 import com.aistudio.aethelgard.kxrqzp.ui.theme.GothicArtwork
+import com.aistudio.aethelgard.kxrqzp.ui.theme.GothicButton
+import com.aistudio.aethelgard.kxrqzp.ui.theme.GothicIcons
+import com.aistudio.aethelgard.kxrqzp.ui.theme.GothicPanel
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianBorder
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianCard
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianElevated
@@ -68,7 +64,6 @@ import com.aistudio.aethelgard.kxrqzp.ui.theme.TextPrimary
 import com.aistudio.aethelgard.kxrqzp.ui.theme.TextSecondary
 import com.aistudio.aethelgard.kxrqzp.ui.viewmodel.RpgDashboardData
 import kotlin.math.roundToInt
-import kotlin.math.roundToLong
 
 @Composable
 fun HeroesScreen(
@@ -122,9 +117,8 @@ fun HeroesScreen(
                 MasteryUpgradeRow(
                     title = "Lama Solare",
                     subtitle = "Lv.${profile.tapDamageLevel} • Potenzia il danno da Tocco",
-                    icon = Icons.Filled.Bolt,
+                    icon = GothicIcons.SolarBlade,
                     tint = BurnishedGold,
-                    cost = tapCost,
                     canAfford = profile.gold >= tapCost,
                     buttonLabel = RpgGameCatalog.formatCompactNumber(tapCost),
                     testTag = "upgrade_tap_button",
@@ -135,9 +129,8 @@ fun HeroesScreen(
                     title = "Istinto Letale",
                     subtitle = if (profile.critChanceLevel >= 40L) "Lv.MAX • Probabilità Critica massima"
                     else "Lv.${profile.critChanceLevel}/40 • +1.5% Prob. Critica",
-                    icon = Icons.Filled.Whatshot,
+                    icon = GothicIcons.CrimsonFlame,
                     tint = CrimsonBoss,
-                    cost = critCost,
                     canAfford = profile.gold >= critCost && profile.critChanceLevel < 40L,
                     buttonLabel = if (profile.critChanceLevel >= 40L) "MAX" else RpgGameCatalog.formatCompactNumber(critCost),
                     testTag = "upgrade_crit_button",
@@ -147,9 +140,8 @@ fun HeroesScreen(
                 MasteryUpgradeRow(
                     title = "Avidità Aurea",
                     subtitle = "Lv.${profile.goldBonusLevel} • +15% Oro per nemico",
-                    icon = Icons.Filled.MonetizationOn,
+                    icon = GothicIcons.GoldCoin,
                     tint = EmeraldReady,
-                    cost = goldCost,
                     canAfford = profile.gold >= goldCost,
                     buttonLabel = RpgGameCatalog.formatCompactNumber(goldCost),
                     testTag = "upgrade_gold_button",
@@ -167,14 +159,14 @@ fun HeroesScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Compagni di Squadra",
                         style = MaterialTheme.typography.titleLarge,
                         color = ArcaneCyan
                     )
                     Text(
-                        text = "Traguardi Lv.10, 25, 50, 100 raddoppiano il DPS",
+                        text = "Traguardi ogni 25 Lv potenziano il DPS",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -206,16 +198,14 @@ fun HeroesScreen(
             val compAccent = GothicArtwork.companionAccentColor(companion.id)
             val isUnlocked = currentLv > 0L
             val lockedColorFilter = remember {
-                ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.15f) })
+                ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.18f) })
             }
 
-            Card(
-                colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                border = BorderStroke(
-                    if (isUnlocked) 1.5.dp else 1.dp,
-                    if (isUnlocked) compAccent.copy(alpha = 0.65f) else ObsidianBorder
-                ),
-                shape = RoundedCornerShape(18.dp),
+            GothicPanel(
+                accentColor = if (isUnlocked) compAccent else ObsidianBorder,
+                backgroundColor = ObsidianCard,
+                cornerRadius = 18.dp,
+                showFiligree = isUnlocked,
                 modifier = Modifier
                     .widthIn(max = 840.dp)
                     .fillMaxWidth()
@@ -235,10 +225,7 @@ fun HeroesScreen(
                             bottomEnd = 12.dp
                         ),
                         color = ObsidianElevated,
-                        border = BorderStroke(
-                            1.5.dp,
-                            if (isUnlocked) compAccent else ObsidianBorder
-                        ),
+                        border = BorderStroke(1.6.dp, if (isUnlocked) compAccent else ObsidianBorder),
                         shadowElevation = if (isUnlocked) 6.dp else 0.dp,
                         modifier = Modifier.size(64.dp)
                     ) {
@@ -249,7 +236,7 @@ fun HeroesScreen(
                             colorFilter = if (isUnlocked) null else lockedColorFilter,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .alpha(if (isUnlocked) 1f else 0.58f)
+                                .alpha(if (isUnlocked) 1f else 0.56f)
                         )
                     }
 
@@ -265,12 +252,12 @@ fun HeroesScreen(
                             )
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = ArcaneCyan.copy(alpha = 0.16f)
+                                color = (if (isUnlocked) ArcaneCyan else ObsidianBorder).copy(alpha = 0.2f)
                             ) {
                                 Text(
                                     text = if (currentLv == 0L) "Bloccato" else "Lv.$currentLv",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = ArcaneCyan,
+                                    color = if (isUnlocked) ArcaneCyan else TextSecondary,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -283,24 +270,19 @@ fun HeroesScreen(
                         Text(
                             text = companion.lore,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
+                            color = TextSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    Button(
+                    GothicButton(
                         onClick = { onUpgradeCompanion(companion, buyMultiplier) },
                         enabled = canAfford,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = BurnishedGold,
-                            contentColor = ObsidianVoid,
-                            disabledContainerColor = ObsidianElevated,
-                            disabledContentColor = TextSecondary
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("upgrade_companion_${companion.id}")
+                        containerColor = BurnishedGold,
+                        contentColor = ObsidianVoid,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.testTag("upgrade_companion_${companion.id}")
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
@@ -330,15 +312,11 @@ private fun HeroShowcaseBanner(
     modifier: Modifier = Modifier
 ) {
     val accent = GothicArtwork.heroAccentColor(heroClass)
-    Card(
-        colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-        border = BorderStroke(
-            width = 1.5.dp,
-            brush = Brush.horizontalGradient(
-                colors = listOf(BrightGold, accent, ObsidianBorder)
-            )
-        ),
-        shape = RoundedCornerShape(22.dp),
+    GothicPanel(
+        accentColor = accent,
+        backgroundColor = ObsidianCard,
+        cornerRadius = 22.dp,
+        borderWidth = 1.6.dp,
         modifier = modifier
     ) {
         Box(
@@ -346,11 +324,7 @@ private fun HeroShowcaseBanner(
                 .fillMaxWidth()
                 .background(
                     Brush.horizontalGradient(
-                        colors = listOf(
-                            accent.copy(alpha = 0.16f),
-                            ObsidianCard,
-                            ObsidianCard
-                        )
+                        colors = listOf(accent.copy(alpha = 0.16f), Color.Transparent)
                     )
                 )
                 .padding(16.dp)
@@ -427,7 +401,7 @@ private fun HeroStatChip(label: String, value: String, color: Color) {
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = color.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.35f))
+        border = BorderStroke(1.dp, color.copy(alpha = 0.42f))
     ) {
         Text(
             text = "$label $value",
@@ -444,16 +418,16 @@ private fun MasteryUpgradeRow(
     subtitle: String,
     icon: ImageVector,
     tint: Color,
-    cost: Double,
     canAfford: Boolean,
     buttonLabel: String,
     testTag: String,
     onClick: () -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-        border = BorderStroke(1.dp, ObsidianBorder),
-        shape = RoundedCornerShape(16.dp),
+    GothicPanel(
+        accentColor = AntiqueBrass.copy(alpha = 0.65f),
+        backgroundColor = ObsidianCard,
+        cornerRadius = 16.dp,
+        showFiligree = false,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -466,6 +440,7 @@ private fun MasteryUpgradeRow(
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = tint.copy(alpha = 0.16f),
+                border = BorderStroke(1.dp, tint.copy(alpha = 0.45f)),
                 modifier = Modifier.size(44.dp)
             ) {
                 Icon(
@@ -479,23 +454,17 @@ private fun MasteryUpgradeRow(
                 Text(text = title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                 Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
             }
-            Button(
+            GothicButton(
                 onClick = onClick,
                 enabled = canAfford,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = tint,
-                    contentColor = ObsidianVoid,
-                    disabledContainerColor = ObsidianElevated,
-                    disabledContentColor = TextSecondary
-                ),
-                modifier = Modifier
-                    .height(48.dp)
-                    .testTag(testTag)
+                containerColor = tint,
+                contentColor = ObsidianVoid,
+                modifier = Modifier.testTag(testTag)
             ) {
                 Text(
                     text = if (buttonLabel == "MAX") "MAX" else "$buttonLabel Oro",
-                    style = MaterialTheme.typography.labelMedium
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }

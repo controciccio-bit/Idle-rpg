@@ -5,8 +5,19 @@ import androidx.compose.ui.graphics.Color
 import com.aistudio.aethelgard.kxrqzp.R
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipSlot
 import com.aistudio.aethelgard.kxrqzp.data.model.HeroClass
+import com.aistudio.aethelgard.kxrqzp.data.model.Rarity
 
 object GothicArtwork {
+
+    @DrawableRes
+    fun biomeBackdropDrawable(biomeId: String): Int = when (biomeId) {
+        "whisper_forest" -> R.drawable.img_arena_whisper_forest
+        "obsidian_ruins" -> R.drawable.img_arena_dungeon
+        "fire_citadel" -> R.drawable.img_arena_fire_citadel
+        "frost_crypt" -> R.drawable.img_arena_frost_crypt
+        "astral_abyss" -> R.drawable.img_arena_astral_abyss
+        else -> R.drawable.img_arena_dungeon
+    }
 
     @DrawableRes
     fun heroDrawable(heroClass: HeroClass): Int = when (heroClass) {
@@ -60,5 +71,12 @@ object GothicArtwork {
         EquipSlot.ARMOR -> R.drawable.img_relic_armor_1797716955149
         EquipSlot.AMULET -> R.drawable.img_relic_amulet_1797716956467
         EquipSlot.RING -> R.drawable.img_relic_ring_1797716955949
+    }
+
+    fun rarityColor(rarity: Rarity): Color = when (rarity) {
+        Rarity.COMMON -> RarityCommon
+        Rarity.RARE -> RarityRare
+        Rarity.EPIC -> RarityEpic
+        Rarity.LEGENDARY -> RarityLegendary
     }
 }

@@ -2,35 +2,49 @@ package com.aistudio.aethelgard.kxrqzp.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Obsidian & Burnished Gold Dark Fantasy Palette
-val ObsidianVoid = Color(0xFF0B0D17)
-val ObsidianSurface = Color(0xFF121626)
-val ObsidianCard = Color(0xFF191F36)
-val ObsidianElevated = Color(0xFF232B47)
-val ObsidianBorder = Color(0xFF333D61)
+// Unified Dark Fantasy Palette — Obsidian, Antique Brass & Moonlight Slate
+val ObsidianVoid = Color(0xFF090B14)
+val ObsidianSurface = Color(0xFF101423)
+val ObsidianCard = Color(0xFF161B2E)
+val ObsidianElevated = Color(0xFF1F2740)
+val ObsidianBorder = Color(0xFF313B5E)
+val ObsidianBorderSoft = Color(0xFF252D48)
 
-val BurnishedGold = Color(0xFFF5B841)
-val BrightGold = Color(0xFFFFDE7D)
-val DeepBronze = Color(0xFF7A5518)
+val BurnishedGold = Color(0xFFE8B040)
+val BrightGold = Color(0xFFFFDE82)
+val AntiqueBrass = Color(0xFF9E7428)
+val DeepBronze = Color(0xFF5D4014)
 
-val ArcaneCyan = Color(0xFF38BDF8)
-val ArcaneCyanDark = Color(0xFF0E3A53)
+val ArcaneCyan = Color(0xFF47C2F5)
+val ArcaneCyanDark = Color(0xFF0D3349)
 
-val CrimsonBoss = Color(0xFFF43F5E)
-val CrimsonDark = Color(0xFF4C1120)
+val CrimsonBoss = Color(0xFFEA4760)
+val CrimsonGlow = Color(0xFFFF7A8C)
+val CrimsonDark = Color(0xFF45101D)
 
-val EmeraldReady = Color(0xFF10B981)
-val EmeraldDark = Color(0xFF0B3B2E)
+val EmeraldReady = Color(0xFF1CB885)
+val EmeraldDark = Color(0xFF0A3628)
 
-val AmethystEpic = Color(0xFFA855F7)
-val AmethystDark = Color(0xFF38165A)
+val AmethystEpic = Color(0xFFA864F5)
+val AmethystDark = Color(0xFF301452)
 
-val TextPrimary = Color(0xFFF4F6FB)
-val TextSecondary = Color(0xFFA5B0CC)
-val TextMuted = Color(0xFF6B7694)
+val TextPrimary = Color(0xFFF3F4F8)
+val TextSecondary = Color(0xFFAEB7D0)
+val TextMuted = Color(0xFF7D88A8)
 
-// Rarity Colors
-val RarityCommon = Color(0xFF94A3B8)
-val RarityRare = Color(0xFF38BDF8)
+// Semantic Combat Feedback Colors
+val DamageNormal = Color(0xFFF5F1E6)
+val DamageCrit = Color(0xFFFFD866)
+val DamageCritGlow = Color(0xFFEA4760)
+val DamageCompanion = Color(0xFF6DD4FA)
+
+// Unified Rarity Palette
+val RarityCommon = Color(0xFF9AA7BD)
+val RarityRare = Color(0xFF47C2F5)
 val RarityEpic = Color(0xFFC084FC)
-val RarityLegendary = Color(0xFFFBBF24)
+val RarityLegendary = Color(0xFFFFCA3A)
+val RarityLegendaryDeep = Color(0xFFB45309)
+
+// Leaderboard Medal Metals
+val MedalSilver = Color(0xFFE2E8F0)
+val MedalBronze = Color(0xFFD97706)

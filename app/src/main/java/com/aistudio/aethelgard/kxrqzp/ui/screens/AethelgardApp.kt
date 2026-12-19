@@ -1,6 +1,11 @@
 package com.aistudio.aethelgard.kxrqzp.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -26,24 +31,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.Diamond
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.MonetizationOn
-import androidx.compose.material.icons.filled.SportsKabaddi
-import androidx.compose.material.icons.outlined.Build
-import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.SportsKabaddi
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -114,12 +106,15 @@ import com.aistudio.aethelgard.kxrqzp.data.model.SyncStatus
 import com.aistudio.aethelgard.kxrqzp.data.repository.RpgRepository
 import com.aistudio.aethelgard.kxrqzp.ui.feedback.GameAudioHaptics
 import com.aistudio.aethelgard.kxrqzp.ui.theme.AmethystEpic
+import com.aistudio.aethelgard.kxrqzp.ui.theme.AntiqueBrass
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ArcaneCyan
 import com.aistudio.aethelgard.kxrqzp.ui.theme.BrightGold
 import com.aistudio.aethelgard.kxrqzp.ui.theme.BurnishedGold
 import com.aistudio.aethelgard.kxrqzp.ui.theme.CrimsonBoss
 import com.aistudio.aethelgard.kxrqzp.ui.theme.EmeraldReady
 import com.aistudio.aethelgard.kxrqzp.ui.theme.GothicArtwork
+import com.aistudio.aethelgard.kxrqzp.ui.theme.GothicButton
+import com.aistudio.aethelgard.kxrqzp.ui.theme.GothicIcons
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianBorder
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianCard
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianElevated
@@ -140,15 +135,14 @@ const val ROUTE_REALM = "realm"
 private data class NavTab(
     val route: String,
     val labelRes: Int,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector
+    val icon: ImageVector
 )
 
 private val navTabs = listOf(
-    NavTab(ROUTE_ARENA, R.string.tab_arena, Icons.Filled.SportsKabaddi, Icons.Outlined.SportsKabaddi),
-    NavTab(ROUTE_HEROES, R.string.tab_heroes, Icons.Filled.Groups, Icons.Outlined.Groups),
-    NavTab(ROUTE_FORGE, R.string.tab_forge, Icons.Filled.Build, Icons.Outlined.Build),
-    NavTab(ROUTE_REALM, R.string.tab_realm, Icons.Filled.EmojiEvents, Icons.Outlined.EmojiEvents)
+    NavTab(ROUTE_ARENA, R.string.tab_arena, GothicIcons.CrossedBlades),
+    NavTab(ROUTE_HEROES, R.string.tab_heroes, GothicIcons.PartyCrest),
+    NavTab(ROUTE_FORGE, R.string.tab_forge, GothicIcons.RunicAnvil),
+    NavTab(ROUTE_REALM, R.string.tab_realm, GothicIcons.CrownHall)
 )
 
 @Composable
@@ -270,12 +264,13 @@ fun AethelgardApp(
                         style = MaterialTheme.typography.bodyLarge,
                         color = TextSecondary
                     )
-                    Button(
+                    GothicButton(
                         onClick = { signOut(credentialManager, scope) },
-                        colors = ButtonDefaults.buttonColors(containerColor = BurnishedGold, contentColor = ObsidianVoid),
+                        containerColor = BurnishedGold,
+                        contentColor = ObsidianVoid,
                         modifier = Modifier.testTag("error_sign_out_button")
                     ) {
-                        Text("Torna all'accesso")
+                        Text("Torna all'accesso", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -348,44 +343,50 @@ fun AethelgardApp(
                     },
                     bottomBar = {
                         if (!useRail) {
-                            NavigationBar(
-                                containerColor = ObsidianSurface,
-                                tonalElevation = 6.dp
-                            ) {
-                                navTabs.forEach { tab ->
-                                    val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
-                                    NavigationBarItem(
-                                        selected = selected,
-                                        onClick = {
-                                            navController.navigate(tab.route) {
-                                                popUpTo(navController.graph.findStartDestination().id) {
-                                                    saveState = true
+                            Column {
+                                HorizontalDivider(color = AntiqueBrass.copy(alpha = 0.45f), thickness = 1.dp)
+                                NavigationBar(
+                                    containerColor = ObsidianSurface,
+                                    tonalElevation = 6.dp
+                                ) {
+                                    navTabs.forEach { tab ->
+                                        val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                                        NavigationBarItem(
+                                            selected = selected,
+                                            onClick = {
+                                                navController.navigate(tab.route) {
+                                                    popUpTo(navController.graph.findStartDestination().id) {
+                                                        saveState = true
+                                                    }
+                                                    launchSingleTop = true
+                                                    restoreState = true
                                                 }
-                                                launchSingleTop = true
-                                                restoreState = true
-                                            }
-                                        },
-                                        icon = {
-                                            Icon(
-                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                                contentDescription = stringResource(tab.labelRes)
-                                            )
-                                        },
-                                        label = {
-                                            Text(
-                                                text = stringResource(tab.labelRes),
-                                                style = MaterialTheme.typography.labelSmall
-                                            )
-                                        },
-                                        colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = ObsidianVoid,
-                                            selectedTextColor = BurnishedGold,
-                                            indicatorColor = BurnishedGold,
-                                            unselectedIconColor = TextSecondary,
-                                            unselectedTextColor = TextSecondary
-                                        ),
-                                        modifier = Modifier.testTag("nav_tab_${tab.route}")
-                                    )
+                                            },
+                                            icon = {
+                                                Icon(
+                                                    imageVector = tab.icon,
+                                                    contentDescription = stringResource(tab.labelRes),
+                                                    modifier = Modifier.size(22.dp)
+                                                )
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = stringResource(tab.labelRes),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            },
+                                            colors = NavigationBarItemDefaults.colors(
+                                                selectedIconColor = ObsidianVoid,
+                                                selectedTextColor = BrightGold,
+                                                indicatorColor = BurnishedGold,
+                                                unselectedIconColor = TextSecondary,
+                                                unselectedTextColor = TextSecondary
+                                            ),
+                                            modifier = Modifier.testTag("nav_tab_${tab.route}")
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -417,19 +418,21 @@ fun AethelgardApp(
                                         },
                                         icon = {
                                             Icon(
-                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                                contentDescription = stringResource(tab.labelRes)
+                                                imageVector = tab.icon,
+                                                contentDescription = stringResource(tab.labelRes),
+                                                modifier = Modifier.size(22.dp)
                                             )
                                         },
                                         label = {
                                             Text(
                                                 text = stringResource(tab.labelRes),
-                                                style = MaterialTheme.typography.labelSmall
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1
                                             )
                                         },
                                         colors = NavigationRailItemDefaults.colors(
                                             selectedIconColor = ObsidianVoid,
-                                            selectedTextColor = BurnishedGold,
+                                            selectedTextColor = BrightGold,
                                             indicatorColor = BurnishedGold,
                                             unselectedIconColor = TextSecondary,
                                             unselectedTextColor = TextSecondary
@@ -438,11 +441,45 @@ fun AethelgardApp(
                                     )
                                 }
                             }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .width(1.dp)
+                                    .background(AntiqueBrass.copy(alpha = 0.4f))
+                            )
                         }
 
                         NavHost(
                             navController = navController,
                             startDestination = ROUTE_ARENA,
+                            enterTransition = {
+                                if (settings.reduceEffects) {
+                                    fadeIn(tween(80))
+                                } else {
+                                    fadeIn(tween(190)) + slideInHorizontally(tween(210)) { it / 16 }
+                                }
+                            },
+                            exitTransition = {
+                                if (settings.reduceEffects) {
+                                    fadeOut(tween(80))
+                                } else {
+                                    fadeOut(tween(160)) + slideOutHorizontally(tween(180)) { -it / 16 }
+                                }
+                            },
+                            popEnterTransition = {
+                                if (settings.reduceEffects) {
+                                    fadeIn(tween(80))
+                                } else {
+                                    fadeIn(tween(190)) + slideInHorizontally(tween(210)) { -it / 16 }
+                                }
+                            },
+                            popExitTransition = {
+                                if (settings.reduceEffects) {
+                                    fadeOut(tween(80))
+                                } else {
+                                    fadeOut(tween(160)) + slideOutHorizontally(tween(180)) { it / 16 }
+                                }
+                            },
                             modifier = Modifier.weight(1f)
                         ) {
                             composable(ROUTE_ARENA) {
@@ -472,6 +509,7 @@ fun AethelgardApp(
                             composable(ROUTE_FORGE) {
                                 ForgeScreen(
                                     data = data,
+                                    reduceEffects = settings.reduceEffects,
                                     onForgeNormal = { viewModel.forgeEquipment(mythic = false) },
                                     onForgeMythic = { viewModel.forgeEquipment(mythic = true) },
                                     onEquipItem = viewModel::equipItem,
@@ -483,6 +521,7 @@ fun AethelgardApp(
                                 RealmScreen(
                                     data = data,
                                     currentUserId = currentUserId,
+                                    reduceEffects = settings.reduceEffects,
                                     onPerformPrestige = viewModel::performPrestige,
                                     onUpgradeTalent = viewModel::upgradeTalent,
                                     onClaimQuest = viewModel::claimQuest
@@ -525,99 +564,105 @@ private fun HeroHudTopBar(
         tonalElevation = 4.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable(onClick = onProfileClick)
-                        .testTag("hero_profile_button")
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(
-                            topStart = 16.dp,
-                            topEnd = 16.dp,
-                            bottomStart = 10.dp,
-                            bottomEnd = 10.dp
-                        ),
-                        color = ObsidianVoid,
-                        border = BorderStroke(1.5.dp, GothicArtwork.heroAccentColor(heroClass)),
-                        shadowElevation = 4.dp,
-                        modifier = Modifier.size(44.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(onClick = onProfileClick)
+                            .testTag("hero_profile_button")
                     ) {
-                        Image(
-                            painter = painterResource(id = GothicArtwork.heroDrawable(heroClass)),
-                            contentDescription = "Ritratto di $heroName",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(
+                                topStart = 16.dp,
+                                topEnd = 16.dp,
+                                bottomStart = 10.dp,
+                                bottomEnd = 10.dp
+                            ),
+                            color = ObsidianVoid,
+                            border = BorderStroke(1.5.dp, GothicArtwork.heroAccentColor(heroClass)),
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = GothicArtwork.heroDrawable(heroClass)),
+                                contentDescription = "Ritratto di $heroName",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = heroName,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = heroClass.displayName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = BurnishedGold
+                            )
+                        }
                     }
-                    Column {
-                        Text(
-                            text = heroName,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = heroClass.displayName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = BurnishedGold
+
+                    IconButton(
+                        onClick = onSyncClick,
+                        modifier = Modifier.testTag("cloud_status_profile_button")
+                    ) {
+                        Icon(
+                            imageVector = syncIcon,
+                            contentDescription = syncStatus.label,
+                            tint = syncTint
                         )
                     }
                 }
 
-                IconButton(
-                    onClick = onSyncClick,
-                    modifier = Modifier.testTag("cloud_status_profile_button")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = syncIcon,
-                        contentDescription = syncStatus.label,
-                        tint = syncTint
+                    CurrencyPill(
+                        icon = GothicIcons.GoldCoin,
+                        value = RpgGameCatalog.formatCompactNumber(gold),
+                        label = "Oro",
+                        tint = BurnishedGold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CurrencyPill(
+                        icon = GothicIcons.AstralGem,
+                        value = RpgGameCatalog.formatCompactNumber(gems),
+                        label = "Gemme",
+                        tint = ArcaneCyan,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CurrencyPill(
+                        icon = GothicIcons.AstralShard,
+                        value = RpgGameCatalog.formatCompactNumber(shards),
+                        label = "Astrali",
+                        tint = AmethystEpic,
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                CurrencyPill(
-                    icon = Icons.Filled.MonetizationOn,
-                    value = RpgGameCatalog.formatCompactNumber(gold),
-                    label = "Oro",
-                    tint = BurnishedGold,
-                    modifier = Modifier.weight(1f)
-                )
-                CurrencyPill(
-                    icon = Icons.Filled.Diamond,
-                    value = RpgGameCatalog.formatCompactNumber(gems),
-                    label = "Gemme",
-                    tint = ArcaneCyan,
-                    modifier = Modifier.weight(1f)
-                )
-                CurrencyPill(
-                    icon = Icons.Filled.AutoAwesome,
-                    value = RpgGameCatalog.formatCompactNumber(shards),
-                    label = "Astrali",
-                    tint = AmethystEpic,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            HorizontalDivider(
+                color = AntiqueBrass.copy(alpha = 0.45f),
+                thickness = 1.dp
+            )
         }
     }
 }
@@ -699,12 +744,13 @@ private fun OfflineEarningsDialog(
             }
         },
         confirmButton = {
-            Button(
+            GothicButton(
                 onClick = onCollect,
-                colors = ButtonDefaults.buttonColors(containerColor = BurnishedGold, contentColor = ObsidianVoid),
+                containerColor = BurnishedGold,
+                contentColor = ObsidianVoid,
                 modifier = Modifier.testTag("collect_offline_button")
             ) {
-                Text("Riscuoti Bottino")
+                Text("Riscuoti Bottino", style = MaterialTheme.typography.labelLarge)
             }
         }
     )
@@ -859,12 +905,13 @@ private fun HeroProfileDialog(
             }
         },
         confirmButton = {
-            Button(
+            GothicButton(
                 onClick = { onSave(nameInput, selectedClass) },
-                colors = ButtonDefaults.buttonColors(containerColor = BurnishedGold, contentColor = ObsidianVoid),
+                containerColor = BurnishedGold,
+                contentColor = ObsidianVoid,
                 modifier = Modifier.testTag("save_profile_button")
             ) {
-                Text("Salva")
+                Text("Salva", style = MaterialTheme.typography.labelLarge)
             }
         },
         dismissButton = {

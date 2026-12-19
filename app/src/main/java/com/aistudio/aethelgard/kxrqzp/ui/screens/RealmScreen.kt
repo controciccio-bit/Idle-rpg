@@ -3,6 +3,7 @@ package com.aistudio.aethelgard.kxrqzp.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,19 +19,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,27 +36,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aistudio.aethelgard.kxrqzp.data.model.HeroClass
 import com.aistudio.aethelgard.kxrqzp.data.model.QuestDef
 import com.aistudio.aethelgard.kxrqzp.data.model.RpgGameCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.TalentDef
 import com.aistudio.aethelgard.kxrqzp.ui.theme.AmethystEpic
+import com.aistudio.aethelgard.kxrqzp.ui.theme.AntiqueBrass
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ArcaneCyan
 import com.aistudio.aethelgard.kxrqzp.ui.theme.BrightGold
 import com.aistudio.aethelgard.kxrqzp.ui.theme.BurnishedGold
 import com.aistudio.aethelgard.kxrqzp.ui.theme.EmeraldReady
 import com.aistudio.aethelgard.kxrqzp.ui.theme.GothicArtwork
+import com.aistudio.aethelgard.kxrqzp.ui.theme.GothicButton
+import com.aistudio.aethelgard.kxrqzp.ui.theme.GothicIcons
+import com.aistudio.aethelgard.kxrqzp.ui.theme.GothicPanel
+import com.aistudio.aethelgard.kxrqzp.ui.theme.GothicProgressBar
+import com.aistudio.aethelgard.kxrqzp.ui.theme.MedalBronze
+import com.aistudio.aethelgard.kxrqzp.ui.theme.MedalSilver
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianBorder
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianCard
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianElevated
-import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianSurface
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianVoid
 import com.aistudio.aethelgard.kxrqzp.ui.theme.TextPrimary
 import com.aistudio.aethelgard.kxrqzp.ui.theme.TextSecondary
@@ -73,6 +70,7 @@ import com.aistudio.aethelgard.kxrqzp.ui.viewmodel.RpgDashboardData
 fun RealmScreen(
     data: RpgDashboardData,
     currentUserId: String,
+    reduceEffects: Boolean,
     onPerformPrestige: () -> Unit,
     onUpgradeTalent: (TalentDef) -> Unit,
     onClaimQuest: (QuestDef) -> Unit,
@@ -80,14 +78,29 @@ fun RealmScreen(
 ) {
     var selectedSubTab by remember { mutableIntStateOf(0) }
     var showPrestigeConfirm by remember { mutableStateOf(false) }
+    var ascensionReward by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     val profile = data.profile
 
     if (showPrestigeConfirm) {
         AlertDialog(
             onDismissRequest = { showPrestigeConfirm = false },
             containerColor = ObsidianCard,
+            titleContentColor = BrightGold,
+            textContentColor = TextPrimary,
+            shape = RoundedCornerShape(20.dp),
             title = {
-                Text("Conferma Rinascita Astrale", color = BrightGold)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = GothicIcons.AstralShard,
+                        contentDescription = null,
+                        tint = AmethystEpic,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text("Conferma Rinascita Astrale", color = BrightGold)
+                }
             },
             text = {
                 Text(
@@ -96,15 +109,27 @@ fun RealmScreen(
                 )
             },
             confirmButton = {
-                Button(
+                GothicButton(
                     onClick = {
+                        val gained = data.stats.prestigeShardsEarned
+                        val totalAfter = profile.astralShards + gained
                         showPrestigeConfirm = false
+                        if (gained > 0.0) {
+                            ascensionReward = gained to totalAfter
+                        }
                         onPerformPrestige()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = AmethystEpic, contentColor = TextPrimary),
+                    containerColor = AmethystEpic,
+                    contentColor = TextPrimary,
                     modifier = Modifier.testTag("confirm_prestige_button")
                 ) {
-                    Text("Ascendi Ora")
+                    Icon(
+                        imageVector = GothicIcons.AstralShard,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text("Ascendi Ora", style = MaterialTheme.typography.labelLarge)
                 }
             },
             dismissButton = {
@@ -115,50 +140,76 @@ fun RealmScreen(
         )
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Row(
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
             modifier = Modifier
-                .widthIn(max = 840.dp)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            listOf("Ascensione", "Missioni", "Classifica").forEachIndexed { index, label ->
-                FilterChip(
-                    selected = selectedSubTab == index,
-                    onClick = { selectedSubTab = index },
-                    label = { Text(label, style = MaterialTheme.typography.labelLarge) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = BurnishedGold,
-                        selectedLabelColor = ObsidianVoid
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("realm_subtab_$index")
+            Row(
+                modifier = Modifier
+                    .widthIn(max = 840.dp)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("Ascensione", "Missioni", "Classifica").forEachIndexed { index, label ->
+                    FilterChip(
+                        selected = selectedSubTab == index,
+                        onClick = { selectedSubTab = index },
+                        label = {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selectedSubTab == index,
+                            borderColor = ObsidianBorder,
+                            selectedBorderColor = BrightGold
+                        ),
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = ObsidianCard,
+                            labelColor = TextSecondary,
+                            selectedContainerColor = BurnishedGold,
+                            selectedLabelColor = ObsidianVoid
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("realm_subtab_$index")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            when (selectedSubTab) {
+                0 -> PrestigeAndTalentsList(
+                    data = data,
+                    onRequestPrestige = { showPrestigeConfirm = true },
+                    onUpgradeTalent = onUpgradeTalent
+                )
+                1 -> QuestsList(
+                    data = data,
+                    onClaimQuest = onClaimQuest
+                )
+                else -> LeaderboardList(
+                    data = data,
+                    currentUserId = currentUserId
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        when (selectedSubTab) {
-            0 -> PrestigeAndTalentsList(
-                data = data,
-                onRequestPrestige = { showPrestigeConfirm = true },
-                onUpgradeTalent = onUpgradeTalent
-            )
-            1 -> QuestsList(
-                data = data,
-                onClaimQuest = onClaimQuest
-            )
-            else -> LeaderboardList(
-                data = data,
-                currentUserId = currentUserId
+        ascensionReward?.let { (gained, totalAfter) ->
+            AscensionCinematicOverlay(
+                shardsGained = gained,
+                totalShardsAfter = totalAfter,
+                reduceEffects = reduceEffects,
+                onDismiss = { ascensionReward = null }
             )
         }
     }
@@ -180,10 +231,10 @@ private fun PrestigeAndTalentsList(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                border = BorderStroke(1.5.dp, AmethystEpic.copy(alpha = 0.7f)),
-                shape = RoundedCornerShape(20.dp),
+            GothicPanel(
+                accentColor = AmethystEpic,
+                cornerRadius = 20.dp,
+                borderWidth = 1.5.dp,
                 modifier = Modifier
                     .widthIn(max = 840.dp)
                     .fillMaxWidth()
@@ -217,10 +268,15 @@ private fun PrestigeAndTalentsList(
                         }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = AmethystEpic)
+                            Icon(
+                                imageVector = GothicIcons.AstralShard,
+                                contentDescription = null,
+                                tint = AmethystEpic,
+                                modifier = Modifier.size(22.dp)
+                            )
                             Text(
                                 text = "Rinascita Astrale (Ascensioni: ${profile.prestigeCount})",
                                 style = MaterialTheme.typography.titleLarge,
@@ -234,30 +290,38 @@ private fun PrestigeAndTalentsList(
                         color = BrightGold
                     )
                     Text(
-                        text = if (canPrestige) "Pronto! Ascendendo ora otterrai +${RpgGameCatalog.formatCompactNumber(data.stats.prestigeShardsEarned)} Frammenti Astrali."
-                        else "Raggiungi almeno lo Stage 15 per sbloccare la Rinascita Astrale (attuale: Stage ${profile.stage}).",
+                        text = if (canPrestige) {
+                            "Pronto! Ascendendo ora otterrai +${RpgGameCatalog.formatCompactNumber(data.stats.prestigeShardsEarned)} Frammenti Astrali."
+                        } else {
+                            "Raggiungi almeno lo Stage 15 per sbloccare la Rinascita Astrale (attuale: Stage ${profile.stage})."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
 
-                    Button(
+                    GothicButton(
                         onClick = onRequestPrestige,
                         enabled = canPrestige,
+                        containerColor = AmethystEpic,
+                        contentColor = TextPrimary,
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AmethystEpic,
-                            contentColor = TextPrimary,
-                            disabledContainerColor = ObsidianElevated,
-                            disabledContentColor = TextSecondary
-                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
                             .testTag("prestige_button")
                     ) {
+                        Icon(
+                            imageVector = GothicIcons.AstralShard,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.size(8.dp))
                         Text(
-                            text = if (canPrestige) "Ascendi (+${RpgGameCatalog.formatCompactNumber(data.stats.prestigeShardsEarned)} Frammenti)"
-                            else "Sbloccato allo Stage 15",
+                            text = if (canPrestige) {
+                                "Ascendi (+${RpgGameCatalog.formatCompactNumber(data.stats.prestigeShardsEarned)} Frammenti)"
+                            } else {
+                                "Sbloccato allo Stage 15"
+                            },
                             style = MaterialTheme.typography.titleMedium
                         )
                     }
@@ -266,14 +330,25 @@ private fun PrestigeAndTalentsList(
         }
 
         item {
-            Text(
-                text = "Talenti Astrali",
-                style = MaterialTheme.typography.titleLarge,
-                color = ArcaneCyan,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .widthIn(max = 840.dp)
                     .fillMaxWidth()
-            )
+            ) {
+                Icon(
+                    imageVector = GothicIcons.AstralShard,
+                    contentDescription = null,
+                    tint = ArcaneCyan,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "Talenti Astrali",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = ArcaneCyan
+                )
+            }
         }
 
         items(RpgGameCatalog.talents, key = { it.id }) { talent ->
@@ -282,10 +357,11 @@ private fun PrestigeAndTalentsList(
             val isMax = lv >= talent.maxLevel
             val canAfford = !isMax && profile.astralShards >= cost
 
-            Card(
-                colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                border = BorderStroke(1.dp, ObsidianBorder),
-                shape = RoundedCornerShape(16.dp),
+            GothicPanel(
+                accentColor = if (canAfford) AmethystEpic else AntiqueBrass.copy(alpha = 0.55f),
+                showFiligree = canAfford,
+                cornerRadius = 16.dp,
+                borderWidth = if (canAfford) 1.3.dp else 1.dp,
                 modifier = Modifier
                     .widthIn(max = 840.dp)
                     .fillMaxWidth()
@@ -297,7 +373,10 @@ private fun PrestigeAndTalentsList(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
                             text = "${talent.name} (Lv.$lv/${talent.maxLevel})",
                             style = MaterialTheme.typography.titleMedium,
@@ -315,22 +394,26 @@ private fun PrestigeAndTalentsList(
                         )
                     }
 
-                    Button(
+                    GothicButton(
                         onClick = { onUpgradeTalent(talent) },
                         enabled = canAfford,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AmethystEpic,
-                            contentColor = TextPrimary,
-                            disabledContainerColor = ObsidianElevated,
-                            disabledContentColor = TextSecondary
-                        ),
+                        containerColor = AmethystEpic,
+                        contentColor = TextPrimary,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         modifier = Modifier
                             .height(48.dp)
                             .testTag("upgrade_talent_${talent.id}")
                     ) {
+                        if (!isMax) {
+                            Icon(
+                                imageVector = GothicIcons.AstralShard,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.size(4.dp))
+                        }
                         Text(
-                            text = if (isMax) "MAX" else "${RpgGameCatalog.formatCompactNumber(cost)} Fram.",
+                            text = if (isMax) "MAX" else RpgGameCatalog.formatCompactNumber(cost),
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
@@ -359,10 +442,15 @@ private fun QuestsList(
             val isReady = !isClaimed && current >= quest.target
             val progressFraction = (current.toFloat() / quest.target.toFloat()).coerceIn(0f, 1f)
 
-            Card(
-                colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                border = BorderStroke(1.dp, if (isReady) EmeraldReady else ObsidianBorder),
-                shape = RoundedCornerShape(16.dp),
+            GothicPanel(
+                accentColor = when {
+                    isReady -> EmeraldReady
+                    isClaimed -> AntiqueBrass.copy(alpha = 0.45f)
+                    else -> AntiqueBrass.copy(alpha = 0.65f)
+                },
+                showFiligree = isReady,
+                cornerRadius = 16.dp,
+                borderWidth = if (isReady) 1.5.dp else 1.dp,
                 modifier = Modifier
                     .widthIn(max = 840.dp)
                     .fillMaxWidth()
@@ -388,15 +476,10 @@ private fun QuestsList(
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary
                         )
-                        LinearProgressIndicator(
-                            progress = { progressFraction },
+                        GothicProgressBar(
+                            progress = progressFraction,
                             color = if (isClaimed || isReady) EmeraldReady else BurnishedGold,
-                            trackColor = ObsidianSurface,
-                            strokeCap = StrokeCap.Round,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(50))
+                            height = 8.dp
                         )
                         Text(
                             text = "${RpgGameCatalog.formatCompactNumber(current)} / ${RpgGameCatalog.formatCompactNumber(quest.target)}",
@@ -405,24 +488,31 @@ private fun QuestsList(
                         )
                     }
 
-                    Button(
+                    GothicButton(
                         onClick = { onClaimQuest(quest) },
                         enabled = isReady,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = EmeraldReady,
-                            contentColor = ObsidianVoid,
-                            disabledContainerColor = ObsidianElevated,
-                            disabledContentColor = TextSecondary
-                        ),
+                        containerColor = EmeraldReady,
+                        contentColor = ObsidianVoid,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         modifier = Modifier
                             .height(48.dp)
                             .testTag("claim_quest_${quest.id}")
                     ) {
                         if (isClaimed) {
-                            Icon(Icons.Filled.CheckCircle, contentDescription = "Riscattata", tint = EmeraldReady, modifier = Modifier.size(18.dp))
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = "Riscattata",
+                                tint = EmeraldReady,
+                                modifier = Modifier.size(18.dp)
+                            )
                         } else {
-                            Text("+${quest.gemReward} Gemme", style = MaterialTheme.typography.labelMedium)
+                            Icon(
+                                imageVector = GothicIcons.AstralGem,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.size(4.dp))
+                            Text("+${quest.gemReward}", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -444,9 +534,8 @@ private fun LeaderboardList(
     ) {
         if (data.leaderboard.isEmpty()) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                    border = BorderStroke(1.dp, ObsidianBorder),
+                GothicPanel(
+                    accentColor = AntiqueBrass,
                     modifier = Modifier
                         .widthIn(max = 840.dp)
                         .fillMaxWidth()
@@ -458,7 +547,12 @@ private fun LeaderboardList(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = BurnishedGold, modifier = Modifier.size(36.dp))
+                        Icon(
+                            imageVector = GothicIcons.CrownHall,
+                            contentDescription = null,
+                            tint = BurnishedGold,
+                            modifier = Modifier.size(36.dp)
+                        )
                         Text(
                             text = "La Hall of Fame si sta popolando...",
                             style = MaterialTheme.typography.bodyLarge,
@@ -472,21 +566,22 @@ private fun LeaderboardList(
                 val isSelf = entry.userId == currentUserId
                 val rankColor = when (index) {
                     0 -> BrightGold
-                    1 -> Color(0xFFE2E8F0)
-                    2 -> Color(0xFFD97706)
+                    1 -> MedalSilver
+                    2 -> MedalBronze
                     else -> TextSecondary
                 }
                 val heroClass = HeroClass.fromRaw(entry.heroClass)
 
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isSelf) ObsidianElevated else ObsidianCard
-                    ),
-                    border = BorderStroke(
-                        width = if (isSelf) 1.5.dp else 1.dp,
-                        color = if (isSelf) BurnishedGold else ObsidianBorder
-                    ),
-                    shape = RoundedCornerShape(16.dp),
+                GothicPanel(
+                    accentColor = when {
+                        isSelf -> BurnishedGold
+                        index < 3 -> rankColor
+                        else -> AntiqueBrass.copy(alpha = 0.5f)
+                    },
+                    backgroundColor = if (isSelf) ObsidianElevated else ObsidianCard,
+                    showFiligree = isSelf || index < 3,
+                    borderWidth = if (isSelf || index == 0) 1.5.dp else 1.dp,
+                    cornerRadius = 16.dp,
                     modifier = Modifier
                         .widthIn(max = 840.dp)
                         .fillMaxWidth()
@@ -501,6 +596,7 @@ private fun LeaderboardList(
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = rankColor.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, rankColor.copy(alpha = 0.55f)),
                             modifier = Modifier.size(38.dp)
                         ) {
                             Row(
@@ -542,12 +638,16 @@ private fun LeaderboardList(
                             Text(
                                 text = if (isSelf) "${entry.heroName} (Tu)" else entry.heroName,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = if (isSelf) BrightGold else TextPrimary
+                                color = if (isSelf) BrightGold else TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "${heroClass.displayName} • Ascensioni: ${entry.prestigeCount}",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -556,7 +656,12 @@ private fun LeaderboardList(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Filled.Star, contentDescription = null, tint = BurnishedGold, modifier = Modifier.size(14.dp))
+                                Icon(
+                                    imageVector = GothicIcons.CrownHall,
+                                    contentDescription = null,
+                                    tint = BurnishedGold,
+                                    modifier = Modifier.size(14.dp)
+                                )
                                 Text(
                                     text = "Stage ${entry.maxStage}",
                                     style = MaterialTheme.typography.labelMedium,
