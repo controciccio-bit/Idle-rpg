@@ -31,16 +31,16 @@
           "description": "Highest stage ever reached by the player (>= 1)."
         },
         "gold": {
-          "type": "integer",
-          "description": "Current gold coins (>= 0)."
+          "type": "number",
+          "description": "Current gold coins (>= 0, finite Double)."
         },
         "gems": {
           "type": "integer",
           "description": "Premium astral gems earned from bosses and quests (>= 0)."
         },
         "astralShards": {
-          "type": "integer",
-          "description": "Prestige currency granting permanent power bonuses (>= 0)."
+          "type": "number",
+          "description": "Prestige currency granting permanent power bonuses (>= 0, finite Double)."
         },
         "prestigeCount": {
           "type": "integer",
@@ -155,12 +155,12 @@
           "description": "Enhancement level (1-999)."
         },
         "atkBonus": {
-          "type": "integer",
-          "description": "Flat tap attack bonus."
+          "type": "number",
+          "description": "Flat tap attack bonus (finite Double)."
         },
         "dpsMultiplierPct": {
-          "type": "integer",
-          "description": "Percentage boost to party DPS."
+          "type": "number",
+          "description": "Percentage boost to party DPS (finite Double)."
         },
         "critBonusPct": {
           "type": "integer",
@@ -223,8 +223,8 @@
           "description": "Highest stage reached (>= 1)."
         },
         "totalPower": {
-          "type": "integer",
-          "description": "Computed total combat power (>= 0)."
+          "type": "number",
+          "description": "Computed total combat power (>= 0, finite Double bounded server-side by stage and prestige)."
         },
         "prestigeCount": {
           "type": "integer",

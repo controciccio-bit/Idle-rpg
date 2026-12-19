@@ -61,7 +61,7 @@ jobs:
           fi
 
       - name: Run unit tests
-        run: $GRADLE_CMD :app:testDebugUnitTest --tests "com.example.ExampleUnitTest"
+        run: $GRADLE_CMD :app:testDebugUnitTest --tests "com.aistudio.aethelgard.kxrqzp.ExampleUnitTest"
 
       - name: Build Debug APK
         run: $GRADLE_CMD :app:assembleDebug

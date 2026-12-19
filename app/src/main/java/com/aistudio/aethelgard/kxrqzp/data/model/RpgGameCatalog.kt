@@ -1,0 +1,653 @@
+package com.aistudio.aethelgard.kxrqzp.data.model
+
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.pow
+import kotlin.random.Random
+
+data class CompanionDef(
+    val id: String,
+    val name: String,
+    val role: String,
+    val lore: String,
+    val unlockCost: Double,
+    val baseDps: Double,
+    val growthFactor: Double = 1.095
+)
+
+data class TalentDef(
+    val id: String,
+    val name: String,
+    val description: String,
+    val baseShardCost: Double,
+    val maxLevel: Long,
+    val bonusPerLevelPct: Long
+)
+
+data class QuestDef(
+    val id: String,
+    val title: String,
+    val description: String,
+    val target: Long,
+    val gemReward: Long,
+    val progressExtractor: (PlayerProfile) -> Long
+)
+
+data class ObjectiveDef(
+    val id: String,
+    val title: String,
+    val target: Long,
+    val goldReward: Double,
+    val gemReward: Long,
+    val progressExtractor: (PlayerProfile) -> Long
+)
+
+data class BiomeDef(
+    val id: String,
+    val name: String,
+    val accentHex: Long,
+    val secondaryHex: Long,
+    val tintHex: Long,
+    val tintAlpha: Float,
+    val enemyPool: List<Pair<String, String>>,
+    val bossNames: List<String>
+)
+
+data class EnemyTemplate(
+    val name: String,
+    val subtitle: String,
+    val maxHp: Double,
+    val goldReward: Double,
+    val isBoss: Boolean,
+    val chapterName: String,
+    val biome: BiomeDef,
+    val bossModifier: BossModifier = BossModifier.NONE
+)
+
+data class ComputedStats(
+    val tapDamage: Double,
+    val partyDps: Double,
+    val critChancePct: Double,
+    val critMultiplier: Double,
+    val goldMultiplier: Double,
+    val bossDamageMultiplier: Double,
+    val totalPower: Double,
+    val prestigeShardsEarned: Double
+)
+
+object RpgGameCatalog {
+
+    // 5 Rotating gothic biomes changing every 25 stages
+    val biomes: List<BiomeDef> = listOf(
+        BiomeDef(
+            id = "whisper_forest",
+            name = "Foresta dei Sussurri",
+            accentHex = 0xFFD4A037,
+            secondaryHex = 0xFF10B981,
+            tintHex = 0xFF064E3B,
+            tintAlpha = 0.24f,
+            enemyPool = listOf(
+                "Lupo d'Ombra" to "Predatore del crepuscolo",
+                "Spettro Muschioso" to "Eco della selva antica",
+                "Cavaliere Infranto" to "Custode perduto"
+            ),
+            bossNames = listOf("Malakor, Drago d'Ossidiana", "Sylvaris, Re delle Radici")
+        ),
+        BiomeDef(
+            id = "obsidian_ruins",
+            name = "Rovine d'Ossidiana",
+            accentHex = 0xFF38BDF8,
+            secondaryHex = 0xFF6366F1,
+            tintHex = 0xFF0C4A6E,
+            tintAlpha = 0.28f,
+            enemyPool = listOf(
+                "Golem di Pietra" to "Sentinella runica",
+                "Spettro Runico" to "Eco di antiche battaglie",
+                "Guardiano d'Ossidiana" to "Armatura incantata"
+            ),
+            bossNames = listOf("Khorvath, Colosso Runico", "Vaelgor, Signora delle Ceneri")
+        ),
+        BiomeDef(
+            id = "fire_citadel",
+            name = "Cittadella del Fuoco",
+            accentHex = 0xFFEF4444,
+            secondaryHex = 0xFFF59E0B,
+            tintHex = 0xFF7F1D1D,
+            tintAlpha = 0.28f,
+            enemyPool = listOf(
+                "Cultista Cremisi" to "Servitore dell'eclissi",
+                "Viverna Minore" to "Flagello alato di brace",
+                "Golem di Magma" to "Cuore incandescente"
+            ),
+            bossNames = listOf("Ignis Rex, Colosso Infernale", "Pyraxis, Fenice Corrotta")
+        ),
+        BiomeDef(
+            id = "frost_crypt",
+            name = "Cripta del Gelo",
+            accentHex = 0xFF7DD3FC,
+            secondaryHex = 0xFFE2E8F0,
+            tintHex = 0xFF1E3A5F,
+            tintAlpha = 0.30f,
+            enemyPool = listOf(
+                "Banshee Glaciale" to "Urlo dell'inverno eterno",
+                "Lupo Artico" to "Cacciatore d'ossa",
+                "Sentinella di Brina" to "Scudo cristallino"
+            ),
+            bossNames = listOf("Glacior, Tiranno di Cristallo", "Vespera, Dama del Gelo")
+        ),
+        BiomeDef(
+            id = "astral_abyss",
+            name = "Abisso Astrale",
+            accentHex = 0xFFC084FC,
+            secondaryHex = 0xFFFBBF24,
+            tintHex = 0xFF4C1D95,
+            tintAlpha = 0.28f,
+            enemyPool = listOf(
+                "Divoratore di Luce" to "Parassita del vuoto",
+                "Oracolo Infranto" to "Mente senza tempo",
+                "Araldo Stellare" to "Campione dell'abisso"
+            ),
+            bossNames = listOf("Xylaroth, Divoratore di Stelle", "Aetheron, Sovrano del Vuoto")
+        )
+    )
+
+    val companions = listOf(
+        CompanionDef(
+            id = "kaelen",
+            name = "Kaelen",
+            role = "Spadaccino Errante",
+            lore = "Primo alleato giurato, colpisce senza sosta con acciaio runico.",
+            unlockCost = 15.0,
+            baseDps = 6.0,
+            growthFactor = 1.09
+        ),
+        CompanionDef(
+            id = "lyra",
+            name = "Lyra",
+            role = "Arcanista Stellare",
+            lore = "Canali d'energia astrale travolgono i nemici ad ogni secondo.",
+            unlockCost = 95.0,
+            baseDps = 34.0,
+            growthFactor = 1.095
+        ),
+        CompanionDef(
+            id = "vorn",
+            name = "Vorn",
+            role = "Spaccapietre",
+            lore = "Un gigante armato di maglio capace di frantumare le corazze dei boss.",
+            unlockCost = 620.0,
+            baseDps = 200.0,
+            growthFactor = 1.10
+        ),
+        CompanionDef(
+            id = "sera",
+            name = "Sera",
+            role = "Lama Crepuscolare",
+            lore = "Assassina letale che individua i punti deboli dei guardiani.",
+            unlockCost = 3900.0,
+            baseDps = 1250.0,
+            growthFactor = 1.105
+        ),
+        CompanionDef(
+            id = "aurelius",
+            name = "Aurelius",
+            role = "Arcangelo Solare",
+            lore = "Invoca la luce della Cittadella per annientare l'Abisso.",
+            unlockCost = 24000.0,
+            baseDps = 7800.0,
+            growthFactor = 1.11
+        )
+    )
+
+    val talents = listOf(
+        TalentDef(
+            id = "astral_might",
+            name = "Furia Astrale",
+            description = "+30% Danno Tocco per livello",
+            baseShardCost = 2.0,
+            maxLevel = 60L,
+            bonusPerLevelPct = 30L
+        ),
+        TalentDef(
+            id = "eternal_echo",
+            name = "Eco della Squadra",
+            description = "+30% DPS di tutti i compagni per livello",
+            baseShardCost = 2.0,
+            maxLevel = 60L,
+            bonusPerLevelPct = 30L
+        ),
+        TalentDef(
+            id = "midas_gaze",
+            name = "Sguardo di Mida",
+            description = "+25% Oro da mostri e boss per livello",
+            baseShardCost = 3.0,
+            maxLevel = 50L,
+            bonusPerLevelPct = 25L
+        ),
+        TalentDef(
+            id = "titan_slayer",
+            name = "Cacciatore di Titani",
+            description = "+35% Danno contro i Boss per livello",
+            baseShardCost = 3.0,
+            maxLevel = 50L,
+            bonusPerLevelPct = 35L
+        )
+    )
+
+    val quests = listOf(
+        QuestDef(
+            id = "slay_25",
+            title = "Battesimo del Ferro",
+            description = "Sconfiggi 25 mostri nell'arena",
+            target = 25L,
+            gemReward = 25L,
+            progressExtractor = { it.monstersSlain }
+        ),
+        QuestDef(
+            id = "taps_100",
+            title = "Colpi Incessanti",
+            description = "Esegui 100 attacchi rapidi (Tap)",
+            target = 100L,
+            gemReward = 20L,
+            progressExtractor = { it.totalTaps }
+        ),
+        QuestDef(
+            id = "stage_10",
+            title = "Guardiano della Foresta",
+            description = "Raggiungi lo Stage 10",
+            target = 10L,
+            gemReward = 40L,
+            progressExtractor = { it.maxStage }
+        ),
+        QuestDef(
+            id = "boss_5",
+            title = "Ammazza-Titani",
+            description = "Sconfiggi 5 Boss di capitolo",
+            target = 5L,
+            gemReward = 50L,
+            progressExtractor = { it.bossesSlain }
+        ),
+        QuestDef(
+            id = "forge_5",
+            title = "Fabbro Leggendario",
+            description = "Forgia 5 reliquie nella Forgia",
+            target = 5L,
+            gemReward = 45L,
+            progressExtractor = { it.itemsForged }
+        ),
+        QuestDef(
+            id = "slay_250",
+            title = "Flagello delle Rovine",
+            description = "Sconfiggi 250 mostri totali",
+            target = 250L,
+            gemReward = 75L,
+            progressExtractor = { it.monstersSlain }
+        ),
+        QuestDef(
+            id = "stage_30",
+            title = "Conquistatore Astrale",
+            description = "Raggiungi lo Stage 30",
+            target = 30L,
+            gemReward = 120L,
+            progressExtractor = { it.maxStage }
+        ),
+        QuestDef(
+            id = "prestige_1",
+            title = "Prima Ascensione",
+            description = "Completa 1 Rinascita Astrale",
+            target = 1L,
+            gemReward = 150L,
+            progressExtractor = { it.prestigeCount }
+        )
+    )
+
+    val objectives: List<ObjectiveDef> = listOf(
+        ObjectiveDef("obj_taps_5", "Esegui 5 attacchi nell'arena", 5L, 30.0, 0L) { it.totalTaps },
+        ObjectiveDef("obj_tap_lv2", "Potenzia Lama Solare al Lv.2", 2L, 45.0, 5L) { it.tapDamageLevel },
+        ObjectiveDef("obj_kaelen_lv3", "Porta Kaelen almeno al Lv.3", 3L, 70.0, 5L) { it.companions["kaelen"] ?: 0L },
+        ObjectiveDef("obj_boss_1", "Sconfiggi il boss allo Stage 5", 1L, 120.0, 15L) { it.bossesSlain },
+        ObjectiveDef("obj_forge_1", "Forgia la prima reliquia", 1L, 150.0, 20L) { it.itemsForged },
+        ObjectiveDef("obj_lyra", "Sblocca Lyra (Arcanista)", 1L, 250.0, 15L) { (it.companions["lyra"] ?: 0L).coerceAtMost(1L) },
+        ObjectiveDef("obj_stage_10", "Raggiungi lo Stage 10", 10L, 450.0, 25L) { it.maxStage },
+        ObjectiveDef("obj_stage_15", "Raggiungi lo Stage 15 (Ascensione)", 15L, 900.0, 30L) { it.maxStage },
+        ObjectiveDef("obj_prestige_1", "Completa la Prima Ascensione", 1L, 500.0, 50L) { it.prestigeCount },
+        ObjectiveDef("obj_stage_25", "Entra nelle Rovine d'Ossidiana (Stage 26)", 26L, 5_000.0, 40L) { it.maxStage },
+        ObjectiveDef("obj_stage_50", "Raggiungi lo Stage 50", 50L, 45_000.0, 75L) { it.maxStage },
+        ObjectiveDef("obj_stage_100", "Raggiungi lo Stage 100", 100L, 1_500_000.0, 120L) { it.maxStage },
+        ObjectiveDef("obj_stage_200", "Raggiungi lo Stage 200", 200L, 1e12, 200L) { it.maxStage }
+    )
+
+    fun currentObjective(profile: PlayerProfile, claimedObjectiveIds: Set<String>): ObjectiveDef {
+        val nextFixed = objectives.firstOrNull { it.id !in claimedObjectiveIds }
+        if (nextFixed != null) return nextFixed
+        // Infinite procedural milestone objective after all fixed objectives
+        val nextMilestone = ((profile.maxStage / 50L) + 1L) * 50L
+        return ObjectiveDef(
+            id = "obj_milestone_$nextMilestone",
+            title = "Raggiungi lo Stage $nextMilestone",
+            target = nextMilestone,
+            goldReward = SafeMath.sanitize(enemyForStage(nextMilestone).goldReward * 8.0, min = 1000.0),
+            gemReward = 100L,
+            progressExtractor = { it.maxStage }
+        )
+    }
+
+    fun biomeForStage(stage: Long): BiomeDef {
+        val safeStage = stage.coerceAtLeast(1L)
+        val idx = (((safeStage - 1L) / 25L) % biomes.size).toInt()
+        return biomes[idx]
+    }
+
+    fun bossModifierForStage(stage: Long, prestigeCount: Long = 0L): BossModifier {
+        val safeStage = stage.coerceAtLeast(1L)
+        if (safeStage % 5L != 0L) return BossModifier.NONE
+        // Keep the very first boss approachable for new players
+        if (safeStage == 5L && prestigeCount == 0L) return BossModifier.NONE
+        val pool = listOf(
+            BossModifier.ARMORED,
+            BossModifier.FRENZIED,
+            BossModifier.REGENERATING,
+            BossModifier.SHIELDED
+        )
+        val seed = kotlin.math.abs((safeStage / 5L) * 31L + prestigeCount * 17L)
+        return pool[(seed % pool.size).toInt()]
+    }
+
+    fun enemyForStage(stage: Long, prestigeCount: Long = 0L): EnemyTemplate {
+        val safeStage = stage.coerceAtLeast(1L)
+        val biome = biomeForStage(safeStage)
+        val cycle = ((safeStage - 1L) / (25L * biomes.size)) + 1L
+        val chapterLabel = if (cycle > 1L) "${biome.name} • Ciclo $cycle" else biome.name
+        val isBoss = safeStage % 5L == 0L
+        val modifier = if (isBoss) bossModifierForStage(safeStage, prestigeCount) else BossModifier.NONE
+
+        // Balanced growth: 1.138^stage stays finite in Double well past Stage 1000 (~1.4e57 at stage 1000!)
+        val baseHp = SafeMath.sanitize(35.0 * 1.138.pow((safeStage - 1L).toDouble()), min = 25.0)
+        val baseGold = SafeMath.sanitize(10.0 * 1.132.pow((safeStage - 1L).toDouble()), min = 6.0)
+
+        val finalHp = if (isBoss) {
+            SafeMath.sanitize(baseHp * 3.6 * modifier.hpMultiplier, min = 100.0)
+        } else {
+            baseHp
+        }
+        val goldReward = if (isBoss) {
+            SafeMath.sanitize(baseGold * 4.5 * modifier.goldBonusMultiplier, min = 25.0)
+        } else {
+            baseGold
+        }
+
+        return if (isBoss) {
+            val bossIdx = (((safeStage / 5L) - 1L) % biome.bossNames.size).toInt().coerceAtLeast(0)
+            EnemyTemplate(
+                name = biome.bossNames[bossIdx],
+                subtitle = if (modifier == BossModifier.NONE) {
+                    "Boss Guardiano • Stage $safeStage"
+                } else {
+                    "Boss ${modifier.displayName} • Stage $safeStage"
+                },
+                maxHp = finalHp,
+                goldReward = goldReward,
+                isBoss = true,
+                chapterName = chapterLabel,
+                biome = biome,
+                bossModifier = modifier
+            )
+        } else {
+            val mobIdx = ((safeStage - 1L) % biome.enemyPool.size).toInt()
+            val (name, sub) = biome.enemyPool[mobIdx]
+            EnemyTemplate(
+                name = name,
+                subtitle = sub,
+                maxHp = finalHp,
+                goldReward = goldReward,
+                isBoss = false,
+                chapterName = chapterLabel,
+                biome = biome,
+                bossModifier = BossModifier.NONE
+            )
+        }
+    }
+
+    fun tapUpgradeCost(level: Long): Double {
+        val safeLv = (level - 1L).coerceAtLeast(0L).toDouble()
+        return SafeMath.sanitize(ceil(12.0 * 1.09.pow(safeLv)), min = 12.0)
+    }
+
+    fun critUpgradeCost(level: Long): Double {
+        val safeLv = level.coerceAtLeast(0L).toDouble()
+        return SafeMath.sanitize(ceil(35.0 * 1.24.pow(safeLv)), min = 35.0)
+    }
+
+    fun goldUpgradeCost(level: Long): Double {
+        val safeLv = level.coerceAtLeast(0L).toDouble()
+        return SafeMath.sanitize(ceil(30.0 * 1.15.pow(safeLv)), min = 30.0)
+    }
+
+    fun companionUpgradeCost(def: CompanionDef, currentLevel: Long): Double {
+        if (currentLevel <= 0L) return def.unlockCost
+        val safeLv = currentLevel.toDouble()
+        return SafeMath.sanitize(ceil(def.unlockCost * def.growthFactor.pow(safeLv)), min = def.unlockCost)
+    }
+
+    fun companionMultiUpgradeCost(def: CompanionDef, currentLevel: Long, levelsToAdd: Int): Double {
+        var total = 0.0
+        for (i in 0 until levelsToAdd) {
+            total += companionUpgradeCost(def, currentLevel + i)
+        }
+        return SafeMath.sanitize(total, min = 0.0)
+    }
+
+    /**
+     * Continuous milestone scaling every 25 levels so DPS stays competitive past stage 200 and 1000.
+     */
+    fun companionMilestoneMultiplier(level: Long): Double {
+        if (level <= 0L) return 1.0
+        var mult = 1.0
+        if (level >= 10L) mult *= 2.0
+        val tiers25 = (level / 25L).coerceAtMost(80L)
+        if (tiers25 > 0L) {
+            mult *= 2.60.pow(tiers25.toDouble())
+        }
+        return SafeMath.sanitize(mult, min = 1.0)
+    }
+
+    fun companionDps(def: CompanionDef, level: Long): Double {
+        if (level <= 0L) return 0.0
+        return SafeMath.sanitize(def.baseDps * level * companionMilestoneMultiplier(level), min = 0.0)
+    }
+
+    fun heroTapMilestoneMultiplier(level: Long): Double {
+        val tiers25 = ((level - 1L).coerceAtLeast(0L) / 25L).coerceAtMost(80L)
+        return if (tiers25 > 0L) SafeMath.sanitize(2.40.pow(tiers25.toDouble()), min = 1.0) else 1.0
+    }
+
+    fun talentCost(def: TalentDef, currentLevel: Long): Double =
+        SafeMath.sanitize(def.baseShardCost + currentLevel * 2.0, min = def.baseShardCost)
+
+    fun equipmentUpgradeCost(item: EquipmentItem): Double {
+        val rarityFactor = when (Rarity.fromRaw(item.rarity)) {
+            Rarity.COMMON -> 1.0
+            Rarity.RARE -> 1.8
+            Rarity.EPIC -> 3.0
+            Rarity.LEGENDARY -> 5.0
+        }
+        val safeLv = (item.upgradeLevel - 1L).coerceAtLeast(0L).toDouble()
+        return SafeMath.sanitize(ceil(45.0 * rarityFactor * 1.18.pow(safeLv)), min = 45.0)
+    }
+
+    fun forgeGoldCost(maxStage: Long): Double {
+        val safeStage = (maxStage - 1L).coerceAtLeast(0L).toDouble()
+        return SafeMath.sanitize(ceil(120.0 * 1.13.pow(safeStage)), min = 120.0)
+    }
+
+    fun computePrestigeShards(stage: Long): Double {
+        if (stage < 15L) return 0.0
+        val raw = floor(1.5 * ((stage - 5L).coerceAtLeast(10L) / 10.0).pow(1.65))
+        return SafeMath.sanitize(raw, min = 1.0)
+    }
+
+    fun computeStats(profile: PlayerProfile, equipment: List<EquipmentItem>): ComputedStats {
+        val heroClass = HeroClass.fromRaw(profile.heroClass)
+        val equippedItems = equipment.filter { it.equipped }
+
+        val equipAtk = SafeMath.sanitize(equippedItems.sumOf { SafeMath.sanitize(it.atkBonus) })
+        val equipDpsPct = SafeMath.sanitize(equippedItems.sumOf { SafeMath.sanitize(it.dpsMultiplierPct) })
+        val equipCritPct = equippedItems.sumOf { it.critBonusPct }.toDouble()
+        val equipGoldPct = equippedItems.sumOf { it.goldBonusPct }.toDouble()
+
+        val shardBonus = SafeMath.sanitize(profile.astralShards) * 0.35
+        val shardMultiplier = SafeMath.sanitize(1.0 + shardBonus, min = 1.0)
+        val astralMightLv = (profile.talents["astral_might"] ?: 0L).coerceAtLeast(0L)
+        val eternalEchoLv = (profile.talents["eternal_echo"] ?: 0L).coerceAtLeast(0L)
+        val midasLv = (profile.talents["midas_gaze"] ?: 0L).coerceAtLeast(0L)
+        val titanLv = (profile.talents["titan_slayer"] ?: 0L).coerceAtLeast(0L)
+
+        val tapLv = profile.tapDamageLevel.coerceAtLeast(1L)
+        val baseTap = (8.0 + (tapLv - 1L) * 5.0) * heroTapMilestoneMultiplier(tapLv) + equipAtk
+        val tapDamage = SafeMath.sanitize(
+            baseTap * heroClass.tapBonusMultiplier * shardMultiplier * (1.0 + astralMightLv * 0.30),
+            min = 1.0
+        )
+
+        val rawPartyDps = companions.sumOf { def ->
+            val lv = (profile.companions[def.id] ?: 0L).coerceAtLeast(0L)
+            companionDps(def, lv)
+        }
+        val partyDps = SafeMath.sanitize(
+            rawPartyDps * heroClass.dpsBonusMultiplier * shardMultiplier * (1.0 + equipDpsPct / 100.0) * (1.0 + eternalEchoLv * 0.30),
+            min = 1.0
+        )
+
+        val critChancePct = SafeMath.sanitize(
+            5.0 + profile.critChanceLevel * 1.5 + heroClass.critBonusPct + equipCritPct,
+            min = 5.0,
+            max = 75.0
+        )
+        val critMultiplier = 2.25
+        val goldMultiplier = SafeMath.sanitize(
+            (1.0 + profile.goldBonusLevel * 0.15 + equipGoldPct / 100.0 + midasLv * 0.25) * heroClass.goldBonusMultiplier,
+            min = 1.0
+        )
+        val bossDamageMultiplier = SafeMath.sanitize(1.0 + titanLv * 0.35, min = 1.0)
+
+        val totalPower = SafeMath.sanitize(
+            tapDamage * 2.0 + partyDps * 3.0 + profile.maxStage * 25.0,
+            min = 1.0
+        )
+        val prestigeShardsEarned = computePrestigeShards(profile.stage)
+
+        return ComputedStats(
+            tapDamage = tapDamage,
+            partyDps = partyDps,
+            critChancePct = critChancePct,
+            critMultiplier = critMultiplier,
+            goldMultiplier = goldMultiplier,
+            bossDamageMultiplier = bossDamageMultiplier,
+            totalPower = totalPower,
+            prestigeShardsEarned = prestigeShardsEarned
+        )
+    }
+
+    fun rollEquipment(userId: String, maxStage: Long, mythicForge: Boolean): EquipmentItem {
+        val roll = Random.nextInt(100)
+        val rarity = if (mythicForge) {
+            when {
+                roll < 25 -> Rarity.LEGENDARY
+                roll < 70 -> Rarity.EPIC
+                else -> Rarity.RARE
+            }
+        } else {
+            when {
+                roll < 4 -> Rarity.LEGENDARY
+                roll < 18 -> Rarity.EPIC
+                roll < 52 -> Rarity.RARE
+                else -> Rarity.COMMON
+            }
+        }
+
+        val slot = EquipSlot.entries.random()
+        val prefixes = when (rarity) {
+            Rarity.COMMON -> listOf("Logora", "Di Ferro", "Antica")
+            Rarity.RARE -> listOf("Runica", "D'Argento", "Incantata")
+            Rarity.EPIC -> listOf("D'Ossidiana", "Cremisi", "Sovrana")
+            Rarity.LEGENDARY -> listOf("Astrale", "Eterna", "Del Drago Solare")
+        }
+        val baseName = when (slot) {
+            EquipSlot.WEAPON -> listOf("Lama", "Spadone", "Lancia", "Ascia").random()
+            EquipSlot.ARMOR -> listOf("Corazza", "Piastra", "Mantello", "Egida").random()
+            EquipSlot.AMULET -> listOf("Amuleto", "Talismano", "Ciondolo", "Sigillo").random()
+            EquipSlot.RING -> listOf("Anello", "Fede", "Cerchio", "Vera").random()
+        }
+        val itemName = "$baseName ${prefixes.random()}"
+        val stageScale = SafeMath.sanitize((1.0 + maxStage * 0.45) * 1.04.pow(maxStage.coerceAtMost(2000L).toDouble()) * rarity.statScale, min = 1.0)
+
+        val atkBonus = when (slot) {
+            EquipSlot.WEAPON -> SafeMath.sanitize(12.0 * stageScale, min = 1.0)
+            EquipSlot.RING -> SafeMath.sanitize(6.0 * stageScale, min = 1.0)
+            else -> SafeMath.sanitize(3.0 * stageScale, min = 1.0)
+        }
+        val dpsPct = when (slot) {
+            EquipSlot.ARMOR -> SafeMath.sanitize(8.0 * rarity.statScale + maxStage * 1.2, min = 1.0)
+            EquipSlot.AMULET -> SafeMath.sanitize(10.0 * rarity.statScale + maxStage * 1.5, min = 1.0)
+            else -> SafeMath.sanitize(4.0 * rarity.statScale + maxStage * 0.4, min = 1.0)
+        }
+        val critPct = if (slot == EquipSlot.RING || slot == EquipSlot.WEAPON) {
+            (1L + rarity.ordinal * 2L)
+        } else 0L
+        val goldPct = if (slot == EquipSlot.AMULET || slot == EquipSlot.ARMOR) {
+            (5L + rarity.ordinal * 6L)
+        } else 0L
+
+        return EquipmentItem(
+            userId = userId,
+            name = itemName,
+            slot = slot.name,
+            rarity = rarity.name,
+            upgradeLevel = 1L,
+            atkBonus = atkBonus,
+            dpsMultiplierPct = dpsPct,
+            critBonusPct = critPct,
+            goldBonusPct = goldPct,
+            equipped = false
+        )
+    }
+
+    private val suffixes = listOf(
+        1e33 to "Dc",
+        1e30 to "No",
+        1e27 to "Oc",
+        1e24 to "Sp",
+        1e21 to "Sx",
+        1e18 to "Qi",
+        1e15 to "Qa",
+        1e12 to "T",
+        1e9 to "B",
+        1e6 to "M",
+        1e3 to "K"
+    )
+
+    fun formatCompactNumber(value: Double): String {
+        if (value.isNaN()) return "0"
+        if (value.isInfinite()) return if (value > 0) "∞" else "0"
+        val sign = if (value < 0) "-" else ""
+        val absVal = abs(value)
+        if (absVal < 1_000.0) {
+            return "$sign${absVal.toLong()}"
+        }
+        if (absVal >= 1e36) {
+            return sign + String.format(Locale.US, "%.2e", absVal)
+        }
+        for ((threshold, suffix) in suffixes) {
+            if (absVal >= threshold) {
+                val scaled = absVal / threshold
+                val decimals = if (threshold == 1e3 && scaled < 100.0) 1 else 2
+                return sign + String.format(Locale.US, "%.${decimals}f%s", scaled, suffix)
+            }
+        }
+        return "$sign${absVal.toLong()}"
+    }
+
+    fun formatCompactNumber(value: Long): String = formatCompactNumber(value.toDouble())
+}

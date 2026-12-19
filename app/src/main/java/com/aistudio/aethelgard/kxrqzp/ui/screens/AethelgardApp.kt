@@ -1,0 +1,909 @@
+package com.aistudio.aethelgard.kxrqzp.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.SportsKabaddi
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.SportsKabaddi
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.aistudio.aethelgard.kxrqzp.R
+import com.aistudio.aethelgard.kxrqzp.auth.signOut
+import com.aistudio.aethelgard.kxrqzp.data.local.GameSettings
+import com.aistudio.aethelgard.kxrqzp.data.local.GameSettingsStore
+import com.aistudio.aethelgard.kxrqzp.data.local.LocalSaveStore
+import com.aistudio.aethelgard.kxrqzp.data.model.HeroClass
+import com.aistudio.aethelgard.kxrqzp.data.model.RpgGameCatalog
+import com.aistudio.aethelgard.kxrqzp.data.model.SyncStatus
+import com.aistudio.aethelgard.kxrqzp.data.repository.RpgRepository
+import com.aistudio.aethelgard.kxrqzp.ui.feedback.GameAudioHaptics
+import com.aistudio.aethelgard.kxrqzp.ui.theme.AmethystEpic
+import com.aistudio.aethelgard.kxrqzp.ui.theme.ArcaneCyan
+import com.aistudio.aethelgard.kxrqzp.ui.theme.BrightGold
+import com.aistudio.aethelgard.kxrqzp.ui.theme.BurnishedGold
+import com.aistudio.aethelgard.kxrqzp.ui.theme.CrimsonBoss
+import com.aistudio.aethelgard.kxrqzp.ui.theme.EmeraldReady
+import com.aistudio.aethelgard.kxrqzp.ui.theme.GothicArtwork
+import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianBorder
+import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianCard
+import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianElevated
+import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianSurface
+import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianVoid
+import com.aistudio.aethelgard.kxrqzp.ui.theme.TextPrimary
+import com.aistudio.aethelgard.kxrqzp.ui.theme.TextSecondary
+import com.aistudio.aethelgard.kxrqzp.ui.viewmodel.OfflineEarningsReport
+import com.aistudio.aethelgard.kxrqzp.ui.viewmodel.RpgViewModel
+import com.aistudio.aethelgard.kxrqzp.ui.viewmodel.UiState
+import com.google.firebase.firestore.FirebaseFirestore
+
+const val ROUTE_ARENA = "arena"
+const val ROUTE_HEROES = "heroes"
+const val ROUTE_FORGE = "forge"
+const val ROUTE_REALM = "realm"
+
+private data class NavTab(
+    val route: String,
+    val labelRes: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+)
+
+private val navTabs = listOf(
+    NavTab(ROUTE_ARENA, R.string.tab_arena, Icons.Filled.SportsKabaddi, Icons.Outlined.SportsKabaddi),
+    NavTab(ROUTE_HEROES, R.string.tab_heroes, Icons.Filled.Groups, Icons.Outlined.Groups),
+    NavTab(ROUTE_FORGE, R.string.tab_forge, Icons.Filled.Build, Icons.Outlined.Build),
+    NavTab(ROUTE_REALM, R.string.tab_realm, Icons.Filled.EmojiEvents, Icons.Outlined.EmojiEvents)
+)
+
+@Composable
+fun AethelgardApp(
+    currentUserId: String,
+    defaultDisplayName: String
+) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember { CredentialManager.create(context) }
+    val settingsStore = remember(context) { GameSettingsStore(context) }
+    val settings by settingsStore.settings.collectAsStateWithLifecycle()
+
+    val viewModel: RpgViewModel = viewModel(
+        key = currentUserId,
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) {
+                    "APPLICATION_KEY mancante in CreationExtras"
+                }
+                val databaseId = app.getString(R.string.firestore_database_id)
+                val db = FirebaseFirestore.getInstance(databaseId)
+                RpgViewModel(
+                    repository = RpgRepository(db),
+                    localSaveStore = LocalSaveStore(app),
+                    currentUserId = currentUserId,
+                    defaultDisplayName = defaultDisplayName
+                )
+            }
+        }
+    )
+
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val combatState by viewModel.combatState.collectAsStateWithLifecycle()
+    val offlineReport by viewModel.offlineReport.collectAsStateWithLifecycle()
+    var isAppInForeground by remember { mutableStateOf(true) }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(viewModel) {
+        viewModel.toastEvents.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    LaunchedEffect(viewModel, settings) {
+        viewModel.feedbackEvents.collect { event ->
+            GameAudioHaptics.playSfx(event.sfx, enabled = settings.soundEnabled)
+            if (event.haptic) {
+                GameAudioHaptics.triggerHaptic(view, heavy = event.heavyHaptic, enabled = settings.hapticsEnabled)
+            }
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    isAppInForeground = true
+                    viewModel.setAppForeground(true)
+                }
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
+                    isAppInForeground = false
+                    viewModel.setAppForeground(false)
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    var showProfileDialog by remember { mutableStateOf(false) }
+
+    when (val state = uiState) {
+        is UiState.Loading -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(ObsidianVoid),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator(color = BurnishedGold)
+                    Text(
+                        text = "Evocazione dell'Eroe...",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = BrightGold
+                    )
+                }
+            }
+        }
+
+        is UiState.Error -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(ObsidianVoid)
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(
+                        text = "Connessione Interrotta",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = CrimsonBoss
+                    )
+                    Text(
+                        text = state.message,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = TextSecondary
+                    )
+                    Button(
+                        onClick = { signOut(credentialManager, scope) },
+                        colors = ButtonDefaults.buttonColors(containerColor = BurnishedGold, contentColor = ObsidianVoid),
+                        modifier = Modifier.testTag("error_sign_out_button")
+                    ) {
+                        Text("Torna all'accesso")
+                    }
+                }
+            }
+        }
+
+        is UiState.Success -> {
+            val data = state.data
+            val navController = rememberNavController()
+            val navBackStackEntry by navController.currentBackStackEntryAsState()
+            val currentDestination = navBackStackEntry?.destination
+
+            LaunchedEffect(currentDestination?.route) {
+                if (currentDestination?.route == ROUTE_FORGE) {
+                    viewModel.onForgeTabOpened()
+                }
+            }
+
+            if (offlineReport != null) {
+                OfflineEarningsDialog(
+                    report = offlineReport!!,
+                    onCollect = { viewModel.dismissOfflineReport() }
+                )
+            }
+
+            if (showProfileDialog) {
+                BackHandler { showProfileDialog = false }
+                HeroProfileDialog(
+                    currentName = data.profile.heroName,
+                    currentClass = HeroClass.fromRaw(data.profile.heroClass),
+                    settings = settings,
+                    onToggleSound = settingsStore::setSoundEnabled,
+                    onToggleHaptics = settingsStore::setHapticsEnabled,
+                    onToggleReduceEffects = settingsStore::setReduceEffects,
+                    onToggleBatterySaver = settingsStore::setBatterySaver,
+                    onSave = { newName, newClass ->
+                        viewModel.updateHeroIdentity(newName, newClass)
+                        showProfileDialog = false
+                    },
+                    onSignOut = {
+                        showProfileDialog = false
+                        viewModel.flushProgressToCloud(force = true)
+                        signOut(credentialManager, scope)
+                    },
+                    onDismiss = { showProfileDialog = false }
+                )
+            }
+
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(ObsidianVoid)
+            ) {
+                val useRail = maxWidth >= 600.dp
+
+                Scaffold(
+                    containerColor = ObsidianVoid,
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                    contentWindowInsets = WindowInsets.navigationBars,
+                    topBar = {
+                        HeroHudTopBar(
+                            heroName = data.profile.heroName,
+                            heroClass = HeroClass.fromRaw(data.profile.heroClass),
+                            gold = data.profile.gold,
+                            gems = data.profile.gems,
+                            shards = data.profile.astralShards,
+                            syncStatus = data.syncStatus,
+                            onProfileClick = { showProfileDialog = true },
+                            onSyncClick = { viewModel.flushProgressToCloud(force = true) }
+                        )
+                    },
+                    bottomBar = {
+                        if (!useRail) {
+                            NavigationBar(
+                                containerColor = ObsidianSurface,
+                                tonalElevation = 6.dp
+                            ) {
+                                navTabs.forEach { tab ->
+                                    val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = {
+                                            navController.navigate(tab.route) {
+                                                popUpTo(navController.graph.findStartDestination().id) {
+                                                    saveState = true
+                                                }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                contentDescription = stringResource(tab.labelRes)
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = stringResource(tab.labelRes),
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = ObsidianVoid,
+                                            selectedTextColor = BurnishedGold,
+                                            indicatorColor = BurnishedGold,
+                                            unselectedIconColor = TextSecondary,
+                                            unselectedTextColor = TextSecondary
+                                        ),
+                                        modifier = Modifier.testTag("nav_tab_${tab.route}")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                ) { innerPadding ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        if (useRail) {
+                            NavigationRail(
+                                containerColor = ObsidianSurface,
+                                modifier = Modifier.fillMaxHeight()
+                            ) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                navTabs.forEach { tab ->
+                                    val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                                    NavigationRailItem(
+                                        selected = selected,
+                                        onClick = {
+                                            navController.navigate(tab.route) {
+                                                popUpTo(navController.graph.findStartDestination().id) {
+                                                    saveState = true
+                                                }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                contentDescription = stringResource(tab.labelRes)
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = stringResource(tab.labelRes),
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        },
+                                        colors = NavigationRailItemDefaults.colors(
+                                            selectedIconColor = ObsidianVoid,
+                                            selectedTextColor = BurnishedGold,
+                                            indicatorColor = BurnishedGold,
+                                            unselectedIconColor = TextSecondary,
+                                            unselectedTextColor = TextSecondary
+                                        ),
+                                        modifier = Modifier.testTag("rail_tab_${tab.route}")
+                                    )
+                                }
+                            }
+                        }
+
+                        NavHost(
+                            navController = navController,
+                            startDestination = ROUTE_ARENA,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            composable(ROUTE_ARENA) {
+                                BattleScreen(
+                                    data = data,
+                                    combat = combatState,
+                                    settings = settings,
+                                    isAppInForeground = isAppInForeground,
+                                    onTapAttack = viewModel::onTapAttack,
+                                    onSwipeSlash = viewModel::onSwipeSlash,
+                                    onTriggerSkill = viewModel::triggerSkill,
+                                    onChallengeBoss = viewModel::challengeNextStageBoss,
+                                    onClaimObjective = viewModel::claimCurrentObjective,
+                                    onSkipTutorial = viewModel::skipTutorial,
+                                    onActivateDailyGoldHour = viewModel::activateDailyGoldHour
+                                )
+                            }
+                            composable(ROUTE_HEROES) {
+                                HeroesScreen(
+                                    data = data,
+                                    onUpgradeTap = viewModel::upgradeTapMastery,
+                                    onUpgradeCrit = viewModel::upgradeCritMastery,
+                                    onUpgradeGold = viewModel::upgradeGoldMastery,
+                                    onUpgradeCompanion = viewModel::upgradeCompanion
+                                )
+                            }
+                            composable(ROUTE_FORGE) {
+                                ForgeScreen(
+                                    data = data,
+                                    onForgeNormal = { viewModel.forgeEquipment(mythic = false) },
+                                    onForgeMythic = { viewModel.forgeEquipment(mythic = true) },
+                                    onEquipItem = viewModel::equipItem,
+                                    onUpgradeItem = viewModel::upgradeEquipment,
+                                    onSalvageItem = viewModel::salvageEquipment
+                                )
+                            }
+                            composable(ROUTE_REALM) {
+                                RealmScreen(
+                                    data = data,
+                                    currentUserId = currentUserId,
+                                    onPerformPrestige = viewModel::performPrestige,
+                                    onUpgradeTalent = viewModel::upgradeTalent,
+                                    onClaimQuest = viewModel::claimQuest
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroHudTopBar(
+    heroName: String,
+    heroClass: HeroClass,
+    gold: Double,
+    gems: Long,
+    shards: Double,
+    syncStatus: SyncStatus,
+    onProfileClick: () -> Unit,
+    onSyncClick: () -> Unit
+) {
+    val syncIcon = when (syncStatus) {
+        SyncStatus.SYNCED -> Icons.Filled.CloudDone
+        SyncStatus.SYNCING -> Icons.Filled.CloudSync
+        SyncStatus.LOCAL_PENDING -> Icons.Filled.CloudUpload
+        SyncStatus.OFFLINE, SyncStatus.ERROR -> Icons.Filled.CloudOff
+    }
+    val syncTint = when (syncStatus) {
+        SyncStatus.SYNCED -> EmeraldReady
+        SyncStatus.SYNCING -> ArcaneCyan
+        SyncStatus.LOCAL_PENDING -> BurnishedGold
+        SyncStatus.OFFLINE, SyncStatus.ERROR -> CrimsonBoss
+    }
+
+    Surface(
+        color = ObsidianSurface,
+        tonalElevation = 4.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(onClick = onProfileClick)
+                        .testTag("hero_profile_button")
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(
+                            topStart = 16.dp,
+                            topEnd = 16.dp,
+                            bottomStart = 10.dp,
+                            bottomEnd = 10.dp
+                        ),
+                        color = ObsidianVoid,
+                        border = BorderStroke(1.5.dp, GothicArtwork.heroAccentColor(heroClass)),
+                        shadowElevation = 4.dp,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = GothicArtwork.heroDrawable(heroClass)),
+                            contentDescription = "Ritratto di $heroName",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = heroName,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = heroClass.displayName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = BurnishedGold
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onSyncClick,
+                    modifier = Modifier.testTag("cloud_status_profile_button")
+                ) {
+                    Icon(
+                        imageVector = syncIcon,
+                        contentDescription = syncStatus.label,
+                        tint = syncTint
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CurrencyPill(
+                    icon = Icons.Filled.MonetizationOn,
+                    value = RpgGameCatalog.formatCompactNumber(gold),
+                    label = "Oro",
+                    tint = BurnishedGold,
+                    modifier = Modifier.weight(1f)
+                )
+                CurrencyPill(
+                    icon = Icons.Filled.Diamond,
+                    value = RpgGameCatalog.formatCompactNumber(gems),
+                    label = "Gemme",
+                    tint = ArcaneCyan,
+                    modifier = Modifier.weight(1f)
+                )
+                CurrencyPill(
+                    icon = Icons.Filled.AutoAwesome,
+                    value = RpgGameCatalog.formatCompactNumber(shards),
+                    label = "Astrali",
+                    tint = AmethystEpic,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CurrencyPill(
+    icon: ImageVector,
+    value: String,
+    label: String,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = ObsidianCard,
+        border = BorderStroke(1.dp, ObsidianBorder),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelMedium,
+                color = TextPrimary,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun OfflineEarningsDialog(
+    report: OfflineEarningsReport,
+    onCollect: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onCollect,
+        containerColor = ObsidianCard,
+        title = {
+            Text("Bentornato, Eroe!", color = BrightGold)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Mentre eri assente (${report.elapsedMinutes} min), la tua squadra ha continuato a combattere!",
+                    color = TextPrimary
+                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = ObsidianElevated,
+                    border = BorderStroke(1.dp, BurnishedGold.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            "+${RpgGameCatalog.formatCompactNumber(report.goldEarned)} Oro raccolto",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = BurnishedGold
+                        )
+                        Text(
+                            "${RpgGameCatalog.formatCompactNumber(report.monstersDefeated)} Mostri sconfitti",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ArcaneCyan
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onCollect,
+                colors = ButtonDefaults.buttonColors(containerColor = BurnishedGold, contentColor = ObsidianVoid),
+                modifier = Modifier.testTag("collect_offline_button")
+            ) {
+                Text("Riscuoti Bottino")
+            }
+        }
+    )
+}
+
+@Composable
+private fun HeroProfileDialog(
+    currentName: String,
+    currentClass: HeroClass,
+    settings: GameSettings,
+    onToggleSound: (Boolean) -> Unit,
+    onToggleHaptics: (Boolean) -> Unit,
+    onToggleReduceEffects: (Boolean) -> Unit,
+    onToggleBatterySaver: (Boolean) -> Unit,
+    onSave: (String, HeroClass) -> Unit,
+    onSignOut: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var nameInput by remember(currentName) { mutableStateOf(currentName) }
+    var selectedClass by remember(currentClass) { mutableStateOf(currentClass) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ObsidianCard,
+        title = {
+            Text("Eroe e Impostazioni", color = BrightGold)
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = nameInput,
+                    onValueChange = { if (it.length <= 30) nameInput = it },
+                    label = { Text("Nome Eroe") },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = BurnishedGold,
+                        focusedLabelColor = BurnishedGold,
+                        unfocusedBorderColor = ObsidianBorder
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("hero_name_input")
+                )
+
+                Text("Classe Eroe", style = MaterialTheme.typography.labelLarge, color = ArcaneCyan)
+
+                HeroClass.entries.forEach { cls ->
+                    val isSelected = selectedClass == cls
+                    val clsAccent = GothicArtwork.heroAccentColor(cls)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) clsAccent.copy(alpha = 0.14f) else ObsidianElevated,
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) clsAccent else ObsidianBorder
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedClass = cls }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(
+                                    topStart = 14.dp,
+                                    topEnd = 14.dp,
+                                    bottomStart = 8.dp,
+                                    bottomEnd = 8.dp
+                                ),
+                                color = ObsidianVoid,
+                                border = BorderStroke(1.5.dp, clsAccent),
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = GothicArtwork.heroDrawable(cls)),
+                                    contentDescription = cls.displayName,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = cls.displayName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = if (isSelected) BrightGold else TextPrimary
+                                )
+                                Text(
+                                    text = cls.perkDescription,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextSecondary
+                                )
+                            }
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = { selectedClass = cls },
+                                colors = RadioButtonDefaults.colors(selectedColor = clsAccent)
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = ObsidianBorder, modifier = Modifier.padding(vertical = 4.dp))
+                Text("Preferenze di Gioco", style = MaterialTheme.typography.labelLarge, color = ArcaneCyan)
+
+                SettingToggleRow(
+                    label = "Suoni di gioco",
+                    checked = settings.soundEnabled,
+                    onCheckedChange = onToggleSound,
+                    testTag = "toggle_sound"
+                )
+                SettingToggleRow(
+                    label = "Vibrazione aptica",
+                    checked = settings.hapticsEnabled,
+                    onCheckedChange = onToggleHaptics,
+                    testTag = "toggle_haptics"
+                )
+                SettingToggleRow(
+                    label = "Riduci effetti visivi",
+                    checked = settings.reduceEffects,
+                    onCheckedChange = onToggleReduceEffects,
+                    testTag = "toggle_reduce_effects"
+                )
+                SettingToggleRow(
+                    label = "Risparmio batteria (limita FPS)",
+                    checked = settings.batterySaver,
+                    onCheckedChange = onToggleBatterySaver,
+                    testTag = "toggle_battery_saver"
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                OutlinedButton(
+                    onClick = onSignOut,
+                    border = BorderStroke(1.dp, CrimsonBoss.copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("sign_out_button")
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = CrimsonBoss, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Disconnetti Account", color = CrimsonBoss)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(nameInput, selectedClass) },
+                colors = ButtonDefaults.buttonColors(containerColor = BurnishedGold, contentColor = ObsidianVoid),
+                modifier = Modifier.testTag("save_profile_button")
+            ) {
+                Text("Salva")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Chiudi", color = TextSecondary)
+            }
+        }
+    )
+}
+
+@Composable
+private fun SettingToggleRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = TextPrimary,
+            modifier = Modifier.weight(1f)
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = ObsidianVoid,
+                checkedTrackColor = BurnishedGold
+            ),
+            modifier = Modifier.testTag(testTag)
+        )
+    }
+}
