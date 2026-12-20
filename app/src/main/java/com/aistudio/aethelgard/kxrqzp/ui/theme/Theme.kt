@@ -5,7 +5,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
+import com.aistudio.aethelgard.kxrqzp.data.local.TextSizePreference
+
+@Immutable
+data class AccessibilityStyle(
+    val highContrast: Boolean = false,
+    val textScale: Float = 1.0f,
+    val leftHandedMode: Boolean = false,
+    val reduceFlashes: Boolean = false
+)
+
+val LocalAccessibilityStyle = staticCompositionLocalOf { AccessibilityStyle() }
 
 private val AethelgardColorScheme = darkColorScheme(
     primary = BurnishedGold,
@@ -34,6 +49,33 @@ private val AethelgardColorScheme = darkColorScheme(
     onErrorContainer = TextPrimary
 )
 
+private val AethelgardHighContrastColorScheme = darkColorScheme(
+    primary = BrightGold,
+    onPrimary = ObsidianVoid,
+    primaryContainer = DeepBronze,
+    onPrimaryContainer = TextPrimaryHighContrast,
+    secondary = ArcaneCyan,
+    onSecondary = ObsidianVoid,
+    secondaryContainer = ArcaneCyanDark,
+    onSecondaryContainer = TextPrimaryHighContrast,
+    tertiary = AmethystEpic,
+    onTertiary = ObsidianVoid,
+    tertiaryContainer = AmethystDark,
+    onTertiaryContainer = TextPrimaryHighContrast,
+    background = ObsidianTrackHighContrast,
+    onBackground = TextPrimaryHighContrast,
+    surface = ObsidianVoid,
+    onSurface = TextPrimaryHighContrast,
+    surfaceVariant = ObsidianCard,
+    onSurfaceVariant = TextSecondaryHighContrast,
+    surfaceContainerHigh = ObsidianElevated,
+    outline = ObsidianBorderHighContrast,
+    error = CrimsonGlow,
+    onError = ObsidianVoid,
+    errorContainer = CrimsonDark,
+    onErrorContainer = TextPrimaryHighContrast
+)
+
 private val AethelgardShapes = Shapes(
     small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(16.dp),
@@ -42,12 +84,28 @@ private val AethelgardShapes = Shapes(
 
 @Composable
 fun AethelgardTheme(
+    textSize: TextSizePreference = TextSizePreference.NORMAL,
+    highContrast: Boolean = false,
+    leftHandedMode: Boolean = false,
+    reduceFlashes: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = AethelgardColorScheme,
-        typography = AppTypography,
-        shapes = AethelgardShapes,
-        content = content
-    )
+    val typography = remember(textSize) { scaledTypography(textSize.scale) }
+    val colorScheme = if (highContrast) AethelgardHighContrastColorScheme else AethelgardColorScheme
+    val a11yStyle = remember(highContrast, textSize, leftHandedMode, reduceFlashes) {
+        AccessibilityStyle(
+            highContrast = highContrast,
+            textScale = textSize.scale,
+            leftHandedMode = leftHandedMode,
+            reduceFlashes = reduceFlashes
+        )
+    }
+    CompositionLocalProvider(LocalAccessibilityStyle provides a11yStyle) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = typography,
+            shapes = AethelgardShapes,
+            content = content
+        )
+    }
 }

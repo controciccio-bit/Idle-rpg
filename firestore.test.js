@@ -321,3 +321,39 @@ test("Missions & PvP Ghost Data: validates missionState, pvpState, and blocks in
   );
 });
 
+test("PlayerProfile claimedAchievementIds: valid list <= 60 succeeds, > 60 or non-list fails", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const profileRef = aliceDb.collection("users").doc(ALICE_UID);
+  const now = new Date(Date.now() - 2000);
+
+  // Legacy profile without claimedAchievementIds succeeds
+  await assertSucceeds(profileRef.set(validProfilePayload(ALICE_UID, {}, now)));
+
+  // Valid update with up to 60 claimed achievement IDs succeeds
+  const sixtyIds = Array.from({ length: 60 }, (_, i) => `ach_${i}`);
+  await assertSucceeds(
+    profileRef.update({
+      claimedAchievementIds: sixtyIds,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // 61 items exceeds cap and fails
+  const sixtyOneIds = Array.from({ length: 61 }, (_, i) => `ach_${i}`);
+  await assertFails(
+    profileRef.update({
+      claimedAchievementIds: sixtyOneIds,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Wrong type fails
+  await assertFails(
+    profileRef.update({
+      claimedAchievementIds: "not_a_list",
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+});
+
+

@@ -48,3 +48,10 @@ val RarityLegendaryDeep = Color(0xFFB45309)
 // Leaderboard Medal Metals
 val MedalSilver = Color(0xFFE2E8F0)
 val MedalBronze = Color(0xFFD97706)
+
+// High Contrast Accessibility Tokens
+val TextPrimaryHighContrast = Color(0xFFFFFFFF)
+val TextSecondaryHighContrast = Color(0xFFE4ECFA)
+val ObsidianBorderHighContrast = Color(0xFF9AAAD9)
+val ObsidianTrackHighContrast = Color(0xFF05070E)
+

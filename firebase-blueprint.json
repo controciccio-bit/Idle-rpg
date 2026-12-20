@@ -86,6 +86,10 @@
           "type": "array",
           "description": "List of claimed milestone quest IDs."
         },
+        "claimedAchievementIds": {
+          "type": "array",
+          "description": "Optional list of claimed permanent collection achievement IDs (max 60)."
+        },
         "lastActiveEpochMs": {
           "type": "integer",
           "description": "Last active timestamp in epoch milliseconds for offline earnings."

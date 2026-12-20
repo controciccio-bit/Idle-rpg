@@ -15,6 +15,7 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
 import androidx.credentials.exceptions.GetCredentialUnsupportedException
 import androidx.credentials.exceptions.NoCredentialException
+import com.aistudio.aethelgard.kxrqzp.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -110,11 +111,11 @@ fun onGoogleSignInClicked(
     onAuthCancelled: (String?) -> Unit = {}
 ) {
     val activity = context.findActivity() ?: run {
-        onAuthError("Impossibile avviare l'accesso Google senza contesto Activity")
+        onAuthError(context.getString(R.string.auth_err_no_activity))
         return
     }
     val clientId = resolveDefaultWebClientId(context) ?: run {
-        onAuthError("Configurazione Google Sign-In mancante: google-services.json non presente nella build")
+        onAuthError(context.getString(R.string.auth_err_missing_config))
         return
     }
     scope.launch {
@@ -142,7 +143,7 @@ fun onGoogleSignInClicked(
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 onAuthSuccess()
             } else {
-                onAuthError("Tipo di credenziale non supportato")
+                onAuthError(context.getString(R.string.auth_err_unsupported_cred))
             }
         } catch (e: GetCredentialCancellationException) {
             val elapsedMs = System.currentTimeMillis() - startMs
@@ -150,28 +151,34 @@ fun onGoogleSignInClicked(
             Log.w("Auth", "Google Sign-In flow cancelled or dismissed (${elapsedMs}ms, sha1=$apkSha1): ${e.message}", e)
             if (apkSha1 != null && !apkSha1.equals(REGISTERED_DEBUG_SHA1, ignoreCase = true)) {
                 onAuthError(
-                    "Firma APK non registrata su Firebase.\nSHA-1 APK: $apkSha1\nAttesa: $REGISTERED_DEBUG_SHA1"
+                    context.getString(R.string.auth_err_sha1, apkSha1, REGISTERED_DEBUG_SHA1)
                 )
             } else {
                 val detail = e.message?.takeIf { it.isNotBlank() }
                 onAuthCancelled(
-                    if (detail != null) "Accesso annullato ($detail)" else "Accesso con Google annullato."
+                    if (detail != null) {
+                        context.getString(R.string.auth_err_cancelled_detail, detail)
+                    } else {
+                        context.getString(R.string.auth_err_cancelled)
+                    }
                 )
             }
         } catch (e: NoCredentialException) {
             Log.w("Auth", "No Google credentials found: ${e.message}", e)
-            onAuthError("Nessun account Google disponibile sul dispositivo. Aggiungi un account Google nelle impostazioni e riprova.")
+            onAuthError(context.getString(R.string.auth_err_no_account))
         } catch (e: GetCredentialProviderConfigurationException) {
             Log.e("Auth", "Credential Manager provider missing", e)
-            onAuthError("Google Play Services non supporta Credential Manager su questo dispositivo.")
+            onAuthError(context.getString(R.string.auth_err_provider_cfg))
         } catch (e: GetCredentialUnsupportedException) {
             Log.e("Auth", "Credential Manager unsupported", e)
-            onAuthError("Accesso Google non supportato su questo dispositivo.")
+            onAuthError(context.getString(R.string.auth_err_unsupported))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Accesso con Google non riuscito (${e.javaClass.simpleName})")
+            onAuthError(
+                e.localizedMessage ?: context.getString(R.string.auth_err_generic, e.javaClass.simpleName)
+            )
         }
     }
 }

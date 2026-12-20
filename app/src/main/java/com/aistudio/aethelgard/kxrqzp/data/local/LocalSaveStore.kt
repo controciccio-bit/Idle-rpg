@@ -2,9 +2,11 @@ package com.aistudio.aethelgard.kxrqzp.data.local
 
 import android.content.Context
 import android.util.Log
+import com.aistudio.aethelgard.kxrqzp.data.model.AchievementCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipmentItem
 import com.aistudio.aethelgard.kxrqzp.data.model.HeroClass
 import com.aistudio.aethelgard.kxrqzp.data.model.PlayerProfile
+import com.aistudio.aethelgard.kxrqzp.data.model.RpgGameCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.SafeMath
 import org.json.JSONArray
 import org.json.JSONObject
@@ -21,7 +23,9 @@ data class LocalSaveSnapshot(
     val dailyEventEndsAtEpochMs: Long = 0L,
     val pendingCloudSync: Boolean = false,
     val lastCloudSyncEpochMs: Long = 0L,
-    val localSavedAtEpochMs: Long = 0L
+    val localSavedAtEpochMs: Long = 0L,
+    val guestPlaySeconds: Long = 0L,
+    val guestLinkPromptDismissed: Boolean = false
 )
 
 class LocalSaveStore(private val storageDir: File) {
@@ -80,6 +84,47 @@ class LocalSaveStore(private val storageDir: File) {
 
     companion object {
         private const val TAG = "LocalSaveStore"
+        const val GUEST_USER_ID = "guest_local"
+
+        /**
+         * Migrates a local guest snapshot to an authenticated user account without losing any
+         * profile progress, currencies, companions, talents, missions, PvP stats, tutorial state,
+         * objectives, or inventory equipment.
+         */
+        fun migrateSnapshotToUser(
+            guestSnapshot: LocalSaveSnapshot,
+            targetUserId: String,
+            accountDisplayName: String? = null
+        ): LocalSaveSnapshot {
+            require(targetUserId.isNotBlank() && targetUserId != GUEST_USER_ID) {
+                "Target userId must be a valid authenticated UID"
+            }
+            val currentName = guestSnapshot.profile.heroName.trim()
+            val resolvedName = if (
+                (currentName.isBlank() || currentName == "Viandante") &&
+                !accountDisplayName.isNullOrBlank()
+            ) {
+                accountDisplayName.trim().take(30)
+            } else {
+                currentName.ifBlank { "Viandante" }.take(30)
+            }
+            val migratedProfile = guestSnapshot.profile.copy(
+                userId = targetUserId,
+                heroName = resolvedName,
+                lastActiveEpochMs = maxOf(guestSnapshot.profile.lastActiveEpochMs, System.currentTimeMillis())
+            )
+            val (normalizedEquip, _) = RpgGameCatalog.normalizeEquippedPerSlot(
+                guestSnapshot.equipment.map { item ->
+                    item.copy(userId = targetUserId)
+                }
+            )
+            return guestSnapshot.copy(
+                profile = migratedProfile,
+                equipment = normalizedEquip,
+                pendingCloudSync = true,
+                localSavedAtEpochMs = System.currentTimeMillis()
+            )
+        }
 
         /**
          * Resolves conflicts between local and remote saves without ever losing progress.
@@ -96,6 +141,9 @@ class LocalSaveStore(private val storageDir: File) {
             val useLocalPrimary = localAheadInProgress || (localIsNewer && local.prestigeCount >= remote.prestigeCount && local.maxStage >= remote.maxStage)
 
             val mergedQuests = (local.claimedQuestIds + remote.claimedQuestIds).distinct().take(50)
+            val mergedAchievements = (local.claimedAchievementIds + remote.claimedAchievementIds)
+                .distinct()
+                .take(AchievementCatalog.MAX_CLAIMED_CAP)
             val mergedMissions = com.aistudio.aethelgard.kxrqzp.data.model.MissionState.merge(local.missionState, remote.missionState)
             val mergedPvp = com.aistudio.aethelgard.kxrqzp.data.model.PvpState.merge(local.pvpState, remote.pvpState)
             val mergedProfile = if (useLocalPrimary) {
@@ -106,6 +154,7 @@ class LocalSaveStore(private val storageDir: File) {
                     totalTaps = maxOf(local.totalTaps, remote.totalTaps),
                     itemsForged = maxOf(local.itemsForged, remote.itemsForged),
                     claimedQuestIds = mergedQuests,
+                    claimedAchievementIds = mergedAchievements,
                     missionState = mergedMissions,
                     pvpState = mergedPvp,
                     createdAt = remote.createdAt ?: local.createdAt
@@ -118,6 +167,7 @@ class LocalSaveStore(private val storageDir: File) {
                     totalTaps = maxOf(local.totalTaps, remote.totalTaps),
                     itemsForged = maxOf(local.itemsForged, remote.itemsForged),
                     claimedQuestIds = mergedQuests,
+                    claimedAchievementIds = mergedAchievements,
                     missionState = mergedMissions,
                     pvpState = mergedPvp
                 )
@@ -138,6 +188,8 @@ class LocalSaveStore(private val storageDir: File) {
             root.put("pendingCloudSync", snapshot.pendingCloudSync)
             root.put("lastCloudSyncEpochMs", snapshot.lastCloudSyncEpochMs)
             root.put("localSavedAtEpochMs", snapshot.localSavedAtEpochMs)
+            root.put("guestPlaySeconds", snapshot.guestPlaySeconds)
+            root.put("guestLinkPromptDismissed", snapshot.guestLinkPromptDismissed)
 
             val profObj = JSONObject().apply {
                 put("userId", p.userId)
@@ -161,6 +213,7 @@ class LocalSaveStore(private val storageDir: File) {
                 put("companions", JSONObject(p.companions))
                 put("talents", JSONObject(p.talents))
                 put("claimedQuestIds", JSONArray(p.claimedQuestIds))
+                put("claimedAchievementIds", JSONArray(p.claimedAchievementIds))
                 val m = p.missionState
                 put("missionState", JSONObject().apply {
                     put("dailyKey", m.dailyKey)
@@ -271,7 +324,9 @@ class LocalSaveStore(private val storageDir: File) {
                 dailyEventEndsAtEpochMs = root.optLong("dailyEventEndsAtEpochMs", 0L),
                 pendingCloudSync = root.optBoolean("pendingCloudSync", false),
                 lastCloudSyncEpochMs = root.optLong("lastCloudSyncEpochMs", 0L),
-                localSavedAtEpochMs = root.optLong("localSavedAtEpochMs", 0L)
+                localSavedAtEpochMs = root.optLong("localSavedAtEpochMs", 0L),
+                guestPlaySeconds = root.optLong("guestPlaySeconds", 0L).coerceAtLeast(0L),
+                guestLinkPromptDismissed = root.optBoolean("guestLinkPromptDismissed", false)
             )
         }
     }

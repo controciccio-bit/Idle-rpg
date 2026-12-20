@@ -1,13 +1,19 @@
 package com.aistudio.aethelgard.kxrqzp.data.model
 
+import androidx.annotation.StringRes
+import com.aistudio.aethelgard.kxrqzp.R
 import java.util.Calendar
 import java.util.TimeZone
 import kotlin.math.ceil
 import kotlin.math.pow
 
-enum class MissionPeriod(val code: String, val label: String) {
-    DAILY("D", "Giornaliera"),
-    WEEKLY("W", "Settimanale")
+enum class MissionPeriod(
+    val code: String,
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    DAILY("D", "Giornaliera", R.string.mission_period_daily),
+    WEEKLY("W", "Settimanale", R.string.mission_period_weekly)
 }
 
 enum class MissionMetric {
@@ -45,7 +51,9 @@ data class MissionTemplate(
     val shardRewardBase: Double = 0.0,
     val isGoldTarget: Boolean = false,
     val isStageTarget: Boolean = false,
-    val minStageRequired: Long = 1L
+    val minStageRequired: Long = 1L,
+    @StringRes val titleRes: Int = 0,
+    @StringRes val descriptionPatternRes: Int = 0
 )
 
 data class GeneratedMission(
@@ -60,7 +68,10 @@ data class GeneratedMission(
     val gemReward: Long,
     val shardReward: Double,
     val isGoldTarget: Boolean = false,
-    val isStageTarget: Boolean = false
+    val isStageTarget: Boolean = false,
+    @StringRes val titleRes: Int = 0,
+    @StringRes val descriptionPatternRes: Int = 0,
+    val targetLabel: String = ""
 )
 
 data class StreakMilestone(
@@ -206,7 +217,8 @@ object MissionCatalog {
             allowDaily = true, allowWeekly = true,
             dailyBaseTarget = 18.0, weeklyBaseTarget = 140.0,
             stageScaleFactor = 0.25, prestigeScaleFactor = 4.0,
-            gemRewardBase = 12L, goldRewardEnemyMult = 7.0
+            gemRewardBase = 12L, goldRewardEnemyMult = 7.0,
+            titleRes = R.string.m_slay_enemies_title, descriptionPatternRes = R.string.m_slay_enemies_desc
         ),
         MissionTemplate(
             id = "slay_bosses",
@@ -216,7 +228,8 @@ object MissionCatalog {
             allowDaily = true, allowWeekly = true,
             dailyBaseTarget = 2.0, weeklyBaseTarget = 12.0,
             stageScaleFactor = 0.04, prestigeScaleFactor = 0.5,
-            gemRewardBase = 18L, goldRewardEnemyMult = 10.0, shardRewardBase = 1.0
+            gemRewardBase = 18L, goldRewardEnemyMult = 10.0, shardRewardBase = 1.0,
+            titleRes = R.string.m_slay_bosses_title, descriptionPatternRes = R.string.m_slay_bosses_desc
         ),
         MissionTemplate(
             id = "slay_mod_bosses",
@@ -227,7 +240,8 @@ object MissionCatalog {
             dailyBaseTarget = 1.0, weeklyBaseTarget = 6.0,
             stageScaleFactor = 0.02, prestigeScaleFactor = 0.4,
             gemRewardBase = 24L, goldRewardEnemyMult = 12.0, shardRewardBase = 2.0,
-            minStageRequired = 6L
+            minStageRequired = 6L,
+            titleRes = R.string.m_slay_mod_bosses_title, descriptionPatternRes = R.string.m_slay_mod_bosses_desc
         ),
         MissionTemplate(
             id = "reach_stage",
@@ -238,7 +252,8 @@ object MissionCatalog {
             dailyBaseTarget = 4.0, weeklyBaseTarget = 15.0,
             stageScaleFactor = 0.0, prestigeScaleFactor = 2.0,
             gemRewardBase = 16L, goldRewardEnemyMult = 9.0,
-            isStageTarget = true
+            isStageTarget = true,
+            titleRes = R.string.m_reach_stage_title, descriptionPatternRes = R.string.m_reach_stage_desc
         ),
         MissionTemplate(
             id = "forge_items",
@@ -248,7 +263,8 @@ object MissionCatalog {
             allowDaily = true, allowWeekly = true,
             dailyBaseTarget = 1.0, weeklyBaseTarget = 5.0,
             stageScaleFactor = 0.02, prestigeScaleFactor = 0.3,
-            gemRewardBase = 15L, goldRewardEnemyMult = 8.0
+            gemRewardBase = 15L, goldRewardEnemyMult = 8.0,
+            titleRes = R.string.m_forge_items_title, descriptionPatternRes = R.string.m_forge_items_desc
         ),
         MissionTemplate(
             id = "upgrade_hero",
@@ -258,7 +274,8 @@ object MissionCatalog {
             allowDaily = true, allowWeekly = true,
             dailyBaseTarget = 5.0, weeklyBaseTarget = 35.0,
             stageScaleFactor = 0.08, prestigeScaleFactor = 2.0,
-            gemRewardBase = 12L, goldRewardEnemyMult = 6.5
+            gemRewardBase = 12L, goldRewardEnemyMult = 6.5,
+            titleRes = R.string.m_upgrade_hero_title, descriptionPatternRes = R.string.m_upgrade_hero_desc
         ),
         MissionTemplate(
             id = "upgrade_companions",
@@ -268,7 +285,8 @@ object MissionCatalog {
             allowDaily = true, allowWeekly = true,
             dailyBaseTarget = 4.0, weeklyBaseTarget = 30.0,
             stageScaleFactor = 0.06, prestigeScaleFactor = 1.5,
-            gemRewardBase = 12L, goldRewardEnemyMult = 6.5
+            gemRewardBase = 12L, goldRewardEnemyMult = 6.5,
+            titleRes = R.string.m_upgrade_companions_title, descriptionPatternRes = R.string.m_upgrade_companions_desc
         ),
         MissionTemplate(
             id = "earn_gold",
@@ -278,7 +296,8 @@ object MissionCatalog {
             allowDaily = true, allowWeekly = true,
             dailyBaseTarget = 12.0, weeklyBaseTarget = 95.0, // multiplier of enemy gold
             gemRewardBase = 14L, goldRewardEnemyMult = 8.0,
-            isGoldTarget = true
+            isGoldTarget = true,
+            titleRes = R.string.m_earn_gold_title, descriptionPatternRes = R.string.m_earn_gold_desc
         ),
         MissionTemplate(
             id = "crit_taps",
@@ -288,7 +307,8 @@ object MissionCatalog {
             allowDaily = true, allowWeekly = true,
             dailyBaseTarget = 12.0, weeklyBaseTarget = 90.0,
             stageScaleFactor = 0.12, prestigeScaleFactor = 2.0,
-            gemRewardBase = 14L, goldRewardEnemyMult = 7.5
+            gemRewardBase = 14L, goldRewardEnemyMult = 7.5,
+            titleRes = R.string.m_crit_taps_title, descriptionPatternRes = R.string.m_crit_taps_desc
         ),
         MissionTemplate(
             id = "active_taps",
@@ -298,7 +318,8 @@ object MissionCatalog {
             allowDaily = true, allowWeekly = true,
             dailyBaseTarget = 45.0, weeklyBaseTarget = 320.0,
             stageScaleFactor = 0.35, prestigeScaleFactor = 5.0,
-            gemRewardBase = 10L, goldRewardEnemyMult = 6.0
+            gemRewardBase = 10L, goldRewardEnemyMult = 6.0,
+            titleRes = R.string.m_active_taps_title, descriptionPatternRes = R.string.m_active_taps_desc
         ),
         MissionTemplate(
             id = "use_skills",
@@ -308,7 +329,8 @@ object MissionCatalog {
             allowDaily = true, allowWeekly = true,
             dailyBaseTarget = 4.0, weeklyBaseTarget = 28.0,
             stageScaleFactor = 0.03, prestigeScaleFactor = 1.0,
-            gemRewardBase = 13L, goldRewardEnemyMult = 7.0
+            gemRewardBase = 13L, goldRewardEnemyMult = 7.0,
+            titleRes = R.string.m_use_skills_title, descriptionPatternRes = R.string.m_use_skills_desc
         ),
         MissionTemplate(
             id = "complete_objectives",
@@ -317,7 +339,8 @@ object MissionCatalog {
             metric = MissionMetric.COMPLETE_OBJECTIVES,
             allowDaily = true, allowWeekly = true,
             dailyBaseTarget = 1.0, weeklyBaseTarget = 4.0,
-            gemRewardBase = 16L, goldRewardEnemyMult = 8.5
+            gemRewardBase = 16L, goldRewardEnemyMult = 8.5,
+            titleRes = R.string.m_complete_objectives_title, descriptionPatternRes = R.string.m_complete_objectives_desc
         ),
         MissionTemplate(
             id = "win_pvp",
@@ -327,7 +350,8 @@ object MissionCatalog {
             allowDaily = true, allowWeekly = true,
             dailyBaseTarget = 1.0, weeklyBaseTarget = 6.0,
             stageScaleFactor = 0.0, prestigeScaleFactor = 0.4,
-            gemRewardBase = 20L, goldRewardEnemyMult = 9.0, shardRewardBase = 1.0
+            gemRewardBase = 20L, goldRewardEnemyMult = 9.0, shardRewardBase = 1.0,
+            titleRes = R.string.m_win_pvp_title, descriptionPatternRes = R.string.m_win_pvp_desc
         ),
         MissionTemplate(
             id = "play_pvp",
@@ -336,7 +360,8 @@ object MissionCatalog {
             metric = MissionMetric.PLAY_PVP,
             allowDaily = true, allowWeekly = true,
             dailyBaseTarget = 2.0, weeklyBaseTarget = 10.0,
-            gemRewardBase = 14L, goldRewardEnemyMult = 7.5
+            gemRewardBase = 14L, goldRewardEnemyMult = 7.5,
+            titleRes = R.string.m_play_pvp_title, descriptionPatternRes = R.string.m_play_pvp_desc
         ),
         MissionTemplate(
             id = "ascend_ritual",
@@ -346,7 +371,8 @@ object MissionCatalog {
             allowDaily = false, allowWeekly = true,
             dailyBaseTarget = 1.0, weeklyBaseTarget = 1.0,
             gemRewardBase = 35L, goldRewardEnemyMult = 15.0, shardRewardBase = 4.0,
-            minStageRequired = 15L
+            minStageRequired = 15L,
+            titleRes = R.string.m_ascend_ritual_title, descriptionPatternRes = R.string.m_ascend_ritual_desc
         ),
         MissionTemplate(
             id = "gold_hour_ritual",
@@ -355,7 +381,8 @@ object MissionCatalog {
             metric = MissionMetric.ACTIVATE_GOLD_HOUR,
             allowDaily = true, allowWeekly = true,
             dailyBaseTarget = 1.0, weeklyBaseTarget = 3.0,
-            gemRewardBase = 10L, goldRewardEnemyMult = 6.0
+            gemRewardBase = 10L, goldRewardEnemyMult = 6.0,
+            titleRes = R.string.m_gold_hour_ritual_title, descriptionPatternRes = R.string.m_gold_hour_ritual_desc
         ),
         MissionTemplate(
             id = "slay_swarm",
@@ -365,7 +392,8 @@ object MissionCatalog {
             allowDaily = true, allowWeekly = true,
             dailyBaseTarget = 26.0, weeklyBaseTarget = 200.0,
             stageScaleFactor = 0.30, prestigeScaleFactor = 5.0,
-            gemRewardBase = 15L, goldRewardEnemyMult = 8.5
+            gemRewardBase = 15L, goldRewardEnemyMult = 8.5,
+            titleRes = R.string.m_slay_swarm_title, descriptionPatternRes = R.string.m_slay_swarm_desc
         ),
         MissionTemplate(
             id = "crit_master",
@@ -375,7 +403,8 @@ object MissionCatalog {
             allowDaily = false, allowWeekly = true,
             dailyBaseTarget = 20.0, weeklyBaseTarget = 150.0,
             stageScaleFactor = 0.18, prestigeScaleFactor = 3.0,
-            gemRewardBase = 22L, goldRewardEnemyMult = 11.0, shardRewardBase = 1.0
+            gemRewardBase = 22L, goldRewardEnemyMult = 11.0, shardRewardBase = 1.0,
+            titleRes = R.string.m_crit_master_title, descriptionPatternRes = R.string.m_crit_master_desc
         ),
         MissionTemplate(
             id = "pvp_dominator",
@@ -384,7 +413,8 @@ object MissionCatalog {
             metric = MissionMetric.WIN_PVP,
             allowDaily = false, allowWeekly = true,
             dailyBaseTarget = 2.0, weeklyBaseTarget = 9.0,
-            gemRewardBase = 30L, goldRewardEnemyMult = 14.0, shardRewardBase = 3.0
+            gemRewardBase = 30L, goldRewardEnemyMult = 14.0, shardRewardBase = 3.0,
+            titleRes = R.string.m_pvp_dominator_title, descriptionPatternRes = R.string.m_pvp_dominator_desc
         ),
         MissionTemplate(
             id = "forge_masterwork",
@@ -394,7 +424,8 @@ object MissionCatalog {
             allowDaily = false, allowWeekly = true,
             dailyBaseTarget = 2.0, weeklyBaseTarget = 8.0,
             stageScaleFactor = 0.03, prestigeScaleFactor = 0.5,
-            gemRewardBase = 25L, goldRewardEnemyMult = 12.0, shardRewardBase = 2.0
+            gemRewardBase = 25L, goldRewardEnemyMult = 12.0, shardRewardBase = 2.0,
+            titleRes = R.string.m_forge_masterwork_title, descriptionPatternRes = R.string.m_forge_masterwork_desc
         ),
         MissionTemplate(
             id = "skill_barrage",
@@ -404,7 +435,8 @@ object MissionCatalog {
             allowDaily = false, allowWeekly = true,
             dailyBaseTarget = 6.0, weeklyBaseTarget = 42.0,
             stageScaleFactor = 0.04, prestigeScaleFactor = 1.5,
-            gemRewardBase = 18L, goldRewardEnemyMult = 9.0, shardRewardBase = 1.0
+            gemRewardBase = 18L, goldRewardEnemyMult = 9.0, shardRewardBase = 1.0,
+            titleRes = R.string.m_skill_barrage_title, descriptionPatternRes = R.string.m_skill_barrage_desc
         ),
         MissionTemplate(
             id = "hero_squad_synergy",
@@ -414,7 +446,8 @@ object MissionCatalog {
             allowDaily = false, allowWeekly = true,
             dailyBaseTarget = 8.0, weeklyBaseTarget = 55.0,
             stageScaleFactor = 0.09, prestigeScaleFactor = 2.0,
-            gemRewardBase = 20L, goldRewardEnemyMult = 10.0, shardRewardBase = 1.0
+            gemRewardBase = 20L, goldRewardEnemyMult = 10.0, shardRewardBase = 1.0,
+            titleRes = R.string.m_hero_squad_synergy_title, descriptionPatternRes = R.string.m_hero_squad_synergy_desc
         )
     )
 }
@@ -636,7 +669,10 @@ object MissionEngine {
                 gemReward = gemReward,
                 shardReward = shardReward,
                 isGoldTarget = tpl.isGoldTarget,
-                isStageTarget = tpl.isStageTarget
+                isStageTarget = tpl.isStageTarget,
+                titleRes = tpl.titleRes,
+                descriptionPatternRes = tpl.descriptionPatternRes,
+                targetLabel = targetLabel
             )
         }
     }

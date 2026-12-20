@@ -90,3 +90,23 @@ val AppTypography = Typography(
         letterSpacing = 0.2.sp
     )
 )
+
+fun scaledTypography(scale: Float): Typography {
+    if (scale == 1.0f) return AppTypography
+    fun TextStyle.scaled() = copy(
+        fontSize = (fontSize.value * scale).sp,
+        lineHeight = (lineHeight.value * scale).sp
+    )
+    return AppTypography.copy(
+        displayLarge = AppTypography.displayLarge.scaled(),
+        headlineMedium = AppTypography.headlineMedium.scaled(),
+        titleLarge = AppTypography.titleLarge.scaled(),
+        titleMedium = AppTypography.titleMedium.scaled(),
+        bodyLarge = AppTypography.bodyLarge.scaled(),
+        bodyMedium = AppTypography.bodyMedium.scaled(),
+        labelLarge = AppTypography.labelLarge.scaled(),
+        labelMedium = AppTypography.labelMedium.scaled(),
+        labelSmall = AppTypography.labelSmall.scaled()
+    )
+}
+

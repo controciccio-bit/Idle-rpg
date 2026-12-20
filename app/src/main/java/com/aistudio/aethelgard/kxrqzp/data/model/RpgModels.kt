@@ -1,6 +1,8 @@
 package com.aistudio.aethelgard.kxrqzp.data.model
 
 import androidx.annotation.Keep
+import androidx.annotation.StringRes
+import com.aistudio.aethelgard.kxrqzp.R
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
@@ -13,7 +15,10 @@ enum class HeroClass(
     val tapBonusMultiplier: Double,
     val dpsBonusMultiplier: Double,
     val critBonusPct: Double,
-    val goldBonusMultiplier: Double
+    val goldBonusMultiplier: Double,
+    @StringRes val nameRes: Int,
+    @StringRes val titleRes: Int,
+    @StringRes val perkRes: Int
 ) {
     VANGUARD(
         displayName = "Avanguardia",
@@ -22,7 +27,10 @@ enum class HeroClass(
         tapBonusMultiplier = 1.20,
         dpsBonusMultiplier = 1.10,
         critBonusPct = 2.0,
-        goldBonusMultiplier = 1.0
+        goldBonusMultiplier = 1.0,
+        nameRes = R.string.class_vanguard_name,
+        titleRes = R.string.class_vanguard_title,
+        perkRes = R.string.class_vanguard_perk
     ),
     ARCANIST(
         displayName = "Arcanista",
@@ -31,7 +39,10 @@ enum class HeroClass(
         tapBonusMultiplier = 1.0,
         dpsBonusMultiplier = 1.30,
         critBonusPct = 3.0,
-        goldBonusMultiplier = 1.0
+        goldBonusMultiplier = 1.0,
+        nameRes = R.string.class_arcanist_name,
+        titleRes = R.string.class_arcanist_title,
+        perkRes = R.string.class_arcanist_perk
     ),
     BERSERKER(
         displayName = "Berserker",
@@ -40,7 +51,10 @@ enum class HeroClass(
         tapBonusMultiplier = 1.35,
         dpsBonusMultiplier = 1.0,
         critBonusPct = 6.0,
-        goldBonusMultiplier = 1.0
+        goldBonusMultiplier = 1.0,
+        nameRes = R.string.class_berserker_name,
+        titleRes = R.string.class_berserker_title,
+        perkRes = R.string.class_berserker_perk
     ),
     SHADOW(
         displayName = "Ombra",
@@ -49,7 +63,10 @@ enum class HeroClass(
         tapBonusMultiplier = 1.10,
         dpsBonusMultiplier = 1.05,
         critBonusPct = 8.0,
-        goldBonusMultiplier = 1.20
+        goldBonusMultiplier = 1.20,
+        nameRes = R.string.class_shadow_name,
+        titleRes = R.string.class_shadow_title,
+        perkRes = R.string.class_shadow_perk
     ),
     PALADIN(
         displayName = "Paladino",
@@ -58,7 +75,10 @@ enum class HeroClass(
         tapBonusMultiplier = 1.15,
         dpsBonusMultiplier = 1.15,
         critBonusPct = 3.0,
-        goldBonusMultiplier = 1.15
+        goldBonusMultiplier = 1.15,
+        nameRes = R.string.class_paladin_name,
+        titleRes = R.string.class_paladin_title,
+        perkRes = R.string.class_paladin_perk
     );
 
     companion object {
@@ -67,11 +87,14 @@ enum class HeroClass(
     }
 }
 
-enum class EquipSlot(val displayName: String) {
-    WEAPON("Arma"),
-    ARMOR("Armatura"),
-    AMULET("Amuleto"),
-    RING("Anello");
+enum class EquipSlot(
+    val displayName: String,
+    @StringRes val nameRes: Int
+) {
+    WEAPON("Arma", R.string.slot_weapon),
+    ARMOR("Armatura", R.string.slot_armor),
+    AMULET("Amuleto", R.string.slot_amulet),
+    RING("Anello", R.string.slot_ring);
 
     companion object {
         fun fromRaw(raw: String?): EquipSlot =
@@ -79,11 +102,16 @@ enum class EquipSlot(val displayName: String) {
     }
 }
 
-enum class Rarity(val displayName: String, val statScale: Double, val gemSalvage: Long) {
-    COMMON("Comune", 1.0, 4L),
-    RARE("Raro", 1.8, 10L),
-    EPIC("Epico", 3.2, 22L),
-    LEGENDARY("Leggendario", 6.0, 50L);
+enum class Rarity(
+    val displayName: String,
+    val statScale: Double,
+    val gemSalvage: Long,
+    @StringRes val nameRes: Int
+) {
+    COMMON("Comune", 1.0, 4L, R.string.rarity_common),
+    RARE("Raro", 1.8, 10L, R.string.rarity_rare),
+    EPIC("Epico", 3.2, 22L, R.string.rarity_epic),
+    LEGENDARY("Leggendario", 6.0, 50L, R.string.rarity_legendary);
 
     companion object {
         fun fromRaw(raw: String?): Rarity =
@@ -100,7 +128,9 @@ enum class BossModifier(
     val bonusGems: Long,
     val regenFractionPerSec: Double,
     val shieldDurationSec: Float,
-    val badgeColorHex: Long
+    val badgeColorHex: Long,
+    @StringRes val nameRes: Int,
+    @StringRes val descRes: Int
 ) {
     NONE(
         displayName = "Guardiano",
@@ -111,7 +141,9 @@ enum class BossModifier(
         bonusGems = 0L,
         regenFractionPerSec = 0.0,
         shieldDurationSec = 0f,
-        badgeColorHex = 0xFFD4A037
+        badgeColorHex = 0xFFD4A037,
+        nameRes = R.string.mod_none_name,
+        descRes = R.string.mod_none_desc
     ),
     ARMORED(
         displayName = "Corazzato",
@@ -122,7 +154,9 @@ enum class BossModifier(
         bonusGems = 2L,
         regenFractionPerSec = 0.0,
         shieldDurationSec = 0f,
-        badgeColorHex = 0xFF94A3B8
+        badgeColorHex = 0xFF94A3B8,
+        nameRes = R.string.mod_armored_name,
+        descRes = R.string.mod_armored_desc
     ),
     FRENZIED(
         displayName = "Frenetico",
@@ -133,7 +167,9 @@ enum class BossModifier(
         bonusGems = 5L,
         regenFractionPerSec = 0.0,
         shieldDurationSec = 0f,
-        badgeColorHex = 0xFFEF4444
+        badgeColorHex = 0xFFEF4444,
+        nameRes = R.string.mod_frenzied_name,
+        descRes = R.string.mod_frenzied_desc
     ),
     REGENERATING(
         displayName = "Rigenerante",
@@ -144,7 +180,9 @@ enum class BossModifier(
         bonusGems = 3L,
         regenFractionPerSec = 0.018,
         shieldDurationSec = 0f,
-        badgeColorHex = 0xFF10B981
+        badgeColorHex = 0xFF10B981,
+        nameRes = R.string.mod_regenerating_name,
+        descRes = R.string.mod_regenerating_desc
     ),
     SHIELDED(
         displayName = "Scudato",
@@ -155,7 +193,9 @@ enum class BossModifier(
         bonusGems = 4L,
         regenFractionPerSec = 0.0,
         shieldDurationSec = 3.5f,
-        badgeColorHex = 0xFF38BDF8
+        badgeColorHex = 0xFF38BDF8,
+        nameRes = R.string.mod_shielded_name,
+        descRes = R.string.mod_shielded_desc
     );
 
     companion object {
@@ -167,26 +207,32 @@ enum class BossModifier(
 enum class TutorialStep(
     val index: Int,
     val title: String,
-    val instruction: String
+    val instruction: String,
+    @StringRes val titleRes: Int,
+    @StringRes val instructionRes: Int
 ) {
-    TAP_ATTACK(1, "Attacca!", "Tocca o scorri nell'arena per colpire il nemico (3 colpi)."),
-    UPGRADE_HERO(2, "Potenzia l'Eroe", "Apri Eroi e porta Lama Solare almeno al Lv.2."),
-    DEFEAT_BOSS(3, "Primo Boss", "Avanza fino allo Stage 5 e sconfiggi il Boss."),
-    OPEN_FORGE(4, "Forgia una Reliquia", "Apri la Forgia e crea la tua prima reliquia."),
-    CLAIM_DAILY_MISSION(5, "Missioni del Giorno", "Apri Regno > Missioni e completa una missione giornaliera."),
-    TRY_PVP_DUEL(6, "Arena dei Campioni", "Apri PvP e sfida il tuo primo avversario fantasma.");
+    TAP_ATTACK(1, "Attacca!", "Tocca o scorri nell'arena per colpire il nemico (3 colpi).", R.string.tut_tap_title, R.string.tut_tap_desc),
+    UPGRADE_HERO(2, "Potenzia l'Eroe", "Apri Eroi e porta Lama Solare almeno al Lv.2.", R.string.tut_hero_title, R.string.tut_hero_desc),
+    DEFEAT_BOSS(3, "Primo Boss", "Avanza fino allo Stage 5 e sconfiggi il Boss.", R.string.tut_boss_title, R.string.tut_boss_desc),
+    OPEN_FORGE(4, "Forgia una Reliquia", "Apri la Forgia e crea la tua prima reliquia.", R.string.tut_forge_title, R.string.tut_forge_desc),
+    CLAIM_DAILY_MISSION(5, "Missioni del Giorno", "Apri Regno > Missioni e completa una missione giornaliera.", R.string.tut_mission_title, R.string.tut_mission_desc),
+    TRY_PVP_DUEL(6, "Arena dei Campioni", "Apri PvP e sfida il tuo primo avversario fantasma.", R.string.tut_pvp_title, R.string.tut_pvp_desc);
 
     companion object {
         const val TOTAL_STEPS = 6
     }
 }
 
-enum class SyncStatus(val label: String) {
-    SYNCED("Sincronizzato"),
-    SYNCING("Sincronizzazione..."),
-    LOCAL_PENDING("Salvato in locale"),
-    OFFLINE("Modalità offline"),
-    ERROR("Errore sync")
+enum class SyncStatus(
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    SYNCED("Sincronizzato", R.string.sync_synced),
+    SYNCING("Sincronizzazione...", R.string.sync_syncing),
+    LOCAL_PENDING("Salvato in locale", R.string.sync_local_pending),
+    GUEST("Modalità Ospite", R.string.sync_guest),
+    OFFLINE("Modalità offline", R.string.sync_offline),
+    ERROR("Errore sync", R.string.sync_error)
 }
 
 object SafeMath {
@@ -244,6 +290,7 @@ data class PlayerProfile(
     val companions: Map<String, Long> = mapOf("kaelen" to 1L),
     val talents: Map<String, Long> = emptyMap(),
     val claimedQuestIds: List<String> = emptyList(),
+    val claimedAchievementIds: List<String> = emptyList(),
     val lastActiveEpochMs: Long = 0L,
     val missionState: MissionState = MissionState(),
     val pvpState: PvpState = PvpState(),
@@ -274,6 +321,12 @@ data class PlayerProfile(
                 ?.take(50)
                 ?: emptyList()
 
+            val rawAchievements = (data["claimedAchievementIds"] as? List<*>)
+                ?.filterIsInstance<String>()
+                ?.distinct()
+                ?.take(AchievementCatalog.MAX_CLAIMED_CAP)
+                ?: emptyList()
+
             val rawMissionMap = data["missionState"] as? Map<String, Any?>
             val rawPvpMap = data["pvpState"] as? Map<String, Any?>
 
@@ -298,6 +351,7 @@ data class PlayerProfile(
                 companions = rawCompanions.ifEmpty { mapOf("kaelen" to 1L) },
                 talents = rawTalents,
                 claimedQuestIds = rawQuests,
+                claimedAchievementIds = rawAchievements,
                 lastActiveEpochMs = SafeMath.toSafeLong(data["lastActiveEpochMs"], default = 0L, min = 0L),
                 missionState = MissionState.fromMap(rawMissionMap),
                 pvpState = PvpState.fromMap(rawPvpMap),

@@ -1,5 +1,7 @@
 package com.aistudio.aethelgard.kxrqzp.data.model
 
+import androidx.annotation.StringRes
+import com.aistudio.aethelgard.kxrqzp.R
 import java.util.Calendar
 import java.util.TimeZone
 import kotlin.math.abs
@@ -12,14 +14,15 @@ enum class PvpLeague(
     val colorHex: Long,
     val seasonGemReward: Long,
     val seasonShardReward: Double,
-    val seasonGoldMult: Double
+    val seasonGoldMult: Double,
+    @StringRes val nameRes: Int
 ) {
-    BRONZE("Bronzo", 0L, 0xFFD97706, 25L, 0.0, 12.0),
-    SILVER("Argento", 250L, 0xFFCBD5E1, 60L, 1.0, 24.0),
-    GOLD("Oro", 600L, 0xFFFFCA3A, 110L, 3.0, 40.0),
-    PLATINUM("Platino", 1000L, 0xFF47C2F5, 175L, 6.0, 65.0),
-    DIAMOND("Diamante", 1500L, 0xFFC084FC, 260L, 12.0, 100.0),
-    LEGEND("Leggenda", 2100L, 0xFFEA4760, 400L, 25.0, 160.0);
+    BRONZE("Bronzo", 0L, 0xFFD97706, 25L, 0.0, 12.0, R.string.league_bronze),
+    SILVER("Argento", 250L, 0xFFCBD5E1, 60L, 1.0, 24.0, R.string.league_silver),
+    GOLD("Oro", 600L, 0xFFFFCA3A, 110L, 3.0, 40.0, R.string.league_gold),
+    PLATINUM("Platino", 1000L, 0xFF47C2F5, 175L, 6.0, 65.0, R.string.league_platinum),
+    DIAMOND("Diamante", 1500L, 0xFFC084FC, 260L, 12.0, 100.0, R.string.league_diamond),
+    LEGEND("Leggenda", 2100L, 0xFFEA4760, 400L, 25.0, 160.0, R.string.league_legend);
 
     companion object {
         fun fromPoints(points: Long): PvpLeague {
@@ -43,11 +46,12 @@ enum class PvpDifficultyTier(
     val lossPoints: Long,
     val rewardMultiplier: Double,
     val gemReward: Long,
-    val accentHex: Long
+    val accentHex: Long,
+    @StringRes val labelRes: Int
 ) {
-    EASY("Accessibile", 18L, -14L, 0.85, 6L, 0xFF1CB885),
-    EVEN("Equilibrato", 28L, -10L, 1.0, 10L, 0xFF47C2F5),
-    HARD("Sfida Epica", 44L, -6L, 1.45, 16L, 0xFFEA4760)
+    EASY("Accessibile", 18L, -14L, 0.85, 6L, 0xFF1CB885, R.string.pvp_tier_easy),
+    EVEN("Equilibrato", 28L, -10L, 1.0, 10L, 0xFF47C2F5, R.string.pvp_tier_even),
+    HARD("Sfida Epica", 44L, -6L, 1.45, 16L, 0xFFEA4760, R.string.pvp_tier_hard)
 }
 
 data class PvpOpponent(
@@ -278,6 +282,14 @@ object PvpMatchmaker {
         "Sigillo Antico • Anello del Drago"
     )
 
+    private val syntheticGearEn = listOf(
+        "Runic Blade • Obsidian Cuirass",
+        "Crimson Claymore • Astral Aegis",
+        "Solar Lance • Silver Plate",
+        "Furious Axe • Shadow Cloak",
+        "Ancient Sigil • Dragon Ring"
+    )
+
     private val syntheticSquads = listOf(
         "Kaelen, Lyra",
         "Kaelen, Vorn",
@@ -298,7 +310,8 @@ object PvpMatchmaker {
         playerPrestige: Long,
         playerArenaPoints: Long,
         leaderboard: List<LeaderboardEntry>,
-        refreshSeed: Long = 0L
+        refreshSeed: Long = 0L,
+        useEnglish: Boolean = false
     ): List<PvpOpponent> {
         val safePower = playerPower.coerceAtLeast(80.0)
         val realCandidates = leaderboard
@@ -324,7 +337,7 @@ object PvpMatchmaker {
 
             return if (match != null) {
                 usedRealIds.add(match.userId)
-                fromLeaderboardEntry(match, tier, safePower)
+                fromLeaderboardEntry(match, tier, safePower, useEnglish = useEnglish)
             } else {
                 generateSyntheticOpponent(
                     tier = tier,
@@ -332,7 +345,8 @@ object PvpMatchmaker {
                     playerMaxStage = playerMaxStage,
                     playerPrestige = playerPrestige,
                     playerArenaPoints = playerArenaPoints,
-                    seed = refreshSeed * 97L + slotIdx * 31L + playerMaxStage * 13L
+                    seed = refreshSeed * 97L + slotIdx * 31L + playerMaxStage * 13L,
+                    useEnglish = useEnglish
                 )
             }
         }
@@ -347,7 +361,8 @@ object PvpMatchmaker {
     private fun fromLeaderboardEntry(
         entry: LeaderboardEntry,
         tier: PvpDifficultyTier,
-        fallbackPower: Double
+        fallbackPower: Double,
+        useEnglish: Boolean = false
     ): PvpOpponent {
         val power = entry.totalPower.coerceAtLeast(fallbackPower * 0.6)
         val ghostMaxHp = SafeMath.sanitize(power * 5.8 + entry.maxStage * 120.0, min = 300.0)
@@ -361,7 +376,7 @@ object PvpMatchmaker {
         )
         return PvpOpponent(
             id = entry.userId,
-            heroName = entry.heroName.ifBlank { "Campione" },
+            heroName = entry.heroName.ifBlank { if (useEnglish) "Champion" else "Campione" },
             heroClass = HeroClass.fromRaw(entry.heroClass),
             level = entry.level.coerceAtLeast(1L),
             maxStage = entry.maxStage.coerceAtLeast(1L),
@@ -370,8 +385,8 @@ object PvpMatchmaker {
             maxHp = ghostMaxHp,
             dps = ghostDps,
             skillBurstDamage = SafeMath.sanitize(ghostDps * 3.0, min = 35.0),
-            equippedSummary = entry.equippedSummary.ifBlank { "Equipaggiamento da Battaglia" },
-            companionSummary = entry.companionSummary.ifBlank { "Squadra d'Élite" },
+            equippedSummary = entry.equippedSummary.ifBlank { if (useEnglish) "Battle Gear" else "Equipaggiamento da Battaglia" },
+            companionSummary = entry.companionSummary.ifBlank { if (useEnglish) "Elite Squad" else "Squadra d'Élite" },
             arenaPoints = entry.arenaPoints.coerceAtLeast(100L),
             tier = tier,
             isSynthetic = false
@@ -384,12 +399,14 @@ object PvpMatchmaker {
         playerMaxStage: Long,
         playerPrestige: Long,
         playerArenaPoints: Long,
-        seed: Long
+        seed: Long,
+        useEnglish: Boolean = false
     ): PvpOpponent {
         val h = abs(seed * 6364136223846793005L + 1442695040888963407L)
         val name = syntheticNames[(h % syntheticNames.size).toInt()]
         val heroClass = HeroClass.entries[((h / 7) % HeroClass.entries.size).toInt()]
-        val gear = syntheticGear[((h / 13) % syntheticGear.size).toInt()]
+        val gearPool = if (useEnglish) syntheticGearEn else syntheticGear
+        val gear = gearPool[((h / 13) % gearPool.size).toInt()]
         val squad = syntheticSquads[((h / 19) % syntheticSquads.size).toInt()]
         val stageOffset = when (tier) {
             PvpDifficultyTier.EASY -> -2L

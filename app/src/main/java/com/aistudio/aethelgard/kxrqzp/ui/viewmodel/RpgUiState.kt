@@ -1,5 +1,8 @@
 package com.aistudio.aethelgard.kxrqzp.ui.viewmodel
 
+import androidx.annotation.StringRes
+import com.aistudio.aethelgard.kxrqzp.R
+import com.aistudio.aethelgard.kxrqzp.data.model.ActiveWeeklyEvent
 import com.aistudio.aethelgard.kxrqzp.data.model.ComputedStats
 import com.aistudio.aethelgard.kxrqzp.data.model.EnemyTemplate
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipmentItem
@@ -24,11 +27,13 @@ enum class ActiveSkill(
     val title: String,
     val description: String,
     val durationSec: Int,
-    val cooldownSec: Int
+    val cooldownSec: Int,
+    @StringRes val titleRes: Int,
+    @StringRes val descRes: Int
 ) {
-    SOLAR_SLASH("Fendente Solare", "Infligge 15x Danno Tocco immediato", 0, 12),
-    CRIMSON_FURY("Furia Cremisi", "+35% Prob. Critica e 2x DPS per 10s", 10, 25),
-    GOLD_RAIN("Pioggia d'Oro", "+150% Oro ottenuto per 15s", 15, 35)
+    SOLAR_SLASH("Fendente Solare", "Infligge 15x Danno Tocco immediato", 0, 12, R.string.skill_solar_slash_title, R.string.skill_solar_slash_desc),
+    CRIMSON_FURY("Furia Cremisi", "+35% Prob. Critica e 2x DPS per 10s", 10, 25, R.string.skill_crimson_fury_title, R.string.skill_crimson_fury_desc),
+    GOLD_RAIN("Pioggia d'Oro", "+150% Oro ottenuto per 15s", 15, 35, R.string.skill_gold_rain_title, R.string.skill_gold_rain_desc)
 }
 
 data class FeedbackEvent(
@@ -132,8 +137,12 @@ data class RpgDashboardData(
     val dailyResetInMs: Long = 0L,
     val weeklyResetInMs: Long = 0L,
     val claimableMissionCount: Int = 0,
+    val claimableAchievementCount: Int = 0,
+    val activeWeeklyEvent: ActiveWeeklyEvent = ActiveWeeklyEvent(),
     val pvpOpponents: List<PvpOpponent> = emptyList(),
     val pvpChargesAvailable: Int = PvpRules.MAX_CHARGES,
     val pvpNextChargeInMs: Long = 0L,
-    val pvpSeasonRewardReady: Boolean = false
+    val pvpSeasonRewardReady: Boolean = false,
+    val isGuest: Boolean = false,
+    val shouldPromptGoogleLink: Boolean = false
 )

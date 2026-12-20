@@ -2,12 +2,16 @@ package com.aistudio.aethelgard.kxrqzp.data.repository
 
 import android.content.Context
 import com.aistudio.aethelgard.kxrqzp.R
+import com.aistudio.aethelgard.kxrqzp.data.local.LocalSaveSnapshot
+import com.aistudio.aethelgard.kxrqzp.data.model.AchievementCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipSlot
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipmentItem
 import com.aistudio.aethelgard.kxrqzp.data.model.HeroClass
 import com.aistudio.aethelgard.kxrqzp.data.model.LeaderboardEntry
 import com.aistudio.aethelgard.kxrqzp.data.model.PlayerProfile
+import com.aistudio.aethelgard.kxrqzp.data.model.PvpRules
 import com.aistudio.aethelgard.kxrqzp.data.model.Rarity
+import com.aistudio.aethelgard.kxrqzp.data.model.RpgGameCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.SafeMath
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -25,6 +29,12 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+
+data class CloudSaveSummary(
+    val profile: PlayerProfile,
+    val equipmentCount: Int,
+    val updatedAtEpochMs: Long
+)
 
 class RpgRepository(
     private val db: FirebaseFirestore,
@@ -170,6 +180,7 @@ class RpgRepository(
                 "companions" to mapOf("kaelen" to 1L),
                 "talents" to emptyMap<String, Long>(),
                 "claimedQuestIds" to emptyList<String>(),
+                "claimedAchievementIds" to emptyList<String>(),
                 "lastActiveEpochMs" to nowMs,
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
@@ -276,6 +287,7 @@ class RpgRepository(
                 "companions" to profile.companions.entries.take(10).associate { it.key to it.value.coerceAtLeast(0L) },
                 "talents" to profile.talents.entries.take(10).associate { it.key to it.value.coerceAtLeast(0L) },
                 "claimedQuestIds" to profile.claimedQuestIds.take(50),
+                "claimedAchievementIds" to profile.claimedAchievementIds.distinct().take(AchievementCatalog.MAX_CLAIMED_CAP),
                 "lastActiveEpochMs" to nowMs,
                 "missionState" to profile.missionState.toFirestoreMap(),
                 "pvpState" to profile.pvpState.copy(arenaPoints = safeArenaPoints).toFirestoreMap(),
@@ -564,6 +576,183 @@ class RpgRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun inspectExistingCloudSave(userId: String): Result<CloudSaveSummary?> {
+        val path = "users/$userId"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "UID non corrispondente" }
+            val userRef = db.collection("users").document(uid)
+            val snap = userRef.get().await()
+            if (!snap.exists()) {
+                return Result.success(null)
+            }
+            val parsed = parseProfileSnapshot(snap) ?: return Result.success(null)
+            val equipSnap = userRef.collection("equipment").get().await()
+            val updatedAtMs = parsed.updatedAt?.toDate()?.time
+                ?: parsed.lastActiveEpochMs.takeIf { it > 0L }
+                ?: System.currentTimeMillis()
+            Result.success(
+                CloudSaveSummary(
+                    profile = parsed,
+                    equipmentCount = equipSnap.size(),
+                    updatedAtEpochMs = updatedAtMs
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.GET, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun migrateLocalSnapshotToCloud(
+        userId: String,
+        migratedSnapshot: LocalSaveSnapshot
+    ): Result<List<EquipmentItem>> {
+        val path = "users/$userId"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "UID non corrispondente" }
+
+            val userRef = db.collection("users").document(uid)
+            val equipCol = userRef.collection("equipment")
+            val lbRef = db.collection("leaderboard").document(uid)
+
+            val existingUser = userRef.get().await()
+            val existingEquipDocs = equipCol.get().await()
+            val existingLb = lbRef.get().await()
+
+            val p = migratedSnapshot.profile
+            val nowMs = System.currentTimeMillis().coerceAtLeast(0L)
+            val cleanName = p.heroName.trim().take(30).ifBlank { "Viandante" }
+            val cleanClass = HeroClass.fromRaw(p.heroClass).name
+            val safeStage = p.stage.coerceIn(1L, 10_000L)
+            val safeMaxStage = maxOf(p.maxStage, safeStage).coerceIn(1L, 10_000L)
+            val safePrestige = p.prestigeCount.coerceIn(0L, 5_000L)
+            val safeLevel = p.level.coerceIn(1L, 1_000_000L)
+            val safeArenaPoints = p.pvpState.arenaPoints.coerceIn(
+                0L,
+                PvpRules.maxPlausibleArenaPoints(safeMaxStage, safePrestige)
+            )
+
+            val mutableFields = mapOf(
+                "heroName" to cleanName,
+                "heroClass" to cleanClass,
+                "level" to safeLevel,
+                "stage" to safeStage,
+                "maxStage" to safeMaxStage,
+                "gold" to SafeMath.sanitize(p.gold, min = 0.0, max = 1e150),
+                "gems" to p.gems.coerceIn(0L, 100_000_000L),
+                "astralShards" to SafeMath.sanitize(p.astralShards, min = 0.0, max = 1e150),
+                "prestigeCount" to safePrestige,
+                "tapDamageLevel" to p.tapDamageLevel.coerceIn(1L, 1_000_000L),
+                "critChanceLevel" to p.critChanceLevel.coerceIn(0L, 40L),
+                "goldBonusLevel" to p.goldBonusLevel.coerceIn(0L, 100_000L),
+                "monstersSlain" to p.monstersSlain.coerceIn(0L, 1_000_000_000L),
+                "bossesSlain" to p.bossesSlain.coerceIn(0L, 100_000_000L),
+                "totalTaps" to p.totalTaps.coerceIn(0L, 1_000_000_000L),
+                "itemsForged" to p.itemsForged.coerceIn(0L, 1_000_000L),
+                "companions" to p.companions.entries.take(10).associate { it.key to it.value.coerceAtLeast(0L) },
+                "talents" to p.talents.entries.take(10).associate { it.key to it.value.coerceAtLeast(0L) },
+                "claimedQuestIds" to p.claimedQuestIds.take(50),
+                "claimedAchievementIds" to p.claimedAchievementIds.distinct().take(AchievementCatalog.MAX_CLAIMED_CAP),
+                "lastActiveEpochMs" to nowMs,
+                "missionState" to p.missionState.toFirestoreMap(),
+                "pvpState" to p.pvpState.copy(arenaPoints = safeArenaPoints).toFirestoreMap(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+
+            val (normalizedEquip, _) = RpgGameCatalog.normalizeEquippedPerSlot(
+                migratedSnapshot.equipment.take(RpgGameCatalog.MAX_INVENTORY_SIZE)
+            )
+            val stats = RpgGameCatalog.computeStats(p, normalizedEquip)
+            val equippedSummary = RpgGameCatalog.effectiveEquippedBySlot(normalizedEquip).values
+                .joinToString(" • ") { it.name }
+                .take(120)
+            val companionSummary = RpgGameCatalog.companions
+                .filter { (p.companions[it.id] ?: 0L) > 0L }
+                .joinToString(", ") { it.name }
+                .take(120)
+
+            val lbUpdateFields = mapOf(
+                "heroName" to cleanName,
+                "heroClass" to cleanClass,
+                "maxStage" to safeMaxStage,
+                "totalPower" to SafeMath.sanitize(stats.totalPower, min = 0.0, max = 1e150),
+                "prestigeCount" to safePrestige,
+                "level" to safeLevel,
+                "tapDamage" to SafeMath.sanitize(stats.tapDamage, min = 0.0, max = 1e150),
+                "partyDps" to SafeMath.sanitize(stats.partyDps, min = 0.0, max = 1e150),
+                "critChancePct" to SafeMath.sanitize(stats.critChancePct, min = 0.0, max = 95.0),
+                "equippedSummary" to equippedSummary,
+                "companionSummary" to companionSummary,
+                "arenaPoints" to safeArenaPoints,
+                "pvpWins" to p.pvpState.wins.coerceIn(0L, 1_000_000L),
+                "pvpLosses" to p.pvpState.losses.coerceIn(0L, 1_000_000L),
+                "pvpSeasonKey" to p.pvpState.seasonKey.coerceAtLeast(0).toLong(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+
+            val batch = db.batch()
+            if (existingUser.exists()) {
+                batch.update(userRef, mutableFields)
+            } else {
+                batch.set(
+                    userRef,
+                    mutableFields + mapOf(
+                        "userId" to uid,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }
+
+            existingEquipDocs.documents.forEach { oldDoc ->
+                batch.delete(oldDoc.reference)
+            }
+
+            val remoteEquipment = normalizedEquip.map { item ->
+                val newRef = equipCol.document()
+                val payload = mapOf(
+                    "userId" to uid,
+                    "name" to item.name.trim().take(60).ifBlank { "Reliquia Antica" },
+                    "slot" to EquipSlot.fromRaw(item.slot).name,
+                    "rarity" to Rarity.fromRaw(item.rarity).name,
+                    "upgradeLevel" to item.upgradeLevel.coerceIn(1L, 999L),
+                    "atkBonus" to SafeMath.sanitize(item.atkBonus, min = 0.0, max = 1e150),
+                    "dpsMultiplierPct" to SafeMath.sanitize(item.dpsMultiplierPct, min = 0.0, max = 1e150),
+                    "critBonusPct" to item.critBonusPct.coerceIn(0L, 500L),
+                    "goldBonusPct" to item.goldBonusPct.coerceIn(0L, 10_000L),
+                    "equipped" to item.equipped,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                batch.set(newRef, payload)
+                item.copy(id = newRef.id, userId = uid)
+            }
+
+            if (existingLb.exists()) {
+                batch.update(lbRef, lbUpdateFields)
+            } else {
+                batch.set(
+                    lbRef,
+                    lbUpdateFields + mapOf(
+                        "userId" to uid,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }
+
+            batch.commit().await()
+            Result.success(remoteEquipment)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
             Result.failure(e)
         }
     }

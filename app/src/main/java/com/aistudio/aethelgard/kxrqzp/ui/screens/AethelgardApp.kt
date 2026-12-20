@@ -1,6 +1,10 @@
 package com.aistudio.aethelgard.kxrqzp.ui.screens
 
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -98,16 +103,25 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.aistudio.aethelgard.kxrqzp.NotificationLaunchTarget
 import com.aistudio.aethelgard.kxrqzp.R
 import com.aistudio.aethelgard.kxrqzp.auth.signOut
 import com.aistudio.aethelgard.kxrqzp.data.local.GameSettings
 import com.aistudio.aethelgard.kxrqzp.data.local.GameSettingsStore
+import com.aistudio.aethelgard.kxrqzp.data.local.LocalSaveSnapshot
 import com.aistudio.aethelgard.kxrqzp.data.local.LocalSaveStore
 import com.aistudio.aethelgard.kxrqzp.data.model.HeroClass
 import com.aistudio.aethelgard.kxrqzp.data.model.RpgGameCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.SyncStatus
 import com.aistudio.aethelgard.kxrqzp.data.repository.RpgRepository
+import com.aistudio.aethelgard.kxrqzp.notifications.ReturnNotificationScheduler
+import com.aistudio.aethelgard.kxrqzp.telemetry.GameTelemetry
 import com.aistudio.aethelgard.kxrqzp.ui.feedback.GameAudioHaptics
+import com.aistudio.aethelgard.kxrqzp.ui.i18n.AppLanguage
+import com.aistudio.aethelgard.kxrqzp.data.local.TextSizePreference
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import com.aistudio.aethelgard.kxrqzp.ui.theme.AmethystEpic
 import com.aistudio.aethelgard.kxrqzp.ui.theme.AntiqueBrass
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ArcaneCyan
@@ -153,7 +167,13 @@ private val navTabs = listOf(
 @Composable
 fun AethelgardApp(
     currentUserId: String,
-    defaultDisplayName: String
+    defaultDisplayName: String,
+    isGuestLinkingInProgress: Boolean = false,
+    externalStatusMessage: String? = null,
+    onConsumeExternalStatusMessage: () -> Unit = {},
+    notificationTarget: NotificationLaunchTarget? = null,
+    onConsumeNotificationTarget: () -> Unit = {},
+    onRequestGoogleLink: (LocalSaveSnapshot?) -> Unit = {}
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -161,6 +181,7 @@ fun AethelgardApp(
     val credentialManager = remember { CredentialManager.create(context) }
     val settingsStore = remember(context) { GameSettingsStore(context) }
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
+    val telemetry = remember(context, settingsStore) { GameTelemetry(context, settingsStore) }
 
     val viewModel: RpgViewModel = viewModel(
         key = currentUserId,
@@ -175,7 +196,10 @@ fun AethelgardApp(
                     repository = RpgRepository(db),
                     localSaveStore = LocalSaveStore(app),
                     currentUserId = currentUserId,
-                    defaultDisplayName = defaultDisplayName
+                    defaultDisplayName = defaultDisplayName,
+                    telemetry = telemetry,
+                    appContext = app,
+                    settingsStore = settingsStore
                 )
             }
         }
@@ -195,6 +219,13 @@ fun AethelgardApp(
         }
     }
 
+    LaunchedEffect(externalStatusMessage) {
+        if (!externalStatusMessage.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(externalStatusMessage)
+            onConsumeExternalStatusMessage()
+        }
+    }
+
     LaunchedEffect(viewModel, settings) {
         viewModel.feedbackEvents.collect { event ->
             GameAudioHaptics.playSfx(event.sfx, enabled = settings.soundEnabled)
@@ -204,17 +235,42 @@ fun AethelgardApp(
         }
     }
 
+    var showNotificationExplainDialog by remember { mutableStateOf(false) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        settingsStore.setNotificationPermissionPrompted(true)
+        settingsStore.setNotificationsEnabled(granted)
+        val profile = (uiState as? UiState.Success)?.data?.profile
+        if (granted) {
+            ReturnNotificationScheduler.scheduleNextReturnNotification(
+                context = context,
+                profile = profile,
+                settings = settingsStore.settings.value
+            )
+        } else {
+            ReturnNotificationScheduler.cancelScheduled(context)
+        }
+    }
+
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, viewModel) {
+    DisposableEffect(lifecycleOwner, viewModel, settings) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
                     isAppInForeground = true
                     viewModel.setAppForeground(true)
+                    telemetry.checkReturnAfter24h()
                 }
                 Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
                     isAppInForeground = false
                     viewModel.setAppForeground(false)
+                    val currentProfile = (uiState as? UiState.Success)?.data?.profile
+                    ReturnNotificationScheduler.scheduleNextReturnNotification(
+                        context = context,
+                        profile = currentProfile,
+                        settings = settings
+                    )
                 }
                 else -> Unit
             }
@@ -226,6 +282,7 @@ fun AethelgardApp(
     }
 
     var showProfileDialog by remember { mutableStateOf(false) }
+    var manualGuestLinkReasonRes by remember { mutableStateOf<Int?>(null) }
 
     when (val state = uiState) {
         is UiState.Loading -> {
@@ -241,7 +298,7 @@ fun AethelgardApp(
                 ) {
                     CircularProgressIndicator(color = BurnishedGold)
                     Text(
-                        text = "Evocazione dell'Eroe...",
+                        text = stringResource(R.string.loading_summon_hero),
                         style = MaterialTheme.typography.titleMedium,
                         color = BrightGold
                     )
@@ -262,7 +319,7 @@ fun AethelgardApp(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(
-                        text = "Connessione Interrotta",
+                        text = stringResource(R.string.error_connection_title),
                         style = MaterialTheme.typography.headlineMedium,
                         color = CrimsonBoss
                     )
@@ -277,7 +334,7 @@ fun AethelgardApp(
                         contentColor = ObsidianVoid,
                         modifier = Modifier.testTag("error_sign_out_button")
                     ) {
-                        Text("Torna all'accesso", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.error_back_to_login), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -295,10 +352,167 @@ fun AethelgardApp(
                 }
             }
 
+            LaunchedEffect(notificationTarget?.token) {
+                val target = notificationTarget ?: return@LaunchedEffect
+                if (target.openMissions) {
+                    openMissionsSignal++
+                }
+                val validRoute = when (target.route) {
+                    ROUTE_PVP -> ROUTE_PVP
+                    ROUTE_REALM -> ROUTE_REALM
+                    else -> ROUTE_ARENA
+                }
+                navController.navigate(validRoute) {
+                    popUpTo(navController.graph.findStartDestination().id) {
+                        saveState = true
+                    }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+                onConsumeNotificationTarget()
+            }
+
+            // Ask notification permission ONLY after defeating the first boss
+            LaunchedEffect(data.profile.bossesSlain, settings.notificationPermissionPrompted, settings.notificationsEnabled) {
+                if (data.profile.bossesSlain >= 1L &&
+                    !settings.notificationPermissionPrompted &&
+                    settings.notificationsEnabled
+                ) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !ReturnNotificationScheduler.hasNotificationPermission(context)
+                    ) {
+                        showNotificationExplainDialog = true
+                    } else {
+                        settingsStore.setNotificationPermissionPrompted(true)
+                        ReturnNotificationScheduler.scheduleNextReturnNotification(
+                            context = context,
+                            profile = data.profile,
+                            settings = settings
+                        )
+                    }
+                }
+            }
+
+            if (showNotificationExplainDialog) {
+                AlertDialog(
+                    onDismissRequest = {
+                        showNotificationExplainDialog = false
+                        settingsStore.setNotificationPermissionPrompted(true)
+                    },
+                    containerColor = ObsidianCard,
+                    shape = RoundedCornerShape(20.dp),
+                    title = {
+                        Text(stringResource(R.string.notif_prompt_title), color = BrightGold)
+                    },
+                    text = {
+                        Text(
+                            stringResource(R.string.notif_prompt_body),
+                            color = TextPrimary
+                        )
+                    },
+                    confirmButton = {
+                        GothicButton(
+                            onClick = {
+                                showNotificationExplainDialog = false
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    settingsStore.setNotificationPermissionPrompted(true)
+                                }
+                            },
+                            containerColor = BurnishedGold,
+                            contentColor = ObsidianVoid,
+                            modifier = Modifier.testTag("accept_notifications_button")
+                        ) {
+                            Text(stringResource(R.string.notif_prompt_accept), style = MaterialTheme.typography.labelLarge)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                showNotificationExplainDialog = false
+                                settingsStore.setNotificationPermissionPrompted(true)
+                                settingsStore.setNotificationsEnabled(false)
+                                ReturnNotificationScheduler.cancelScheduled(context)
+                            },
+                            modifier = Modifier.testTag("decline_notifications_button")
+                        ) {
+                            Text(stringResource(R.string.notif_prompt_decline), color = TextSecondary)
+                        }
+                    }
+                )
+            }
+
+            if (!settings.analyticsConsentPrompted) {
+                AlertDialog(
+                    onDismissRequest = {
+                        settingsStore.setAnalyticsConsent(granted = false, prompted = true)
+                        telemetry.applyConsentState(false)
+                    },
+                    containerColor = ObsidianCard,
+                    shape = RoundedCornerShape(20.dp),
+                    title = {
+                        Text(stringResource(R.string.privacy_prompt_title), color = BrightGold)
+                    },
+                    text = {
+                        Text(
+                            stringResource(R.string.privacy_prompt_body),
+                            color = TextPrimary
+                        )
+                    },
+                    confirmButton = {
+                        GothicButton(
+                            onClick = {
+                                settingsStore.setAnalyticsConsent(granted = true, prompted = true)
+                                telemetry.applyConsentState(true)
+                            },
+                            containerColor = BurnishedGold,
+                            contentColor = ObsidianVoid,
+                            modifier = Modifier.testTag("accept_analytics_button")
+                        ) {
+                            Text(stringResource(R.string.privacy_prompt_accept), style = MaterialTheme.typography.labelLarge)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                settingsStore.setAnalyticsConsent(granted = false, prompted = true)
+                                telemetry.applyConsentState(false)
+                            },
+                            modifier = Modifier.testTag("decline_analytics_button")
+                        ) {
+                            Text(stringResource(R.string.privacy_prompt_decline), color = TextSecondary)
+                        }
+                    }
+                )
+            }
+
             if (offlineReport != null) {
                 OfflineEarningsDialog(
                     report = offlineReport!!,
                     onCollect = { viewModel.dismissOfflineReport() }
+                )
+            }
+
+            val linkDialogReason = manualGuestLinkReasonRes?.let { stringResource(it) } ?: if (data.shouldPromptGoogleLink) {
+                stringResource(R.string.guest_prompt_timer_reason)
+            } else {
+                null
+            }
+
+            if (data.isGuest && linkDialogReason != null) {
+                GuestLinkPromptDialog(
+                    reasonText = linkDialogReason,
+                    isLoading = isGuestLinkingInProgress,
+                    onConfirmLink = {
+                        manualGuestLinkReasonRes = null
+                        viewModel.dismissGuestLinkPrompt()
+                        onRequestGoogleLink(viewModel.prepareSnapshotForLinking())
+                    },
+                    onDismiss = {
+                        manualGuestLinkReasonRes = null
+                        viewModel.dismissGuestLinkPrompt()
+                    }
                 )
             }
 
@@ -307,14 +521,46 @@ fun AethelgardApp(
                 HeroProfileDialog(
                     currentName = data.profile.heroName,
                     currentClass = HeroClass.fromRaw(data.profile.heroClass),
+                    isGuest = data.isGuest,
                     settings = settings,
                     onToggleSound = settingsStore::setSoundEnabled,
                     onToggleHaptics = settingsStore::setHapticsEnabled,
                     onToggleReduceEffects = settingsStore::setReduceEffects,
                     onToggleBatterySaver = settingsStore::setBatterySaver,
+                    onToggleNotifications = { enabled ->
+                        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            !ReturnNotificationScheduler.hasNotificationPermission(context)
+                        ) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            settingsStore.setNotificationsEnabled(enabled)
+                            if (enabled) {
+                                ReturnNotificationScheduler.scheduleNextReturnNotification(
+                                    context = context,
+                                    profile = data.profile,
+                                    settings = settingsStore.settings.value
+                                )
+                            } else {
+                                ReturnNotificationScheduler.cancelScheduled(context)
+                            }
+                        }
+                    },
+                    onToggleAnalyticsConsent = { granted ->
+                        settingsStore.setAnalyticsConsent(granted = granted, prompted = true)
+                        telemetry.applyConsentState(granted)
+                    },
+                    onSelectLanguage = settingsStore::setLanguage,
+                    onSelectTextSize = settingsStore::setTextSize,
+                    onToggleLeftHanded = settingsStore::setLeftHandedMode,
+                    onToggleReduceFlashes = settingsStore::setReduceFlashes,
+                    onToggleHighContrast = settingsStore::setHighContrast,
                     onSave = { newName, newClass ->
                         viewModel.updateHeroIdentity(newName, newClass)
                         showProfileDialog = false
+                    },
+                    onLinkGoogle = {
+                        showProfileDialog = false
+                        onRequestGoogleLink(viewModel.prepareSnapshotForLinking())
                     },
                     onSignOut = {
                         showProfileDialog = false
@@ -345,7 +591,13 @@ fun AethelgardApp(
                             shards = data.profile.astralShards,
                             syncStatus = data.syncStatus,
                             onProfileClick = { showProfileDialog = true },
-                            onSyncClick = { viewModel.flushProgressToCloud(force = true) }
+                            onSyncClick = {
+                                if (data.isGuest) {
+                                    manualGuestLinkReasonRes = R.string.guest_prompt_sync_reason
+                                } else {
+                                    viewModel.flushProgressToCloud(force = true)
+                                }
+                            }
                         )
                     },
                     bottomBar = {
@@ -371,7 +623,7 @@ fun AethelgardApp(
                                             },
                                             icon = {
                                                 val badgeCount = when (tab.route) {
-                                                    ROUTE_REALM -> data.claimableMissionCount
+                                                    ROUTE_REALM -> data.claimableMissionCount + data.claimableAchievementCount
                                                     ROUTE_PVP -> if (data.pvpSeasonRewardReady) 1 else 0
                                                     else -> 0
                                                 }
@@ -443,7 +695,7 @@ fun AethelgardApp(
                                         },
                                         icon = {
                                             val badgeCount = when (tab.route) {
-                                                ROUTE_REALM -> data.claimableMissionCount
+                                                ROUTE_REALM -> data.claimableMissionCount + data.claimableAchievementCount
                                                 ROUTE_PVP -> if (data.pvpSeasonRewardReady) 1 else 0
                                                 else -> 0
                                             }
@@ -553,6 +805,7 @@ fun AethelgardApp(
                             composable(ROUTE_HEROES) {
                                 HeroesScreen(
                                     data = data,
+                                    leftHandedMode = settings.leftHandedMode,
                                     onUpgradeTap = viewModel::upgradeTapMastery,
                                     onUpgradeCrit = viewModel::upgradeCritMastery,
                                     onUpgradeGold = viewModel::upgradeGoldMastery,
@@ -563,6 +816,8 @@ fun AethelgardApp(
                                 ForgeScreen(
                                     data = data,
                                     reduceEffects = settings.reduceEffects,
+                                    reduceFlashes = settings.reduceFlashes,
+                                    leftHandedMode = settings.leftHandedMode,
                                     onForgeNormal = { viewModel.forgeEquipment(mythic = false) },
                                     onForgeMythic = { viewModel.forgeEquipment(mythic = true) },
                                     onForgeWithAutoSalvage = { isMythic ->
@@ -586,7 +841,10 @@ fun AethelgardApp(
                                     onTriggerSkill = viewModel::triggerPvpSkill,
                                     onForfeit = viewModel::forfeitPvpBattle,
                                     onDismissOutcome = viewModel::dismissPvpOutcome,
-                                    onClaimSeasonReward = viewModel::claimPvpSeasonReward
+                                    onClaimSeasonReward = viewModel::claimPvpSeasonReward,
+                                    onRequestLinkGoogle = {
+                                        manualGuestLinkReasonRes = R.string.guest_prompt_pvp_reason
+                                    }
                                 )
                             }
                             composable(ROUTE_REALM) {
@@ -594,13 +852,19 @@ fun AethelgardApp(
                                     data = data,
                                     currentUserId = currentUserId,
                                     reduceEffects = settings.reduceEffects,
+                                    reduceFlashes = settings.reduceFlashes,
+                                    leftHandedMode = settings.leftHandedMode,
                                     openMissionsSignal = openMissionsSignal,
                                     onPerformPrestige = viewModel::performPrestige,
                                     onUpgradeTalent = viewModel::upgradeTalent,
                                     onClaimQuest = viewModel::claimQuest,
                                     onClaimGeneratedMission = viewModel::claimGeneratedMission,
                                     onClaimDailyAllClear = viewModel::claimDailyAllClearBonus,
-                                    onClaimStreakMilestone = viewModel::claimStreakMilestone
+                                    onClaimStreakMilestone = viewModel::claimStreakMilestone,
+                                    onClaimAchievement = viewModel::claimAchievement,
+                                    onRequestLinkGoogle = {
+                                        manualGuestLinkReasonRes = R.string.guest_prompt_leaderboard_reason
+                                    }
                                 )
                             }
                         }
@@ -625,13 +889,14 @@ private fun HeroHudTopBar(
     val syncIcon = when (syncStatus) {
         SyncStatus.SYNCED -> Icons.Filled.CloudDone
         SyncStatus.SYNCING -> Icons.Filled.CloudSync
-        SyncStatus.LOCAL_PENDING -> Icons.Filled.CloudUpload
+        SyncStatus.LOCAL_PENDING, SyncStatus.GUEST -> Icons.Filled.CloudUpload
         SyncStatus.OFFLINE, SyncStatus.ERROR -> Icons.Filled.CloudOff
     }
     val syncTint = when (syncStatus) {
         SyncStatus.SYNCED -> EmeraldReady
         SyncStatus.SYNCING -> ArcaneCyan
         SyncStatus.LOCAL_PENDING -> BurnishedGold
+        SyncStatus.GUEST -> ArcaneCyan
         SyncStatus.OFFLINE, SyncStatus.ERROR -> CrimsonBoss
     }
 
@@ -675,7 +940,7 @@ private fun HeroHudTopBar(
                         ) {
                             Image(
                                 painter = painterResource(id = GothicArtwork.heroDrawable(heroClass)),
-                                contentDescription = "Ritratto di $heroName",
+                                contentDescription = stringResource(R.string.cd_portrait_of, heroName),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -689,7 +954,7 @@ private fun HeroHudTopBar(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = heroClass.displayName,
+                                text = stringResource(heroClass.nameRes),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = BurnishedGold
                             )
@@ -702,7 +967,7 @@ private fun HeroHudTopBar(
                     ) {
                         Icon(
                             imageVector = syncIcon,
-                            contentDescription = syncStatus.label,
+                            contentDescription = stringResource(syncStatus.labelRes),
                             tint = syncTint
                         )
                     }
@@ -715,21 +980,21 @@ private fun HeroHudTopBar(
                     CurrencyPill(
                         icon = GothicIcons.GoldCoin,
                         value = RpgGameCatalog.formatCompactNumber(gold),
-                        label = "Oro",
+                        label = stringResource(R.string.currency_gold),
                         tint = BurnishedGold,
                         modifier = Modifier.weight(1f)
                     )
                     CurrencyPill(
                         icon = GothicIcons.AstralGem,
                         value = RpgGameCatalog.formatCompactNumber(gems),
-                        label = "Gemme",
+                        label = stringResource(R.string.currency_gems),
                         tint = ArcaneCyan,
                         modifier = Modifier.weight(1f)
                     )
                     CurrencyPill(
                         icon = GothicIcons.AstralShard,
                         value = RpgGameCatalog.formatCompactNumber(shards),
-                        label = "Astrali",
+                        label = stringResource(R.string.currency_shards),
                         tint = AmethystEpic,
                         modifier = Modifier.weight(1f)
                     )
@@ -787,12 +1052,12 @@ private fun OfflineEarningsDialog(
         onDismissRequest = onCollect,
         containerColor = ObsidianCard,
         title = {
-            Text("Bentornato, Eroe!", color = BrightGold)
+            Text(stringResource(R.string.offline_welcome_title), color = BrightGold)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Mentre eri assente (${report.elapsedMinutes} min), la tua squadra ha continuato a combattere!",
+                    stringResource(R.string.offline_welcome_body, report.elapsedMinutes),
                     color = TextPrimary
                 )
                 Surface(
@@ -806,12 +1071,12 @@ private fun OfflineEarningsDialog(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            "+${RpgGameCatalog.formatCompactNumber(report.goldEarned)} Oro raccolto",
+                            stringResource(R.string.offline_gold_collected, RpgGameCatalog.formatCompactNumber(report.goldEarned)),
                             style = MaterialTheme.typography.titleMedium,
                             color = BurnishedGold
                         )
                         Text(
-                            "${RpgGameCatalog.formatCompactNumber(report.monstersDefeated)} Mostri sconfitti",
+                            stringResource(R.string.offline_monsters_slain, RpgGameCatalog.formatCompactNumber(report.monstersDefeated)),
                             style = MaterialTheme.typography.bodyMedium,
                             color = ArcaneCyan
                         )
@@ -826,7 +1091,7 @@ private fun OfflineEarningsDialog(
                 contentColor = ObsidianVoid,
                 modifier = Modifier.testTag("collect_offline_button")
             ) {
-                Text("Riscuoti Bottino", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.offline_collect_button), style = MaterialTheme.typography.labelLarge)
             }
         }
     )
@@ -836,12 +1101,21 @@ private fun OfflineEarningsDialog(
 private fun HeroProfileDialog(
     currentName: String,
     currentClass: HeroClass,
+    isGuest: Boolean,
     settings: GameSettings,
     onToggleSound: (Boolean) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
     onToggleReduceEffects: (Boolean) -> Unit,
     onToggleBatterySaver: (Boolean) -> Unit,
+    onToggleNotifications: (Boolean) -> Unit,
+    onToggleAnalyticsConsent: (Boolean) -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onSelectTextSize: (TextSizePreference) -> Unit,
+    onToggleLeftHanded: (Boolean) -> Unit,
+    onToggleReduceFlashes: (Boolean) -> Unit,
+    onToggleHighContrast: (Boolean) -> Unit,
     onSave: (String, HeroClass) -> Unit,
+    onLinkGoogle: () -> Unit,
     onSignOut: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -852,7 +1126,7 @@ private fun HeroProfileDialog(
         onDismissRequest = onDismiss,
         containerColor = ObsidianCard,
         title = {
-            Text("Eroe e Impostazioni", color = BrightGold)
+            Text(stringResource(R.string.settings_title), color = BrightGold)
         },
         text = {
             Column(
@@ -862,7 +1136,7 @@ private fun HeroProfileDialog(
                 OutlinedTextField(
                     value = nameInput,
                     onValueChange = { if (it.length <= 30) nameInput = it },
-                    label = { Text("Nome Eroe") },
+                    label = { Text(stringResource(R.string.settings_hero_name_label)) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = BurnishedGold,
@@ -874,7 +1148,7 @@ private fun HeroProfileDialog(
                         .testTag("hero_name_input")
                 )
 
-                Text("Classe Eroe", style = MaterialTheme.typography.labelLarge, color = ArcaneCyan)
+                Text(stringResource(R.string.settings_hero_class_header), style = MaterialTheme.typography.labelLarge, color = ArcaneCyan)
 
                 HeroClass.entries.forEach { cls ->
                     val isSelected = selectedClass == cls
@@ -910,19 +1184,19 @@ private fun HeroProfileDialog(
                             ) {
                                 Image(
                                     painter = painterResource(id = GothicArtwork.heroDrawable(cls)),
-                                    contentDescription = cls.displayName,
+                                    contentDescription = stringResource(cls.nameRes),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = cls.displayName,
+                                    text = stringResource(cls.nameRes),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = if (isSelected) BrightGold else TextPrimary
                                 )
                                 Text(
-                                    text = cls.perkDescription,
+                                    text = stringResource(cls.perkRes),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = TextSecondary
                                 )
@@ -937,46 +1211,193 @@ private fun HeroProfileDialog(
                 }
 
                 HorizontalDivider(color = ObsidianBorder, modifier = Modifier.padding(vertical = 4.dp))
-                Text("Preferenze di Gioco", style = MaterialTheme.typography.labelLarge, color = ArcaneCyan)
+                Text(stringResource(R.string.settings_preferences_header), style = MaterialTheme.typography.labelLarge, color = ArcaneCyan)
 
                 SettingToggleRow(
-                    label = "Suoni di gioco",
+                    label = stringResource(R.string.settings_sound),
                     checked = settings.soundEnabled,
                     onCheckedChange = onToggleSound,
                     testTag = "toggle_sound"
                 )
                 SettingToggleRow(
-                    label = "Vibrazione aptica",
+                    label = stringResource(R.string.settings_haptics),
                     checked = settings.hapticsEnabled,
                     onCheckedChange = onToggleHaptics,
                     testTag = "toggle_haptics"
                 )
                 SettingToggleRow(
-                    label = "Riduci effetti visivi",
+                    label = stringResource(R.string.settings_reduce_effects),
                     checked = settings.reduceEffects,
                     onCheckedChange = onToggleReduceEffects,
                     testTag = "toggle_reduce_effects"
                 )
                 SettingToggleRow(
-                    label = "Risparmio batteria (limita FPS)",
+                    label = stringResource(R.string.settings_battery_saver),
                     checked = settings.batterySaver,
                     onCheckedChange = onToggleBatterySaver,
                     testTag = "toggle_battery_saver"
                 )
+                SettingToggleRow(
+                    label = stringResource(R.string.settings_notifications),
+                    checked = settings.notificationsEnabled,
+                    onCheckedChange = onToggleNotifications,
+                    testTag = "toggle_notifications"
+                )
+                SettingToggleRow(
+                    label = stringResource(R.string.settings_analytics),
+                    checked = settings.analyticsConsentGranted,
+                    onCheckedChange = onToggleAnalyticsConsent,
+                    testTag = "toggle_analytics_consent"
+                )
+
+                Text(
+                    text = stringResource(R.string.settings_language_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = ArcaneCyan,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val options = listOf(
+                        AppLanguage.AUTO to R.string.language_auto,
+                        AppLanguage.IT to R.string.language_italian,
+                        AppLanguage.EN to R.string.language_english
+                    )
+                    options.forEach { (lang, labelRes) ->
+                        val isSelected = settings.language == lang
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { onSelectLanguage(lang) },
+                            label = {
+                                Text(
+                                    text = stringResource(labelRes),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = ObsidianElevated,
+                                labelColor = TextSecondary,
+                                selectedContainerColor = BurnishedGold,
+                                selectedLabelColor = ObsidianVoid
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isSelected,
+                                borderColor = ObsidianBorder,
+                                selectedBorderColor = BrightGold
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("language_option_${lang.name.lowercase()}")
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = ObsidianBorder, modifier = Modifier.padding(vertical = 4.dp))
+                Text(
+                    text = stringResource(R.string.settings_accessibility_header),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = ArcaneCyan
+                )
+                Text(
+                    text = stringResource(R.string.settings_text_size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextPrimary
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val sizeOptions = listOf(
+                        TextSizePreference.SMALL to R.string.text_size_small,
+                        TextSizePreference.NORMAL to R.string.text_size_normal,
+                        TextSizePreference.LARGE to R.string.text_size_large
+                    )
+                    sizeOptions.forEach { (pref, labelRes) ->
+                        val isSelected = settings.textSize == pref
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { onSelectTextSize(pref) },
+                            label = {
+                                Text(
+                                    text = stringResource(labelRes),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = ObsidianElevated,
+                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                selectedContainerColor = BurnishedGold,
+                                selectedLabelColor = ObsidianVoid
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isSelected,
+                                borderColor = MaterialTheme.colorScheme.outline,
+                                selectedBorderColor = BrightGold
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("text_size_option_${pref.name.lowercase()}")
+                        )
+                    }
+                }
+                SettingToggleRow(
+                    label = stringResource(R.string.settings_left_handed),
+                    checked = settings.leftHandedMode,
+                    onCheckedChange = onToggleLeftHanded,
+                    testTag = "toggle_left_handed"
+                )
+                SettingToggleRow(
+                    label = stringResource(R.string.settings_reduce_flashes),
+                    checked = settings.reduceFlashes,
+                    onCheckedChange = onToggleReduceFlashes,
+                    testTag = "toggle_reduce_flashes"
+                )
+                SettingToggleRow(
+                    label = stringResource(R.string.settings_high_contrast),
+                    checked = settings.highContrast,
+                    onCheckedChange = onToggleHighContrast,
+                    testTag = "toggle_high_contrast"
+                )
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                OutlinedButton(
-                    onClick = onSignOut,
-                    border = BorderStroke(1.dp, CrimsonBoss.copy(alpha = 0.7f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("sign_out_button")
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = CrimsonBoss, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Disconnetti Account", color = CrimsonBoss)
+                if (isGuest) {
+                    GothicButton(
+                        onClick = onLinkGoogle,
+                        containerColor = ArcaneCyan,
+                        contentColor = ObsidianVoid,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("link_google_account_button")
+                    ) {
+                        Icon(Icons.Filled.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.settings_link_google), style = MaterialTheme.typography.labelLarge)
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = onSignOut,
+                        border = BorderStroke(1.dp, CrimsonBoss.copy(alpha = 0.7f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("sign_out_button")
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = CrimsonBoss, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.settings_sign_out), color = CrimsonBoss)
+                    }
                 }
             }
         },
@@ -987,12 +1408,12 @@ private fun HeroProfileDialog(
                 contentColor = ObsidianVoid,
                 modifier = Modifier.testTag("save_profile_button")
             ) {
-                Text("Salva", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.common_save), style = MaterialTheme.typography.labelLarge)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Chiudi", color = TextSecondary)
+                Text(stringResource(R.string.common_close), color = TextSecondary)
             }
         }
     )
@@ -1008,6 +1429,7 @@ private fun SettingToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clickable { onCheckedChange(!checked) }
             .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,

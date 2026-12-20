@@ -1,5 +1,7 @@
 package com.aistudio.aethelgard.kxrqzp.data.model
 
+import androidx.annotation.StringRes
+import com.aistudio.aethelgard.kxrqzp.R
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -14,7 +16,9 @@ data class CompanionDef(
     val lore: String,
     val unlockCost: Double,
     val baseDps: Double,
-    val growthFactor: Double = 1.095
+    val growthFactor: Double = 1.095,
+    @StringRes val roleRes: Int = 0,
+    @StringRes val loreRes: Int = 0
 )
 
 data class TalentDef(
@@ -23,7 +27,9 @@ data class TalentDef(
     val description: String,
     val baseShardCost: Double,
     val maxLevel: Long,
-    val bonusPerLevelPct: Long
+    val bonusPerLevelPct: Long,
+    @StringRes val nameRes: Int = 0,
+    @StringRes val descRes: Int = 0
 )
 
 data class QuestDef(
@@ -32,6 +38,8 @@ data class QuestDef(
     val description: String,
     val target: Long,
     val gemReward: Long,
+    @StringRes val titleRes: Int = 0,
+    @StringRes val descRes: Int = 0,
     val progressExtractor: (PlayerProfile) -> Long
 )
 
@@ -41,6 +49,8 @@ data class ObjectiveDef(
     val target: Long,
     val goldReward: Double,
     val gemReward: Long,
+    @StringRes val titleRes: Int = 0,
+    val milestoneStageArg: Long? = null,
     val progressExtractor: (PlayerProfile) -> Long
 )
 
@@ -52,7 +62,10 @@ data class BiomeDef(
     val tintHex: Long,
     val tintAlpha: Float,
     val enemyPool: List<Pair<String, String>>,
-    val bossNames: List<String>
+    val bossNames: List<String>,
+    @StringRes val nameRes: Int = 0,
+    val enemyPoolRes: List<Pair<Int, Int>> = emptyList(),
+    val bossNameRes: List<Int> = emptyList()
 )
 
 data class EnemyTemplate(
@@ -63,7 +76,11 @@ data class EnemyTemplate(
     val isBoss: Boolean,
     val chapterName: String,
     val biome: BiomeDef,
-    val bossModifier: BossModifier = BossModifier.NONE
+    val bossModifier: BossModifier = BossModifier.NONE,
+    @StringRes val nameRes: Int = 0,
+    @StringRes val subtitleRes: Int = 0,
+    val stage: Long = 1L,
+    val cycle: Long = 1L
 )
 
 data class ComputedStats(
@@ -93,7 +110,14 @@ object RpgGameCatalog {
                 "Spettro Muschioso" to "Eco della selva antica",
                 "Cavaliere Infranto" to "Custode perduto"
             ),
-            bossNames = listOf("Malakor, Drago d'Ossidiana", "Sylvaris, Re delle Radici")
+            bossNames = listOf("Malakor, Drago d'Ossidiana", "Sylvaris, Re delle Radici"),
+            nameRes = R.string.biome_whisper_forest,
+            enemyPoolRes = listOf(
+                R.string.enemy_whisper_1_name to R.string.enemy_whisper_1_sub,
+                R.string.enemy_whisper_2_name to R.string.enemy_whisper_2_sub,
+                R.string.enemy_whisper_3_name to R.string.enemy_whisper_3_sub
+            ),
+            bossNameRes = listOf(R.string.boss_whisper_1, R.string.boss_whisper_2)
         ),
         BiomeDef(
             id = "obsidian_ruins",
@@ -107,7 +131,14 @@ object RpgGameCatalog {
                 "Spettro Runico" to "Eco di antiche battaglie",
                 "Guardiano d'Ossidiana" to "Armatura incantata"
             ),
-            bossNames = listOf("Khorvath, Colosso Runico", "Vaelgor, Signora delle Ceneri")
+            bossNames = listOf("Khorvath, Colosso Runico", "Vaelgor, Signora delle Ceneri"),
+            nameRes = R.string.biome_obsidian_ruins,
+            enemyPoolRes = listOf(
+                R.string.enemy_obsidian_1_name to R.string.enemy_obsidian_1_sub,
+                R.string.enemy_obsidian_2_name to R.string.enemy_obsidian_2_sub,
+                R.string.enemy_obsidian_3_name to R.string.enemy_obsidian_3_sub
+            ),
+            bossNameRes = listOf(R.string.boss_obsidian_1, R.string.boss_obsidian_2)
         ),
         BiomeDef(
             id = "fire_citadel",
@@ -121,7 +152,14 @@ object RpgGameCatalog {
                 "Viverna Minore" to "Flagello alato di brace",
                 "Golem di Magma" to "Cuore incandescente"
             ),
-            bossNames = listOf("Ignis Rex, Colosso Infernale", "Pyraxis, Fenice Corrotta")
+            bossNames = listOf("Ignis Rex, Colosso Infernale", "Pyraxis, Fenice Corrotta"),
+            nameRes = R.string.biome_fire_citadel,
+            enemyPoolRes = listOf(
+                R.string.enemy_fire_1_name to R.string.enemy_fire_1_sub,
+                R.string.enemy_fire_2_name to R.string.enemy_fire_2_sub,
+                R.string.enemy_fire_3_name to R.string.enemy_fire_3_sub
+            ),
+            bossNameRes = listOf(R.string.boss_fire_1, R.string.boss_fire_2)
         ),
         BiomeDef(
             id = "frost_crypt",
@@ -135,7 +173,14 @@ object RpgGameCatalog {
                 "Lupo Artico" to "Cacciatore d'ossa",
                 "Sentinella di Brina" to "Scudo cristallino"
             ),
-            bossNames = listOf("Glacior, Tiranno di Cristallo", "Vespera, Dama del Gelo")
+            bossNames = listOf("Glacior, Tiranno di Cristallo", "Vespera, Dama del Gelo"),
+            nameRes = R.string.biome_frost_crypt,
+            enemyPoolRes = listOf(
+                R.string.enemy_frost_1_name to R.string.enemy_frost_1_sub,
+                R.string.enemy_frost_2_name to R.string.enemy_frost_2_sub,
+                R.string.enemy_frost_3_name to R.string.enemy_frost_3_sub
+            ),
+            bossNameRes = listOf(R.string.boss_frost_1, R.string.boss_frost_2)
         ),
         BiomeDef(
             id = "astral_abyss",
@@ -149,7 +194,14 @@ object RpgGameCatalog {
                 "Oracolo Infranto" to "Mente senza tempo",
                 "Araldo Stellare" to "Campione dell'abisso"
             ),
-            bossNames = listOf("Xylaroth, Divoratore di Stelle", "Aetheron, Sovrano del Vuoto")
+            bossNames = listOf("Xylaroth, Divoratore di Stelle", "Aetheron, Sovrano del Vuoto"),
+            nameRes = R.string.biome_astral_abyss,
+            enemyPoolRes = listOf(
+                R.string.enemy_abyss_1_name to R.string.enemy_abyss_1_sub,
+                R.string.enemy_abyss_2_name to R.string.enemy_abyss_2_sub,
+                R.string.enemy_abyss_3_name to R.string.enemy_abyss_3_sub
+            ),
+            bossNameRes = listOf(R.string.boss_abyss_1, R.string.boss_abyss_2)
         )
     )
 
@@ -161,7 +213,9 @@ object RpgGameCatalog {
             lore = "Primo alleato giurato, colpisce senza sosta con acciaio runico.",
             unlockCost = 15.0,
             baseDps = 6.0,
-            growthFactor = 1.09
+            growthFactor = 1.09,
+            roleRes = R.string.comp_kaelen_role,
+            loreRes = R.string.comp_kaelen_lore
         ),
         CompanionDef(
             id = "lyra",
@@ -170,7 +224,9 @@ object RpgGameCatalog {
             lore = "Canali d'energia astrale travolgono i nemici ad ogni secondo.",
             unlockCost = 95.0,
             baseDps = 34.0,
-            growthFactor = 1.095
+            growthFactor = 1.095,
+            roleRes = R.string.comp_lyra_role,
+            loreRes = R.string.comp_lyra_lore
         ),
         CompanionDef(
             id = "vorn",
@@ -179,7 +235,9 @@ object RpgGameCatalog {
             lore = "Un gigante armato di maglio capace di frantumare le corazze dei boss.",
             unlockCost = 620.0,
             baseDps = 200.0,
-            growthFactor = 1.10
+            growthFactor = 1.10,
+            roleRes = R.string.comp_vorn_role,
+            loreRes = R.string.comp_vorn_lore
         ),
         CompanionDef(
             id = "sera",
@@ -188,7 +246,9 @@ object RpgGameCatalog {
             lore = "Assassina letale che individua i punti deboli dei guardiani.",
             unlockCost = 3900.0,
             baseDps = 1250.0,
-            growthFactor = 1.105
+            growthFactor = 1.105,
+            roleRes = R.string.comp_sera_role,
+            loreRes = R.string.comp_sera_lore
         ),
         CompanionDef(
             id = "aurelius",
@@ -197,7 +257,9 @@ object RpgGameCatalog {
             lore = "Invoca la luce della Cittadella per annientare l'Abisso.",
             unlockCost = 24000.0,
             baseDps = 7800.0,
-            growthFactor = 1.11
+            growthFactor = 1.11,
+            roleRes = R.string.comp_aurelius_role,
+            loreRes = R.string.comp_aurelius_lore
         )
     )
 
@@ -208,7 +270,9 @@ object RpgGameCatalog {
             description = "+30% Danno Tocco per livello",
             baseShardCost = 2.0,
             maxLevel = 60L,
-            bonusPerLevelPct = 30L
+            bonusPerLevelPct = 30L,
+            nameRes = R.string.talent_astral_might_name,
+            descRes = R.string.talent_astral_might_desc
         ),
         TalentDef(
             id = "eternal_echo",
@@ -216,7 +280,9 @@ object RpgGameCatalog {
             description = "+30% DPS di tutti i compagni per livello",
             baseShardCost = 2.0,
             maxLevel = 60L,
-            bonusPerLevelPct = 30L
+            bonusPerLevelPct = 30L,
+            nameRes = R.string.talent_eternal_echo_name,
+            descRes = R.string.talent_eternal_echo_desc
         ),
         TalentDef(
             id = "midas_gaze",
@@ -224,7 +290,9 @@ object RpgGameCatalog {
             description = "+25% Oro da mostri e boss per livello",
             baseShardCost = 3.0,
             maxLevel = 50L,
-            bonusPerLevelPct = 25L
+            bonusPerLevelPct = 25L,
+            nameRes = R.string.talent_midas_gaze_name,
+            descRes = R.string.talent_midas_gaze_desc
         ),
         TalentDef(
             id = "titan_slayer",
@@ -232,7 +300,9 @@ object RpgGameCatalog {
             description = "+35% Danno contro i Boss per livello",
             baseShardCost = 3.0,
             maxLevel = 50L,
-            bonusPerLevelPct = 35L
+            bonusPerLevelPct = 35L,
+            nameRes = R.string.talent_titan_slayer_name,
+            descRes = R.string.talent_titan_slayer_desc
         )
     )
 
@@ -243,6 +313,8 @@ object RpgGameCatalog {
             description = "Sconfiggi 25 mostri nell'arena",
             target = 25L,
             gemReward = 25L,
+            titleRes = R.string.quest_slay_25_title,
+            descRes = R.string.quest_slay_25_desc,
             progressExtractor = { it.monstersSlain }
         ),
         QuestDef(
@@ -251,6 +323,8 @@ object RpgGameCatalog {
             description = "Esegui 100 attacchi rapidi (Tap)",
             target = 100L,
             gemReward = 20L,
+            titleRes = R.string.quest_taps_100_title,
+            descRes = R.string.quest_taps_100_desc,
             progressExtractor = { it.totalTaps }
         ),
         QuestDef(
@@ -259,6 +333,8 @@ object RpgGameCatalog {
             description = "Raggiungi lo Stage 10",
             target = 10L,
             gemReward = 40L,
+            titleRes = R.string.quest_stage_10_title,
+            descRes = R.string.quest_stage_10_desc,
             progressExtractor = { it.maxStage }
         ),
         QuestDef(
@@ -267,6 +343,8 @@ object RpgGameCatalog {
             description = "Sconfiggi 5 Boss di capitolo",
             target = 5L,
             gemReward = 50L,
+            titleRes = R.string.quest_boss_5_title,
+            descRes = R.string.quest_boss_5_desc,
             progressExtractor = { it.bossesSlain }
         ),
         QuestDef(
@@ -275,6 +353,8 @@ object RpgGameCatalog {
             description = "Forgia 5 reliquie nella Forgia",
             target = 5L,
             gemReward = 45L,
+            titleRes = R.string.quest_forge_5_title,
+            descRes = R.string.quest_forge_5_desc,
             progressExtractor = { it.itemsForged }
         ),
         QuestDef(
@@ -283,6 +363,8 @@ object RpgGameCatalog {
             description = "Sconfiggi 250 mostri totali",
             target = 250L,
             gemReward = 75L,
+            titleRes = R.string.quest_slay_250_title,
+            descRes = R.string.quest_slay_250_desc,
             progressExtractor = { it.monstersSlain }
         ),
         QuestDef(
@@ -291,6 +373,8 @@ object RpgGameCatalog {
             description = "Raggiungi lo Stage 30",
             target = 30L,
             gemReward = 120L,
+            titleRes = R.string.quest_stage_30_title,
+            descRes = R.string.quest_stage_30_desc,
             progressExtractor = { it.maxStage }
         ),
         QuestDef(
@@ -299,26 +383,28 @@ object RpgGameCatalog {
             description = "Completa 1 Rinascita Astrale",
             target = 1L,
             gemReward = 150L,
+            titleRes = R.string.quest_prestige_1_title,
+            descRes = R.string.quest_prestige_1_desc,
             progressExtractor = { it.prestigeCount }
         )
     )
 
     val objectives: List<ObjectiveDef> = listOf(
-        ObjectiveDef("obj_taps_5", "Esegui 5 attacchi nell'arena", 5L, 30.0, 0L) { it.totalTaps },
-        ObjectiveDef("obj_tap_lv2", "Potenzia Lama Solare al Lv.2", 2L, 45.0, 5L) { it.tapDamageLevel },
-        ObjectiveDef("obj_kaelen_lv3", "Porta Kaelen almeno al Lv.3", 3L, 70.0, 5L) { it.companions["kaelen"] ?: 0L },
-        ObjectiveDef("obj_boss_1", "Sconfiggi il boss allo Stage 5", 1L, 120.0, 15L) { it.bossesSlain },
-        ObjectiveDef("obj_forge_1", "Forgia la prima reliquia", 1L, 150.0, 20L) { it.itemsForged },
-        ObjectiveDef("obj_daily_1", "Completa una missione giornaliera", 1L, 200.0, 18L) { it.missionState.streakDays.toLong() },
-        ObjectiveDef("obj_pvp_1", "Combatti nell'Arena dei Campioni", 1L, 220.0, 20L) { it.pvpState.wins + it.pvpState.losses },
-        ObjectiveDef("obj_lyra", "Sblocca Lyra (Arcanista)", 1L, 250.0, 15L) { (it.companions["lyra"] ?: 0L).coerceAtMost(1L) },
-        ObjectiveDef("obj_stage_10", "Raggiungi lo Stage 10", 10L, 450.0, 25L) { it.maxStage },
-        ObjectiveDef("obj_stage_15", "Raggiungi lo Stage 15 (Ascensione)", 15L, 900.0, 30L) { it.maxStage },
-        ObjectiveDef("obj_prestige_1", "Completa la Prima Ascensione", 1L, 500.0, 50L) { it.prestigeCount },
-        ObjectiveDef("obj_stage_25", "Entra nelle Rovine d'Ossidiana (Stage 26)", 26L, 5_000.0, 40L) { it.maxStage },
-        ObjectiveDef("obj_stage_50", "Raggiungi lo Stage 50", 50L, 45_000.0, 75L) { it.maxStage },
-        ObjectiveDef("obj_stage_100", "Raggiungi lo Stage 100", 100L, 1_500_000.0, 120L) { it.maxStage },
-        ObjectiveDef("obj_stage_200", "Raggiungi lo Stage 200", 200L, 1e12, 200L) { it.maxStage }
+        ObjectiveDef("obj_taps_5", "Esegui 5 attacchi nell'arena", 5L, 30.0, 0L, R.string.obj_taps_5) { it.totalTaps },
+        ObjectiveDef("obj_tap_lv2", "Potenzia Lama Solare al Lv.2", 2L, 45.0, 5L, R.string.obj_tap_lv2) { it.tapDamageLevel },
+        ObjectiveDef("obj_kaelen_lv3", "Porta Kaelen almeno al Lv.3", 3L, 70.0, 5L, R.string.obj_kaelen_lv3) { it.companions["kaelen"] ?: 0L },
+        ObjectiveDef("obj_boss_1", "Sconfiggi il boss allo Stage 5", 1L, 120.0, 15L, R.string.obj_boss_1) { it.bossesSlain },
+        ObjectiveDef("obj_forge_1", "Forgia la prima reliquia", 1L, 150.0, 20L, R.string.obj_forge_1) { it.itemsForged },
+        ObjectiveDef("obj_daily_1", "Completa una missione giornaliera", 1L, 200.0, 18L, R.string.obj_daily_1) { it.missionState.streakDays.toLong() },
+        ObjectiveDef("obj_pvp_1", "Combatti nell'Arena dei Campioni", 1L, 220.0, 20L, R.string.obj_pvp_1) { it.pvpState.wins + it.pvpState.losses },
+        ObjectiveDef("obj_lyra", "Sblocca Lyra (Arcanista)", 1L, 250.0, 15L, R.string.obj_lyra) { (it.companions["lyra"] ?: 0L).coerceAtMost(1L) },
+        ObjectiveDef("obj_stage_10", "Raggiungi lo Stage 10", 10L, 450.0, 25L, R.string.obj_stage_10) { it.maxStage },
+        ObjectiveDef("obj_stage_15", "Raggiungi lo Stage 15 (Ascensione)", 15L, 900.0, 30L, R.string.obj_stage_15) { it.maxStage },
+        ObjectiveDef("obj_prestige_1", "Completa la Prima Ascensione", 1L, 500.0, 50L, R.string.obj_prestige_1) { it.prestigeCount },
+        ObjectiveDef("obj_stage_25", "Entra nelle Rovine d'Ossidiana (Stage 26)", 26L, 5_000.0, 40L, R.string.obj_stage_25) { it.maxStage },
+        ObjectiveDef("obj_stage_50", "Raggiungi lo Stage 50", 50L, 45_000.0, 75L, R.string.obj_stage_50) { it.maxStage },
+        ObjectiveDef("obj_stage_100", "Raggiungi lo Stage 100", 100L, 1_500_000.0, 120L, R.string.obj_stage_100) { it.maxStage },
+        ObjectiveDef("obj_stage_200", "Raggiungi lo Stage 200", 200L, 1e12, 200L, R.string.obj_stage_200) { it.maxStage }
     )
 
     fun currentObjective(profile: PlayerProfile, claimedObjectiveIds: Set<String>): ObjectiveDef {
@@ -332,6 +418,8 @@ object RpgGameCatalog {
             target = nextMilestone,
             goldReward = SafeMath.sanitize(enemyForStage(nextMilestone).goldReward * 8.0, min = 1000.0),
             gemReward = 100L,
+            titleRes = R.string.obj_reach_stage_fmt,
+            milestoneStageArg = nextMilestone,
             progressExtractor = { it.maxStage }
         )
     }
@@ -394,11 +482,16 @@ object RpgGameCatalog {
                 isBoss = true,
                 chapterName = chapterLabel,
                 biome = biome,
-                bossModifier = modifier
+                bossModifier = modifier,
+                nameRes = biome.bossNameRes.getOrElse(bossIdx) { 0 },
+                subtitleRes = 0,
+                stage = safeStage,
+                cycle = cycle
             )
         } else {
             val mobIdx = ((safeStage - 1L) % biome.enemyPool.size).toInt()
             val (name, sub) = biome.enemyPool[mobIdx]
+            val (nameRes, subRes) = biome.enemyPoolRes.getOrElse(mobIdx) { 0 to 0 }
             EnemyTemplate(
                 name = name,
                 subtitle = sub,
@@ -407,7 +500,11 @@ object RpgGameCatalog {
                 isBoss = false,
                 chapterName = chapterLabel,
                 biome = biome,
-                bossModifier = BossModifier.NONE
+                bossModifier = BossModifier.NONE,
+                nameRes = nameRes,
+                subtitleRes = subRes,
+                stage = safeStage,
+                cycle = cycle
             )
         }
     }
@@ -479,15 +576,25 @@ object RpgGameCatalog {
         return SafeMath.sanitize(ceil(45.0 * rarityFactor * 1.18.pow(safeLv)), min = 45.0)
     }
 
-    fun forgeGoldCost(maxStage: Long): Double {
+    fun forgeGoldCost(maxStage: Long, weeklyEvent: WeeklyEventType? = null): Double {
         val safeStage = (maxStage - 1L).coerceAtLeast(0L).toDouble()
-        return SafeMath.sanitize(ceil(120.0 * 1.13.pow(safeStage)), min = 120.0)
+        val base = SafeMath.sanitize(ceil(120.0 * 1.13.pow(safeStage)), min = 120.0)
+        return if (weeklyEvent == WeeklyEventType.MASTER_FORGE) {
+            SafeMath.sanitize(ceil(base * 0.80), min = 96.0)
+        } else {
+            base
+        }
     }
 
-    fun computePrestigeShards(stage: Long): Double {
+    fun computePrestigeShards(stage: Long, weeklyEvent: WeeklyEventType? = null): Double {
         if (stage < 15L) return 0.0
         val raw = floor(1.5 * ((stage - 5L).coerceAtLeast(10L) / 10.0).pow(1.65))
-        return SafeMath.sanitize(raw, min = 1.0)
+        val base = SafeMath.sanitize(raw, min = 1.0)
+        return if (weeklyEvent == WeeklyEventType.ASTRAL_RIFT) {
+            SafeMath.sanitize(ceil(base * 1.30), min = 1.0)
+        } else {
+            base
+        }
     }
 
     const val MAX_INVENTORY_SIZE = 60
@@ -598,7 +705,11 @@ object RpgGameCatalog {
         return items.sumOf { Rarity.fromRaw(it.rarity).gemSalvage }
     }
 
-    fun computeStats(profile: PlayerProfile, equipment: List<EquipmentItem>): ComputedStats {
+    fun computeStats(
+        profile: PlayerProfile,
+        equipment: List<EquipmentItem>,
+        weeklyEvent: WeeklyEventType? = null
+    ): ComputedStats {
         val heroClass = HeroClass.fromRaw(profile.heroClass)
         // Strict invariant: count at most one equipped item per slot (the strongest)
         val equippedItems = effectiveEquippedBySlot(equipment).values
@@ -631,14 +742,16 @@ object RpgGameCatalog {
             min = 1.0
         )
 
+        val bloodMoonCritBonus = if (weeklyEvent == WeeklyEventType.BLOOD_MOON) 6.0 else 0.0
         val critChancePct = SafeMath.sanitize(
-            5.0 + profile.critChanceLevel * 1.5 + heroClass.critBonusPct + equipCritPct,
+            5.0 + profile.critChanceLevel * 1.5 + heroClass.critBonusPct + equipCritPct + bloodMoonCritBonus,
             min = 5.0,
-            max = 75.0
+            max = if (weeklyEvent == WeeklyEventType.BLOOD_MOON) 81.0 else 75.0
         )
-        val critMultiplier = 2.25
+        val critMultiplier = if (weeklyEvent == WeeklyEventType.BLOOD_MOON) 2.25 * 1.25 else 2.25
+        val goldEventMult = if (weeklyEvent == WeeklyEventType.GOLD_TIDE) 1.50 else 1.0
         val goldMultiplier = SafeMath.sanitize(
-            (1.0 + profile.goldBonusLevel * 0.15 + equipGoldPct / 100.0 + midasLv * 0.25) * heroClass.goldBonusMultiplier,
+            (1.0 + profile.goldBonusLevel * 0.15 + equipGoldPct / 100.0 + midasLv * 0.25) * heroClass.goldBonusMultiplier * goldEventMult,
             min = 1.0
         )
         val bossDamageMultiplier = SafeMath.sanitize(1.0 + titanLv * 0.35, min = 1.0)
@@ -647,7 +760,7 @@ object RpgGameCatalog {
             tapDamage * 2.0 + partyDps * 3.0 + profile.maxStage * 25.0,
             min = 1.0
         )
-        val prestigeShardsEarned = computePrestigeShards(profile.stage)
+        val prestigeShardsEarned = computePrestigeShards(profile.stage, weeklyEvent)
 
         return ComputedStats(
             tapDamage = tapDamage,
@@ -661,13 +774,34 @@ object RpgGameCatalog {
         )
     }
 
-    fun rollEquipment(userId: String, maxStage: Long, mythicForge: Boolean): EquipmentItem {
+    fun rollEquipment(
+        userId: String,
+        maxStage: Long,
+        mythicForge: Boolean,
+        useEnglish: Boolean = false,
+        masterForgeEvent: Boolean = false
+    ): EquipmentItem {
         val roll = Random.nextInt(100)
         val rarity = if (mythicForge) {
+            if (masterForgeEvent) {
+                when {
+                    roll < 35 -> Rarity.LEGENDARY
+                    roll < 83 -> Rarity.EPIC
+                    else -> Rarity.RARE
+                }
+            } else {
+                when {
+                    roll < 25 -> Rarity.LEGENDARY
+                    roll < 70 -> Rarity.EPIC
+                    else -> Rarity.RARE
+                }
+            }
+        } else if (masterForgeEvent) {
             when {
-                roll < 25 -> Rarity.LEGENDARY
-                roll < 70 -> Rarity.EPIC
-                else -> Rarity.RARE
+                roll < 8 -> Rarity.LEGENDARY
+                roll < 30 -> Rarity.EPIC
+                roll < 68 -> Rarity.RARE
+                else -> Rarity.COMMON
             }
         } else {
             when {
@@ -679,19 +813,35 @@ object RpgGameCatalog {
         }
 
         val slot = EquipSlot.entries.random()
-        val prefixes = when (rarity) {
-            Rarity.COMMON -> listOf("Logora", "Di Ferro", "Antica")
-            Rarity.RARE -> listOf("Runica", "D'Argento", "Incantata")
-            Rarity.EPIC -> listOf("D'Ossidiana", "Cremisi", "Sovrana")
-            Rarity.LEGENDARY -> listOf("Astrale", "Eterna", "Del Drago Solare")
+        val itemName = if (useEnglish) {
+            val prefixesEn = when (rarity) {
+                Rarity.COMMON -> listOf("Worn", "Iron", "Ancient")
+                Rarity.RARE -> listOf("Runic", "Silver", "Enchanted")
+                Rarity.EPIC -> listOf("Obsidian", "Crimson", "Sovereign")
+                Rarity.LEGENDARY -> listOf("Astral", "Eternal", "Sun-Dragon")
+            }
+            val baseEn = when (slot) {
+                EquipSlot.WEAPON -> listOf("Blade", "Claymore", "Lance", "Axe").random()
+                EquipSlot.ARMOR -> listOf("Cuirass", "Plate", "Cloak", "Aegis").random()
+                EquipSlot.AMULET -> listOf("Amulet", "Talisman", "Pendant", "Sigil").random()
+                EquipSlot.RING -> listOf("Ring", "Band", "Signet", "Loop").random()
+            }
+            "${prefixesEn.random()} $baseEn"
+        } else {
+            val prefixes = when (rarity) {
+                Rarity.COMMON -> listOf("Logora", "Di Ferro", "Antica")
+                Rarity.RARE -> listOf("Runica", "D'Argento", "Incantata")
+                Rarity.EPIC -> listOf("D'Ossidiana", "Cremisi", "Sovrana")
+                Rarity.LEGENDARY -> listOf("Astrale", "Eterna", "Del Drago Solare")
+            }
+            val baseName = when (slot) {
+                EquipSlot.WEAPON -> listOf("Lama", "Spadone", "Lancia", "Ascia").random()
+                EquipSlot.ARMOR -> listOf("Corazza", "Piastra", "Mantello", "Egida").random()
+                EquipSlot.AMULET -> listOf("Amuleto", "Talismano", "Ciondolo", "Sigillo").random()
+                EquipSlot.RING -> listOf("Anello", "Fede", "Cerchio", "Vera").random()
+            }
+            "$baseName ${prefixes.random()}"
         }
-        val baseName = when (slot) {
-            EquipSlot.WEAPON -> listOf("Lama", "Spadone", "Lancia", "Ascia").random()
-            EquipSlot.ARMOR -> listOf("Corazza", "Piastra", "Mantello", "Egida").random()
-            EquipSlot.AMULET -> listOf("Amuleto", "Talismano", "Ciondolo", "Sigillo").random()
-            EquipSlot.RING -> listOf("Anello", "Fede", "Cerchio", "Vera").random()
-        }
-        val itemName = "$baseName ${prefixes.random()}"
         val stageScale = SafeMath.sanitize((1.0 + maxStage * 0.45) * 1.04.pow(maxStage.coerceAtMost(2000L).toDouble()) * rarity.statScale, min = 1.0)
 
         val atkBonus = when (slot) {

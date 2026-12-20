@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -25,15 +26,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.aistudio.aethelgard.kxrqzp.R
 import com.aistudio.aethelgard.kxrqzp.data.model.GeneratedMission
 import com.aistudio.aethelgard.kxrqzp.data.model.MissionCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.MissionEngine
 import com.aistudio.aethelgard.kxrqzp.data.model.MissionState
 import com.aistudio.aethelgard.kxrqzp.data.model.RpgGameCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.StreakMilestone
+import com.aistudio.aethelgard.kxrqzp.ui.i18n.LocaleHelper
 import com.aistudio.aethelgard.kxrqzp.ui.theme.AmethystEpic
 import com.aistudio.aethelgard.kxrqzp.ui.theme.AntiqueBrass
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ArcaneCyan
@@ -54,10 +59,12 @@ import com.aistudio.aethelgard.kxrqzp.ui.viewmodel.RpgDashboardData
 @Composable
 fun DailyWeeklyMissionsList(
     data: RpgDashboardData,
+    leftHandedMode: Boolean = false,
     onClaimMission: (GeneratedMission) -> Unit,
     onClaimDailyAllClear: () -> Unit,
     onClaimStreakMilestone: (StreakMilestone) -> Unit
 ) {
+    val context = LocalContext.current
     val state = data.profile.missionState
     val allClearReady = MissionEngine.isDailyAllClearReady(state, data.dailyMissions)
     val allClearClaimed = state.dailyAllClearClaimedKey >= state.dailyKey
@@ -97,13 +104,16 @@ fun DailyWeeklyMissionsList(
                         ) {
                             Icon(GothicIcons.CrimsonFlame, contentDescription = null, tint = BrightGold, modifier = Modifier.size(22.dp))
                             Column {
+                                val dayUnit = stringResource(
+                                    if (state.streakDays == 1) R.string.missions_day_singular else R.string.missions_day_plural
+                                )
                                 Text(
-                                    text = "Serie Giornaliera: ${state.streakDays} ${if (state.streakDays == 1) "giorno" else "giorni"}",
+                                    text = stringResource(R.string.missions_streak_title, state.streakDays, dayUnit),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = BrightGold
                                 )
                                 Text(
-                                    text = "Completa almeno 1 missione al giorno per aumentare la serie",
+                                    text = stringResource(R.string.missions_streak_sub),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextSecondary
                                 )
@@ -132,21 +142,21 @@ fun DailyWeeklyMissionsList(
                                 enabled = ready,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(52.dp)
+                                    .heightIn(min = 52.dp)
                                     .testTag("streak_milestone_${milestone.days}")
                             ) {
                                 Column(
-                                    modifier = Modifier.fillMaxSize().padding(4.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
                                     Text(
-                                        text = "${milestone.days}g",
+                                        text = stringResource(R.string.missions_streak_chip_day, milestone.days),
                                         style = MaterialTheme.typography.labelLarge,
                                         color = if (ready || claimed) chipColor else TextPrimary
                                     )
                                     Text(
-                                        text = if (claimed) "Preso" else "+${milestone.gemReward}g",
+                                        text = if (claimed) stringResource(R.string.common_claimed) else stringResource(R.string.missions_streak_chip_gem, milestone.gemReward),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (ready) BrightGold else TextSecondary,
                                         maxLines = 1
@@ -162,8 +172,8 @@ fun DailyWeeklyMissionsList(
         // Daily section header + reset countdown
         item {
             SectionHeaderRow(
-                title = "Missioni Giornaliere",
-                countdown = "Reset tra ${MissionEngine.formatCountdown(data.dailyResetInMs)}",
+                title = stringResource(R.string.missions_daily_header),
+                countdown = stringResource(R.string.missions_reset_in, LocaleHelper.formatCountdown(context, data.dailyResetInMs)),
                 accent = BurnishedGold
             )
         }
@@ -173,6 +183,7 @@ fun DailyWeeklyMissionsList(
                 mission = mission,
                 state = state,
                 accent = BurnishedGold,
+                leftHandedMode = leftHandedMode,
                 onClaim = { onClaimMission(mission) }
             )
         }
@@ -194,7 +205,25 @@ fun DailyWeeklyMissionsList(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(
+                    val claimBtn: @Composable () -> Unit = {
+                        GothicButton(
+                            onClick = onClaimDailyAllClear,
+                            enabled = allClearReady,
+                            containerColor = EmeraldReady,
+                            contentColor = ObsidianVoid,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("claim_daily_all_clear_button")
+                        ) {
+                            if (allClearClaimed) {
+                                Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(R.string.cd_claimed_f), tint = EmeraldReady, modifier = Modifier.size(18.dp))
+                            } else {
+                                Text(stringResource(R.string.common_claim), style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                    if (leftHandedMode) claimBtn() else Icon(
                         imageVector = GothicIcons.CrownHall,
                         contentDescription = null,
                         tint = if (allClearReady) EmeraldReady else BrightGold,
@@ -202,33 +231,26 @@ fun DailyWeeklyMissionsList(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Bonus Giornaliero Completo (3/3)",
+                            text = stringResource(R.string.missions_all_clear_title),
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (allClearReady) EmeraldReady else TextPrimary
+                            color = if (allClearReady) EmeraldReady else MaterialTheme.colorScheme.onSurface
                         )
+                        val goldLabel = stringResource(R.string.currency_gold)
+                        val gemsLabel = stringResource(R.string.currency_gems)
+                        val shardsShort = stringResource(R.string.currency_shards_short)
                         Text(
-                            text = "+${RpgGameCatalog.formatCompactNumber(bonusGold)} Oro • +$bonusGems Gemme" +
-                                if (bonusShards > 0.0) " • +${RpgGameCatalog.formatCompactNumber(bonusShards)} Fram." else "",
+                            text = "+${RpgGameCatalog.formatCompactNumber(bonusGold)} $goldLabel • +$bonusGems $gemsLabel" +
+                                if (bonusShards > 0.0) " • +${RpgGameCatalog.formatCompactNumber(bonusShards)} $shardsShort" else "",
                             style = MaterialTheme.typography.labelSmall,
                             color = BurnishedGold
                         )
                     }
-                    GothicButton(
-                        onClick = onClaimDailyAllClear,
-                        enabled = allClearReady,
-                        containerColor = EmeraldReady,
-                        contentColor = ObsidianVoid,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("claim_daily_all_clear_button")
-                    ) {
-                        if (allClearClaimed) {
-                            Icon(Icons.Filled.CheckCircle, contentDescription = "Riscosso", tint = EmeraldReady, modifier = Modifier.size(18.dp))
-                        } else {
-                            Text("Riscuoti", style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
+                    if (leftHandedMode) Icon(
+                        imageVector = GothicIcons.CrownHall,
+                        contentDescription = null,
+                        tint = if (allClearReady) EmeraldReady else BrightGold,
+                        modifier = Modifier.size(28.dp)
+                    ) else claimBtn()
                 }
             }
         }
@@ -237,8 +259,8 @@ fun DailyWeeklyMissionsList(
         item {
             Spacer(modifier = Modifier.height(6.dp))
             SectionHeaderRow(
-                title = "Missioni Settimanali",
-                countdown = "Lunedì tra ${MissionEngine.formatCountdown(data.weeklyResetInMs)}",
+                title = stringResource(R.string.missions_weekly_header),
+                countdown = stringResource(R.string.missions_monday_in, LocaleHelper.formatCountdown(context, data.weeklyResetInMs)),
                 accent = AmethystEpic
             )
         }
@@ -248,6 +270,7 @@ fun DailyWeeklyMissionsList(
                 mission = mission,
                 state = state,
                 accent = AmethystEpic,
+                leftHandedMode = leftHandedMode,
                 onClaim = { onClaimMission(mission) }
             )
         }
@@ -293,6 +316,7 @@ private fun GeneratedMissionCard(
     mission: GeneratedMission,
     state: MissionState,
     accent: Color,
+    leftHandedMode: Boolean,
     onClaim: () -> Unit
 ) {
     val current = MissionEngine.progressFor(state, mission)
@@ -320,21 +344,49 @@ private fun GeneratedMissionCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            val claimBtn: @Composable () -> Unit = {
+                GothicButton(
+                    onClick = onClaim,
+                    enabled = ready,
+                    containerColor = EmeraldReady,
+                    contentColor = ObsidianVoid,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("claim_gen_mission_${mission.instanceKey}")
+                ) {
+                    if (claimed) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(R.string.cd_claimed_f), tint = EmeraldReady, modifier = Modifier.size(18.dp))
+                    } else {
+                        Text(
+                            text = stringResource(if (ready) R.string.common_claim else R.string.common_in_progress),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            }
+            if (leftHandedMode) claimBtn()
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
+                val missionTitle = if (mission.titleRes != 0) stringResource(mission.titleRes) else mission.title
+                val missionDesc = if (mission.descriptionPatternRes != 0) {
+                    stringResource(mission.descriptionPatternRes, mission.targetLabel)
+                } else {
+                    mission.description
+                }
                 Text(
-                    text = mission.title,
+                    text = missionTitle,
                     style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = mission.description,
+                    text = missionDesc,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 GothicProgressBar(
                     progress = frac,
@@ -349,11 +401,14 @@ private fun GeneratedMissionCard(
                     Text(
                         text = "${RpgGameCatalog.formatCompactNumber(current)} / ${RpgGameCatalog.formatCompactNumber(mission.target)}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    val goldLabel = stringResource(R.string.currency_gold)
+                    val gemsLabel = stringResource(R.string.currency_gems)
+                    val shardsShort = stringResource(R.string.currency_shards_short)
                     Text(
-                        text = "+${RpgGameCatalog.formatCompactNumber(mission.goldReward)} Oro • +${mission.gemReward} Gem." +
-                            if (mission.shardReward > 0.0) " • +${RpgGameCatalog.formatCompactNumber(mission.shardReward)} Fr." else "",
+                        text = "+${RpgGameCatalog.formatCompactNumber(mission.goldReward)} $goldLabel • +${mission.gemReward} $gemsLabel" +
+                            if (mission.shardReward > 0.0) " • +${RpgGameCatalog.formatCompactNumber(mission.shardReward)} $shardsShort" else "",
                         style = MaterialTheme.typography.labelSmall,
                         color = ArcaneCyan,
                         maxLines = 1,
@@ -361,23 +416,7 @@ private fun GeneratedMissionCard(
                     )
                 }
             }
-
-            GothicButton(
-                onClick = onClaim,
-                enabled = ready,
-                containerColor = EmeraldReady,
-                contentColor = ObsidianVoid,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                modifier = Modifier
-                    .height(48.dp)
-                    .testTag("claim_gen_mission_${mission.instanceKey}")
-            ) {
-                if (claimed) {
-                    Icon(Icons.Filled.CheckCircle, contentDescription = "Riscossa", tint = EmeraldReady, modifier = Modifier.size(18.dp))
-                } else {
-                    Text(if (ready) "Riscuoti" else "In corso", style = MaterialTheme.typography.labelMedium)
-                }
-            }
+            if (!leftHandedMode) claimBtn()
         }
     }
 }

@@ -53,10 +53,12 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.aethelgard.kxrqzp.R
 import com.aistudio.aethelgard.kxrqzp.data.model.BossModifier
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipSlot
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipmentItem
@@ -136,7 +138,7 @@ fun BossIntroBannerOverlay(
                 ) {
                     Icon(GothicIcons.BossSkull, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
                     Text(
-                        text = "GUARDIANO • STAGE $stage",
+                        text = stringResource(R.string.boss_intro_header, stage),
                         style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.6.sp),
                         color = accent
                     )
@@ -154,7 +156,7 @@ fun BossIntroBannerOverlay(
                         border = BorderStroke(1.dp, accent)
                     ) {
                         Text(
-                            text = "${modifierDef.displayName.uppercase()} — ${modifierDef.description}",
+                            text = "${stringResource(modifierDef.nameRes).uppercase()} — ${stringResource(modifierDef.descRes)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextPrimary,
                             textAlign = TextAlign.Center,
@@ -185,6 +187,7 @@ fun AscensionCinematicOverlay(
     shardsGained: Double,
     totalShardsAfter: Double,
     reduceEffects: Boolean,
+    reduceFlashes: Boolean = false,
     onDismiss: () -> Unit
 ) {
     val reveal = remember { Animatable(if (reduceEffects) 1f else 0f) }
@@ -202,7 +205,7 @@ fun AscensionCinematicOverlay(
             label = "ascSpin"
         )
     } else remember { mutableFloatStateOf(0f) }
-    val pulse by if (!reduceEffects) {
+    val pulse by if (!reduceEffects && !reduceFlashes) {
         infinite.animateFloat(
             initialValue = 0.85f,
             targetValue = 1.15f,
@@ -222,7 +225,7 @@ fun AscensionCinematicOverlay(
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (!reduceEffects) {
+        if (!reduceEffects && !reduceFlashes) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height / 2f)
                 val maxR = size.minDimension * 0.65f
@@ -308,13 +311,13 @@ fun AscensionCinematicOverlay(
                     modifier = Modifier.size(48.dp)
                 )
                 Text(
-                    text = "RINASCITA ASTRALE",
+                    text = stringResource(R.string.ascension_overlay_title),
                     style = MaterialTheme.typography.headlineMedium,
                     color = BrightGold,
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "La tua anima risorge più potente attraverso le stelle.",
+                    text = stringResource(R.string.ascension_overlay_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
                     textAlign = TextAlign.Center
@@ -332,12 +335,18 @@ fun AscensionCinematicOverlay(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "+${RpgGameCatalog.formatCompactNumber(shardsGained)} Frammenti Astrali",
+                            text = stringResource(
+                                R.string.ascension_overlay_gained,
+                                RpgGameCatalog.formatCompactNumber(shardsGained)
+                            ),
                             style = MaterialTheme.typography.titleLarge,
                             color = BrightGold
                         )
                         Text(
-                            text = "Bonus permanente totale: +${RpgGameCatalog.formatCompactNumber(totalShardsAfter * 35.0)}% Danno",
+                            text = stringResource(
+                                R.string.ascension_overlay_total_bonus,
+                                RpgGameCatalog.formatCompactNumber(totalShardsAfter * 35.0)
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = ArcaneCyan
                         )
@@ -353,7 +362,7 @@ fun AscensionCinematicOverlay(
                         .fillMaxWidth()
                         .testTag("dismiss_ascension_overlay")
                 ) {
-                    Text("Continua il Viaggio", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ascension_overlay_continue), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -368,6 +377,7 @@ fun AscensionCinematicOverlay(
 fun ForgeRevealOverlay(
     item: EquipmentItem,
     reduceEffects: Boolean,
+    reduceFlashes: Boolean = false,
     onDismiss: () -> Unit
 ) {
     val rarity = Rarity.fromRaw(item.rarity)
@@ -397,7 +407,7 @@ fun ForgeRevealOverlay(
             label = "forgeSpin"
         )
     } else remember { mutableFloatStateOf(0f) }
-    val pulse by if (!reduceEffects && isEpicOrHigher) {
+    val pulse by if (!reduceEffects && !reduceFlashes && isEpicOrHigher) {
         infinite.animateFloat(
             initialValue = 0.86f,
             targetValue = 1.16f,
@@ -417,7 +427,7 @@ fun ForgeRevealOverlay(
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (!reduceEffects && rarity != Rarity.COMMON) {
+        if (!reduceEffects && !reduceFlashes && rarity != Rarity.COMMON) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height / 2f)
                 val baseR = size.minDimension * (if (isLegendary) 0.58f else 0.36f)
@@ -490,7 +500,7 @@ fun ForgeRevealOverlay(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = if (isLegendary) "RELIQUIA LEGGENDARIA!" else "FORGIA RIUSCITA",
+                    text = stringResource(if (isLegendary) R.string.forge_reveal_legendary else R.string.forge_reveal_success),
                     style = if (isLegendary) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
                     color = accent,
                     textAlign = TextAlign.Center
@@ -510,7 +520,7 @@ fun ForgeRevealOverlay(
                     )
                 }
                 Text(
-                    text = "${rarity.displayName.uppercase()} • ${slot.displayName.uppercase()}",
+                    text = "${stringResource(rarity.nameRes).uppercase()} • ${stringResource(slot.nameRes).uppercase()}",
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.1.sp),
                     color = accent
                 )
@@ -520,12 +530,16 @@ fun ForgeRevealOverlay(
                     color = if (isLegendary) BrightGold else TextPrimary,
                     textAlign = TextAlign.Center
                 )
+                val tapLabel = stringResource(R.string.stat_tap)
+                val dpsLabel = stringResource(R.string.stat_dps)
+                val critLabel = stringResource(R.string.stat_crit)
+                val goldLabel = stringResource(R.string.stat_gold)
                 Text(
                     text = buildList {
-                        if (item.atkBonus > 0.0) add("+${RpgGameCatalog.formatCompactNumber(item.atkBonus)} Tocco")
-                        if (item.dpsMultiplierPct > 0.0) add("+${RpgGameCatalog.formatCompactNumber(item.dpsMultiplierPct)}% DPS")
-                        if (item.critBonusPct > 0L) add("+${item.critBonusPct}% Crit")
-                        if (item.goldBonusPct > 0L) add("+${item.goldBonusPct}% Oro")
+                        if (item.atkBonus > 0.0) add("+${RpgGameCatalog.formatCompactNumber(item.atkBonus)} $tapLabel")
+                        if (item.dpsMultiplierPct > 0.0) add("+${RpgGameCatalog.formatCompactNumber(item.dpsMultiplierPct)}% $dpsLabel")
+                        if (item.critBonusPct > 0L) add("+${item.critBonusPct}% $critLabel")
+                        if (item.goldBonusPct > 0L) add("+${item.goldBonusPct}% $goldLabel")
                     }.joinToString("  •  "),
                     style = MaterialTheme.typography.labelMedium,
                     color = BurnishedGold,
@@ -540,7 +554,7 @@ fun ForgeRevealOverlay(
                         .fillMaxWidth()
                         .testTag("dismiss_forge_reveal")
                 ) {
-                    Text("Raccogli Reliquia", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.forge_reveal_collect), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 }
             }
         }

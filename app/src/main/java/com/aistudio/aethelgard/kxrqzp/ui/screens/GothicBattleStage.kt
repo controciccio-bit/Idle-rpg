@@ -158,6 +158,7 @@ fun GothicBattleStage(
     lastSlashAngleDeg: Float,
     resetViewSignal: Long,
     reduceEffects: Boolean,
+    reduceFlashes: Boolean = false,
     batterySaver: Boolean,
     isAppInForeground: Boolean,
     onTapAttack: () -> Unit,
@@ -311,7 +312,7 @@ fun GothicBattleStage(
     } else {
         remember { mutableFloatStateOf(0f) }
     }
-    val torchPulse by if (isAppInForeground && !reduceEffects) {
+    val torchPulse by if (isAppInForeground && !reduceEffects && !reduceFlashes) {
         infinite.animateFloat(
             initialValue = 0.86f,
             targetValue = 1.14f,
@@ -361,9 +362,11 @@ fun GothicBattleStage(
             enemyRecoil.snapTo(1f)
             enemyRecoil.animateTo(0f, spring(stiffness = 440f, dampingRatio = 0.5f))
         }
-        launch {
-            enemyFlash.snapTo(if (reduceEffects) 0.35f else if (isHeavy) 0.92f else 0.70f)
-            enemyFlash.animateTo(0f, tween(165))
+        if (!reduceFlashes) {
+            launch {
+                enemyFlash.snapTo(if (reduceEffects) 0.35f else if (isHeavy) 0.92f else 0.70f)
+                enemyFlash.animateTo(0f, tween(165))
+            }
         }
         if (!reduceEffects) {
             launch {
@@ -423,10 +426,12 @@ fun GothicBattleStage(
         }
         if (killedBoss && !reduceEffects) {
             slowMoRemainingSec = 0.28f
-            launch {
-                shockwaveAnim.snapTo(0.02f)
-                shockwaveAnim.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
-                shockwaveAnim.snapTo(0f)
+            if (!reduceFlashes) {
+                launch {
+                    shockwaveAnim.snapTo(0.02f)
+                    shockwaveAnim.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+                    shockwaveAnim.snapTo(0f)
+                }
             }
         }
         launch {
@@ -659,10 +664,10 @@ fun GothicBattleStage(
                 radius = size.minDimension * 0.48f,
                 center = Offset(w * 0.78f + panOffsetX * 0.5f, h * 0.48f)
             )
-            if (goldRainActive || dailyGoldActive) {
+            if ((goldRainActive || dailyGoldActive) && !reduceFlashes) {
                 drawRect(color = BrightGold.copy(alpha = 0.08f * torchPulse))
             }
-            if (furyActive) {
+            if (furyActive && !reduceFlashes) {
                 drawRect(color = CrimsonBoss.copy(alpha = 0.09f * torchPulse))
             }
         }
@@ -737,7 +742,7 @@ fun GothicBattleStage(
                         Box(modifier = Modifier.fillMaxSize()) {
                             Image(
                                 painter = painterResource(id = GothicArtwork.heroDrawable(heroClass)),
-                                contentDescription = "$heroName — ${heroClass.displayName}",
+                                contentDescription = "$heroName — ${stringResource(heroClass.nameRes)}",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -906,7 +911,7 @@ fun GothicBattleStage(
                                     .background(ArcaneCyan.copy(alpha = 0.28f))
                             )
                         }
-                        if (enemyFlash.value > 0.02f) {
+                        if (!reduceFlashes && enemyFlash.value > 0.02f) {
                             val flashTint = if (hitLightColor > 0.5f) Color.White else BrightGold
                             Box(
                                 modifier = Modifier
@@ -938,11 +943,11 @@ fun GothicBattleStage(
                             ) {
                                 Text(
                                     text = if (isShieldActive) {
-                                        "SCUDO ${String.format(Locale.US, "%.1f", bossShieldRemainingSec)}s"
+                                        stringResource(R.string.stage_shield_badge, String.format(Locale.US, "%.1f", bossShieldRemainingSec))
                                     } else if (bossModifier == BossModifier.NONE) {
-                                        "BOSS GUARDIANO"
+                                        stringResource(R.string.stage_boss_guardian_badge)
                                     } else {
-                                        "BOSS • ${bossModifier.displayName.uppercase()}"
+                                        stringResource(R.string.stage_boss_mod_badge, stringResource(bossModifier.nameRes).uppercase())
                                     },
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Bold,
@@ -1033,7 +1038,7 @@ fun GothicBattleStage(
             }
 
             // Dynamic brief impact point-light on hit/crit
-            if (!reduceEffects && enemyFlash.value > 0.05f) {
+            if (!reduceEffects && !reduceFlashes && enemyFlash.value > 0.05f) {
                 val flareCenter = Offset(w * 0.72f, h * 0.46f)
                 val flareRadius = (if (hitLightColor > 0.5f || furyActive) 210f else 145f) * (0.65f + enemyFlash.value * 0.6f)
                 drawCircle(
@@ -1052,7 +1057,7 @@ fun GothicBattleStage(
             }
 
             // Boss kill expanding golden shockwave ring
-            if (shockwaveAnim.value > 0.01f) {
+            if (!reduceFlashes && shockwaveAnim.value > 0.01f) {
                 val waveT = shockwaveAnim.value
                 val waveAlpha = (1f - waveT).coerceIn(0f, 1f)
                 val waveCenter = Offset(w * 0.72f, h * 0.46f)

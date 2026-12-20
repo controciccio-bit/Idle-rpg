@@ -225,7 +225,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "CRONACHE DELL'ABISSO",
+                    text = stringResource(R.string.auth_chronicles_upper),
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 2.4.sp),
                     color = TextSecondary,
                     textAlign = TextAlign.Center

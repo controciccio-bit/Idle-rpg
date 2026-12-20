@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,8 +46,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +64,7 @@ import com.aistudio.aethelgard.kxrqzp.data.model.PvpLeague
 import com.aistudio.aethelgard.kxrqzp.data.model.PvpOpponent
 import com.aistudio.aethelgard.kxrqzp.data.model.PvpRules
 import com.aistudio.aethelgard.kxrqzp.data.model.RpgGameCatalog
+import com.aistudio.aethelgard.kxrqzp.ui.i18n.LocaleHelper
 import com.aistudio.aethelgard.kxrqzp.ui.theme.AmethystEpic
 import com.aistudio.aethelgard.kxrqzp.ui.theme.AntiqueBrass
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ArcaneCyan
@@ -103,6 +107,7 @@ fun PvpArenaScreen(
     onForfeit: () -> Unit,
     onDismissOutcome: () -> Unit,
     onClaimSeasonReward: () -> Unit,
+    onRequestLinkGoogle: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     when {
@@ -112,6 +117,7 @@ fun PvpArenaScreen(
                 data = data,
                 battle = battle,
                 reduceEffects = settings.reduceEffects,
+                reduceFlashes = settings.reduceFlashes,
                 onTapAttack = onTapAttack,
                 onSwipeSlash = onSwipeSlash,
                 onTriggerSkill = onTriggerSkill,
@@ -130,9 +136,11 @@ fun PvpArenaScreen(
         else -> {
             PvpLobbyView(
                 data = data,
+                leftHandedMode = settings.leftHandedMode,
                 onRefreshOpponents = onRefreshOpponents,
                 onStartBattle = onStartBattle,
                 onClaimSeasonReward = onClaimSeasonReward,
+                onRequestLinkGoogle = onRequestLinkGoogle,
                 modifier = modifier
             )
         }
@@ -142,19 +150,23 @@ fun PvpArenaScreen(
 @Composable
 private fun PvpLobbyView(
     data: RpgDashboardData,
+    leftHandedMode: Boolean,
     onRefreshOpponents: () -> Unit,
     onStartBattle: (PvpOpponent) -> Unit,
     onClaimSeasonReward: () -> Unit,
+    onRequestLinkGoogle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val pvp = data.profile.pvpState
     val league = pvp.league
+    val leagueName = stringResource(league.nameRes)
     val leagueColor = Color(league.colorHex)
     val nextLeague = PvpLeague.nextLeague(league)
     val progressToNext = if (nextLeague != null) {
         ((pvp.arenaPoints - league.minPoints).toFloat() / (nextLeague.minPoints - league.minPoints).toFloat()).coerceIn(0f, 1f)
     } else 1f
-    val seasonLabel = if (pvp.seasonKey > 0) "${pvp.seasonKey / 100}/${String.format("%02d", pvp.seasonKey % 100)}" else "Attiva"
+    val seasonLabel = if (pvp.seasonKey > 0) "${pvp.seasonKey / 100}/${String.format("%02d", pvp.seasonKey % 100)}" else stringResource(R.string.pvp_season_active)
 
     LazyColumn(
         modifier = modifier
@@ -173,6 +185,7 @@ private fun PvpLobbyView(
                     data.profile.prestigeCount
                 )
                 val prevLeague = PvpLeague.fromPoints(pvp.pendingSeasonRewardPoints)
+                val prevLeagueName = stringResource(prevLeague.nameRes)
                 GothicPanel(
                     accentColor = BrightGold,
                     borderWidth = 1.6.dp,
@@ -187,28 +200,86 @@ private fun PvpLobbyView(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(GothicIcons.CrownHall, contentDescription = null, tint = BrightGold, modifier = Modifier.size(30.dp))
+                        val claimBtn: @Composable () -> Unit = {
+                            GothicButton(
+                                onClick = onClaimSeasonReward,
+                                containerColor = BurnishedGold,
+                                contentColor = ObsidianVoid,
+                                modifier = Modifier.testTag("claim_pvp_season_button")
+                            ) {
+                                Text(stringResource(R.string.common_claim), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                        if (leftHandedMode) claimBtn() else Icon(GothicIcons.CrownHall, contentDescription = null, tint = BrightGold, modifier = Modifier.size(30.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Premio Stagione — Lega ${prevLeague.displayName}",
+                                text = stringResource(R.string.pvp_season_reward_title, prevLeagueName),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = BrightGold
                             )
+                            val goldLabel = stringResource(R.string.currency_gold)
+                            val gemsLabel = stringResource(R.string.currency_gems)
+                            val shardsShort = stringResource(R.string.currency_shards_short)
                             Text(
-                                text = "+${RpgGameCatalog.formatCompactNumber(sGold)} Oro • +$sGems Gemme" +
-                                    if (sShards > 0.0) " • +${RpgGameCatalog.formatCompactNumber(sShards)} Fram." else "",
+                                text = "+${RpgGameCatalog.formatCompactNumber(sGold)} $goldLabel • +$sGems $gemsLabel" +
+                                    if (sShards > 0.0) " • +${RpgGameCatalog.formatCompactNumber(sShards)} $shardsShort" else "",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = TextPrimary
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        GothicButton(
-                            onClick = onClaimSeasonReward,
-                            containerColor = BurnishedGold,
-                            contentColor = ObsidianVoid,
-                            modifier = Modifier.testTag("claim_pvp_season_button")
-                        ) {
-                            Text("Riscuoti", style = MaterialTheme.typography.labelLarge)
+                        if (leftHandedMode) Icon(GothicIcons.CrownHall, contentDescription = null, tint = BrightGold, modifier = Modifier.size(30.dp)) else claimBtn()
+                    }
+                }
+            }
+        }
+
+        // Guest PvP info banner
+        if (data.isGuest) {
+            item {
+                GothicPanel(
+                    accentColor = ArcaneCyan,
+                    borderWidth = 1.4.dp,
+                    modifier = Modifier
+                        .widthIn(max = 840.dp)
+                        .fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        val linkBtn: @Composable () -> Unit = {
+                            GothicButton(
+                                onClick = onRequestLinkGoogle,
+                                containerColor = ArcaneCyan,
+                                contentColor = ObsidianVoid,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("pvp_link_google_button")
+                            ) {
+                                Text(stringResource(R.string.pvp_link_short), style = MaterialTheme.typography.labelLarge)
+                            }
                         }
+                        if (leftHandedMode) linkBtn()
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.pvp_guest_banner_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = ArcaneCyan
+                            )
+                            Text(
+                                text = stringResource(R.string.pvp_guest_banner_desc),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (!leftHandedMode) linkBtn()
                     }
                 }
             }
@@ -242,7 +313,7 @@ private fun PvpLobbyView(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = GothicIcons.CrownHall,
-                                    contentDescription = league.displayName,
+                                    contentDescription = leagueName,
                                     tint = leagueColor,
                                     modifier = Modifier.size(28.dp)
                                 )
@@ -250,17 +321,22 @@ private fun PvpLobbyView(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Arena dei Campioni",
+                                text = stringResource(R.string.pvp_arena_title),
                                 style = MaterialTheme.typography.titleLarge,
                                 color = TextPrimary
                             )
                             Text(
-                                text = "Lega ${league.displayName} • ${pvp.arenaPoints} Punti • Stagione $seasonLabel",
+                                text = stringResource(R.string.pvp_arena_subtitle, leagueName, pvp.arenaPoints, seasonLabel),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = leagueColor
                             )
                             Text(
-                                text = "Vittorie: ${pvp.wins}  •  Sconfitte: ${pvp.losses}  •  Potenza: ${RpgGameCatalog.formatCompactNumber(data.stats.totalPower)}",
+                                text = stringResource(
+                                    R.string.pvp_arena_record,
+                                    pvp.wins,
+                                    pvp.losses,
+                                    RpgGameCatalog.formatCompactNumber(data.stats.totalPower)
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary
                             )
@@ -271,14 +347,14 @@ private fun PvpLobbyView(
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             GothicProgressBar(progress = progressToNext, color = leagueColor, height = 8.dp)
                             Text(
-                                text = "Prossima lega: ${nextLeague.displayName} (${nextLeague.minPoints} Punti)",
+                                text = stringResource(R.string.pvp_next_league, stringResource(nextLeague.nameRes), nextLeague.minPoints),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary
                             )
                         }
                     } else {
                         Text(
-                            text = "Hai raggiunto la lega suprema Leggenda!",
+                            text = stringResource(R.string.pvp_top_league),
                             style = MaterialTheme.typography.labelMedium,
                             color = BrightGold
                         )
@@ -309,16 +385,16 @@ private fun PvpLobbyView(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = "Sfide gratuite: ${data.pvpChargesAvailable}/${PvpRules.MAX_CHARGES}",
+                                    text = stringResource(R.string.pvp_free_charges, data.pvpChargesAvailable, PvpRules.MAX_CHARGES),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = TextPrimary
                                 )
                             }
                             Text(
                                 text = if (data.pvpChargesAvailable >= PvpRules.MAX_CHARGES) {
-                                    "Cariche piene"
+                                    stringResource(R.string.pvp_charges_full)
                                 } else {
-                                    "+1 tra ${MissionEngine.formatCountdown(data.pvpNextChargeInMs)}"
+                                    stringResource(R.string.pvp_next_charge_in, LocaleHelper.formatCountdown(context, data.pvpNextChargeInMs))
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = ArcaneCyan
@@ -338,28 +414,32 @@ private fun PvpLobbyView(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val refreshBtn: @Composable () -> Unit = {
+                    IconButton(
+                        onClick = onRefreshOpponents,
+                        modifier = Modifier.testTag("pvp_refresh_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = stringResource(R.string.pvp_refresh_cd),
+                            tint = BurnishedGold
+                        )
+                    }
+                }
+                if (leftHandedMode) refreshBtn()
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Scegli Sfidante",
+                        text = stringResource(R.string.pvp_choose_opponent),
                         style = MaterialTheme.typography.titleLarge,
                         color = BrightGold
                     )
                     Text(
-                        text = "Duelli asincroni da 60s contro copie fantasma",
+                        text = stringResource(R.string.pvp_async_subtitle),
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(
-                    onClick = onRefreshOpponents,
-                    modifier = Modifier.testTag("pvp_refresh_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Refresh,
-                        contentDescription = "Aggiorna avversari",
-                        tint = BurnishedGold
-                    )
-                }
+                if (!leftHandedMode) refreshBtn()
             }
         }
 
@@ -370,6 +450,7 @@ private fun PvpLobbyView(
                 playerMaxStage = data.profile.maxStage,
                 playerPrestige = data.profile.prestigeCount,
                 canBattle = data.pvpChargesAvailable > 0,
+                leftHandedMode = leftHandedMode,
                 onChallenge = { onStartBattle(opponent) }
             )
         }
@@ -382,6 +463,7 @@ private fun PvpOpponentCard(
     playerMaxStage: Long,
     playerPrestige: Long,
     canBattle: Boolean,
+    leftHandedMode: Boolean,
     onChallenge: () -> Unit
 ) {
     val tierColor = Color(opponent.tier.accentHex)
@@ -441,22 +523,29 @@ private fun PvpOpponentCard(
                             border = BorderStroke(1.dp, tierColor.copy(alpha = 0.7f))
                         ) {
                             Text(
-                                text = opponent.tier.label,
+                                text = stringResource(opponent.tier.labelRes),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = tierColor,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
+                    val oppClassName = stringResource(opponent.heroClass.nameRes)
+                    val oppLeagueName = stringResource(opponent.league.nameRes)
+                    val oppSource = stringResource(if (opponent.isSynthetic) R.string.pvp_ai_champion else R.string.pvp_real_player)
                     Text(
-                        text = "${opponent.heroClass.displayName} Lv.${opponent.level} • ${opponent.league.displayName} (${opponent.arenaPoints} pt) • ${if (opponent.isSynthetic) "Campione AI" else "Giocatore"}",
+                        text = "$oppClassName Lv.${opponent.level} • $oppLeagueName (${opponent.arenaPoints} pt) • $oppSource",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Potenza ${RpgGameCatalog.formatCompactNumber(opponent.totalPower)} • Stage ${opponent.maxStage}",
+                        text = stringResource(
+                            R.string.pvp_power_stage,
+                            RpgGameCatalog.formatCompactNumber(opponent.totalPower),
+                            opponent.maxStage
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = BrightGold
                     )
@@ -475,14 +564,14 @@ private fun PvpOpponentCard(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "Reliquie: ${opponent.equippedSummary}",
+                        text = stringResource(R.string.pvp_relics_line, opponent.equippedSummary),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Squadra: ${opponent.companionSummary}",
+                        text = stringResource(R.string.pvp_squad_line, opponent.companionSummary),
                         style = MaterialTheme.typography.labelSmall,
                         color = DamageCompanion,
                         maxLines = 1,
@@ -496,27 +585,38 @@ private fun PvpOpponentCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    RewardChip(icon = GothicIcons.CrownHall, text = "+${opponent.tier.winPoints} pt", tint = tierColor)
-                    RewardChip(icon = GothicIcons.GoldCoin, text = "+${RpgGameCatalog.formatCompactNumber(goldReward)}", tint = BurnishedGold)
-                    RewardChip(icon = GothicIcons.AstralGem, text = "+${opponent.tier.gemReward}", tint = ArcaneCyan)
+                val challengeBtn: @Composable () -> Unit = {
+                    GothicButton(
+                        onClick = onChallenge,
+                        enabled = canBattle,
+                        containerColor = tierColor,
+                        contentColor = ObsidianVoid,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("pvp_challenge_${opponent.tier.name.lowercase()}")
+                    ) {
+                        Icon(GothicIcons.CrossedBlades, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(stringResource(R.string.pvp_challenge_button), style = MaterialTheme.typography.labelLarge)
+                    }
                 }
-                GothicButton(
-                    onClick = onChallenge,
-                    enabled = canBattle,
-                    containerColor = tierColor,
-                    contentColor = ObsidianVoid,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                    modifier = Modifier
-                        .height(48.dp)
-                        .testTag("pvp_challenge_${opponent.tier.name.lowercase()}")
-                ) {
-                    Icon(GothicIcons.CrossedBlades, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text("Sfida", style = MaterialTheme.typography.labelLarge)
+                val rewardsRow: @Composable () -> Unit = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        RewardChip(icon = GothicIcons.CrownHall, text = "+${opponent.tier.winPoints} pt", tint = tierColor)
+                        RewardChip(icon = GothicIcons.GoldCoin, text = "+${RpgGameCatalog.formatCompactNumber(goldReward)}", tint = BurnishedGold)
+                        RewardChip(icon = GothicIcons.AstralGem, text = "+${opponent.tier.gemReward}", tint = ArcaneCyan)
+                    }
+                }
+                if (leftHandedMode) {
+                    challengeBtn()
+                    rewardsRow()
+                } else {
+                    rewardsRow()
+                    challengeBtn()
                 }
             }
         }
@@ -528,6 +628,7 @@ private fun ActivePvpDuelView(
     data: RpgDashboardData,
     battle: PvpBattleState,
     reduceEffects: Boolean,
+    reduceFlashes: Boolean = false,
     onTapAttack: () -> Unit,
     onSwipeSlash: (Float) -> Unit,
     onTriggerSkill: (ActiveSkill) -> Unit,
@@ -541,7 +642,7 @@ private fun ActivePvpDuelView(
     val shake = remember { Animatable(0f) }
 
     LaunchedEffect(battle.hitPulseToken) {
-        if (!reduceEffects && battle.hitPulseToken > 0L) {
+        if (!reduceEffects && !reduceFlashes && battle.hitPulseToken > 0L) {
             shake.snapTo(1f)
             shake.animateTo(0f, tween(140))
         }
@@ -619,7 +720,7 @@ private fun ActivePvpDuelView(
                                 color = if (battle.timeRemainingSec <= 10f) CrimsonBoss else BrightGold
                             )
                             Text(
-                                text = "DUELLO",
+                                text = stringResource(R.string.pvp_duel_label),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary
                             )
@@ -653,7 +754,7 @@ private fun ActivePvpDuelView(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "COLPO NEMICO IN ARRIVO! Scorri per Contrattaccare o usa Scudo Astrale",
+                                text = stringResource(R.string.pvp_telegraph_warning),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = BrightGold,
                                 textAlign = TextAlign.Center,
@@ -663,7 +764,7 @@ private fun ActivePvpDuelView(
                     }
                     if (battle.playerShieldRemainingSec > 0f) {
                         Text(
-                            text = "Scudo Astrale attivo (${String.format("%.1f", battle.playerShieldRemainingSec)}s)",
+                            text = stringResource(R.string.pvp_shield_active, String.format("%.1f", battle.playerShieldRemainingSec)),
                             style = MaterialTheme.typography.labelSmall,
                             color = ArcaneCyan,
                             textAlign = TextAlign.Center,
@@ -741,7 +842,7 @@ private fun ActivePvpDuelView(
                             )
                         }
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text(playerClass.displayName, style = MaterialTheme.typography.labelSmall, color = BrightGold)
+                        Text(stringResource(playerClass.nameRes), style = MaterialTheme.typography.labelSmall, color = BrightGold)
                     }
 
                     // VS Emblem
@@ -779,7 +880,7 @@ private fun ActivePvpDuelView(
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            opponent.heroClass.displayName,
+                            stringResource(opponent.heroClass.nameRes),
                             style = MaterialTheme.typography.labelSmall,
                             color = CrimsonBoss
                         )
@@ -805,7 +906,7 @@ private fun ActivePvpDuelView(
                 }
 
                 Text(
-                    text = "Tocca o scorri per attaccare",
+                    text = stringResource(R.string.pvp_tap_or_swipe),
                     style = MaterialTheme.typography.labelMedium,
                     color = TextPrimary.copy(alpha = 0.72f),
                     modifier = Modifier
@@ -827,7 +928,9 @@ private fun ActivePvpDuelView(
                 ) {
                     ActiveSkill.entries.forEach { skill ->
                         val cd = battle.skillCooldownSec[skill] ?: 0f
-                        val label = if (skill == ActiveSkill.GOLD_RAIN) "Scudo Astrale" else skill.title
+                        val label = stringResource(
+                            if (skill == ActiveSkill.GOLD_RAIN) R.string.skill_pvp_astral_shield else skill.titleRes
+                        )
                         val icon = when (skill) {
                             ActiveSkill.SOLAR_SLASH -> GothicIcons.SolarBlade
                             ActiveSkill.CRIMSON_FURY -> GothicIcons.CrimsonFlame
@@ -846,7 +949,7 @@ private fun ActivePvpDuelView(
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(50.dp)
+                                .heightIn(min = 52.dp)
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(icon, contentDescription = label, modifier = Modifier.size(16.dp))
@@ -864,7 +967,7 @@ private fun ActivePvpDuelView(
                     onClick = onForfeit,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 ) {
-                    Text("Ritirati dal duello", color = TextSecondary)
+                    Text(stringResource(R.string.pvp_forfeit), color = TextSecondary)
                 }
             }
         }
@@ -903,12 +1006,12 @@ private fun PvpOutcomeView(
                     modifier = Modifier.size(48.dp)
                 )
                 Text(
-                    text = if (outcome.victory) "Vittoria!" else "Sconfitta",
+                    text = stringResource(if (outcome.victory) R.string.pvp_victory else R.string.pvp_defeat),
                     style = MaterialTheme.typography.headlineMedium,
                     color = accent
                 )
                 Text(
-                    text = "${outcome.reason} vs ${outcome.opponent.heroName}",
+                    text = stringResource(R.string.pvp_reason_vs, outcome.reason, outcome.opponent.heroName),
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
                     textAlign = TextAlign.Center
@@ -925,19 +1028,26 @@ private fun PvpOutcomeView(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         val ptPrefix = if (outcome.deltaPoints >= 0) "+" else ""
+                        val deltaText = "$ptPrefix${outcome.deltaPoints}"
                         Text(
-                            text = "Punti Arena: $ptPrefix${outcome.deltaPoints} (Totale: ${outcome.newArenaPoints})",
+                            text = stringResource(R.string.pvp_points_summary, deltaText, outcome.newArenaPoints),
                             style = MaterialTheme.typography.titleMedium,
                             color = if (outcome.deltaPoints >= 0) EmeraldReady else CrimsonBoss
                         )
+                        val goldLabel = stringResource(R.string.currency_gold)
+                        val gemsLabel = stringResource(R.string.currency_gems)
                         Text(
-                            text = "+${RpgGameCatalog.formatCompactNumber(outcome.goldEarned)} Oro" +
-                                if (outcome.gemsEarned > 0) " • +${outcome.gemsEarned} Gemme" else "",
+                            text = "+${RpgGameCatalog.formatCompactNumber(outcome.goldEarned)} $goldLabel" +
+                                if (outcome.gemsEarned > 0) " • +${outcome.gemsEarned} $gemsLabel" else "",
                             style = MaterialTheme.typography.bodyLarge,
                             color = BurnishedGold
                         )
                         Text(
-                            text = "Vita finale: Tu ${(outcome.playerHpPct * 100).roundToInt()}% vs ${(outcome.opponentHpPct * 100).roundToInt()}%",
+                            text = stringResource(
+                                R.string.pvp_hp_summary,
+                                (outcome.playerHpPct * 100).roundToInt(),
+                                (outcome.opponentHpPct * 100).roundToInt()
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
                         )
@@ -949,10 +1059,10 @@ private fun PvpOutcomeView(
                     contentColor = ObsidianVoid,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .heightIn(min = 50.dp)
                         .testTag("pvp_outcome_continue_button")
                 ) {
-                    Text("Torna all'Arena", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.pvp_back_to_arena), style = MaterialTheme.typography.titleMedium)
                 }
             }
         }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,17 +48,21 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.aethelgard.kxrqzp.R
 import com.aistudio.aethelgard.kxrqzp.data.local.GameSettings
 import com.aistudio.aethelgard.kxrqzp.data.model.BossModifier
 import com.aistudio.aethelgard.kxrqzp.data.model.HeroClass
 import com.aistudio.aethelgard.kxrqzp.data.model.RpgGameCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.TutorialStep
+import com.aistudio.aethelgard.kxrqzp.ui.i18n.LocaleHelper
 import com.aistudio.aethelgard.kxrqzp.ui.theme.AntiqueBrass
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ArcaneCyan
 import com.aistudio.aethelgard.kxrqzp.ui.theme.BrightGold
@@ -129,6 +134,33 @@ fun BattleScreen(
     val goldRainActive = (combat.skillRemainingSec[ActiveSkill.GOLD_RAIN] ?: 0f) > 0f
     val dailyGoldActive = combat.dailyGoldEventRemainingSec > 0L
     val biomeAccent = Color(combat.enemy.biome.accentHex)
+    val biomeBaseName = if (combat.enemy.biome.nameRes != 0) {
+        stringResource(combat.enemy.biome.nameRes)
+    } else {
+        combat.enemy.biome.name
+    }
+    val chapterTitle = if (combat.enemy.cycle > 1L) {
+        stringResource(R.string.biome_cycle_fmt, biomeBaseName, combat.enemy.cycle)
+    } else {
+        biomeBaseName
+    }
+    val localizedEnemyName = when {
+        combat.enemy.isBoss -> combat.enemy.name
+        combat.enemy.nameRes != 0 -> stringResource(combat.enemy.nameRes)
+        else -> combat.enemy.name
+    }
+    val localizedEnemySubtitle = when {
+        combat.enemy.isBoss && combat.enemy.bossModifier == BossModifier.NONE ->
+            stringResource(R.string.boss_guardian_stage_sub, combat.enemy.stage)
+        combat.enemy.isBoss ->
+            stringResource(
+                R.string.boss_mod_stage_sub,
+                stringResource(combat.enemy.bossModifier.nameRes),
+                combat.enemy.stage
+            )
+        combat.enemy.subtitleRes != 0 -> stringResource(combat.enemy.subtitleRes)
+        else -> combat.enemy.subtitle
+    }
 
     Box(
         modifier = modifier
@@ -146,7 +178,7 @@ fun BattleScreen(
             GothicBattleStage(
                 stage = data.profile.stage,
                 isBoss = combat.enemy.isBoss,
-                enemyName = combat.enemy.name,
+                enemyName = localizedEnemyName,
                 biome = combat.enemy.biome,
                 bossModifier = combat.enemy.bossModifier,
                 bossShieldRemainingSec = combat.bossShieldRemainingSec,
@@ -164,6 +196,7 @@ fun BattleScreen(
                 lastSlashAngleDeg = combat.lastSlashAngleDeg,
                 resetViewSignal = resetCamSignal,
                 reduceEffects = settings.reduceEffects,
+                reduceFlashes = settings.reduceFlashes,
                 batterySaver = settings.batterySaver,
                 isAppInForeground = isAppInForeground,
                 onTapAttack = onTapAttack,
@@ -178,7 +211,7 @@ fun BattleScreen(
                 val isSpecial = dmg.customLabel != null
                 Text(
                     text = dmg.customLabel ?: if (dmg.isCrit) {
-                        "CRIT -${RpgGameCatalog.formatCompactNumber(dmg.amount)}!"
+                        stringResource(R.string.battle_crit_popup, RpgGameCatalog.formatCompactNumber(dmg.amount))
                     } else {
                         "-${RpgGameCatalog.formatCompactNumber(dmg.amount)}"
                     },
@@ -208,7 +241,7 @@ fun BattleScreen(
         // Boss Entrance Presentation (centered in arena, never covers top timer or bottom HP bar)
         BossIntroBannerOverlay(
             visible = showBossIntro,
-            bossName = combat.enemy.name,
+            bossName = localizedEnemyName,
             modifierDef = combat.enemy.bossModifier,
             stage = data.profile.stage,
             modifier = Modifier.align(Alignment.Center)
@@ -233,130 +266,187 @@ fun BattleScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = combat.enemy.chapterName.uppercase(),
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
-                        color = biomeAccent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "Stage ${data.profile.stage}  •  Record ${data.profile.maxStage}",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary,
-                        maxLines = 1
-                    )
+                val stageTitleBlock: @Composable (Modifier) -> Unit = { titleMod ->
+                    Column(modifier = titleMod) {
+                        Text(
+                            text = chapterTitle.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
+                            color = biomeAccent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = stringResource(R.string.battle_stage_record, data.profile.stage, data.profile.maxStage),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                    }
                 }
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (dailyGoldActive) {
-                        val mins = combat.dailyGoldEventRemainingSec / 60L
-                        val secs = combat.dailyGoldEventRemainingSec % 60L
-                        Surface(
-                            color = BrightGold.copy(alpha = 0.22f),
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, BrightGold)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(GothicIcons.SunHour, contentDescription = null, tint = BrightGold, modifier = Modifier.size(14.dp))
-                                Text(
-                                    text = String.format(Locale.US, "2x %d:%02d", mins, secs),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = BrightGold
-                                )
-                            }
-                        }
-                    } else if (combat.dailyGoldEventAvailableToday) {
-                        Surface(
-                            onClick = onActivateDailyGoldHour,
-                            color = BurnishedGold.copy(alpha = 0.24f),
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, BrightGold),
-                            modifier = Modifier.testTag("daily_gold_event_button")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(GothicIcons.SunHour, contentDescription = "Attiva Ora d'Oro", tint = BrightGold, modifier = Modifier.size(15.dp))
-                                Text("Ora d'Oro", style = MaterialTheme.typography.labelSmall, color = BrightGold)
-                            }
-                        }
-                    }
-
-                    if (combat.comboCount >= 2) {
-                        Surface(
-                            color = BurnishedGold.copy(alpha = 0.22f),
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, BurnishedGold)
-                        ) {
-                            Text(
-                                text = "x${String.format(Locale.US, "%.2f", combat.comboMultiplier)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = BrightGold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-
-                    if (combat.isFarmingMode) {
-                        GothicButton(
-                            onClick = onChallengeBoss,
-                            containerColor = CrimsonBoss,
-                            contentColor = TextPrimary,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier.testTag("challenge_boss_button")
-                        ) {
-                            Icon(GothicIcons.BossSkull, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(modifier = Modifier.size(4.dp))
-                            Text("Boss", style = MaterialTheme.typography.labelMedium)
-                        }
-                    } else if (combat.enemy.isBoss) {
-                        Surface(
-                            color = CrimsonBoss.copy(alpha = 0.26f),
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, CrimsonBoss)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(Icons.Filled.Timer, contentDescription = null, tint = CrimsonBoss, modifier = Modifier.size(14.dp))
-                                Text(
-                                    text = "${ceil(combat.bossTimerRemainingSec).toInt()}s",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = TextPrimary
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = ObsidianCard.copy(alpha = 0.88f),
-                        border = BorderStroke(1.dp, ObsidianBorder)
+                val actionClusterBlock: @Composable () -> Unit = {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(
-                            onClick = { resetCamSignal++ },
-                            modifier = Modifier.testTag("reset_3d_camera_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.CenterFocusStrong,
-                                contentDescription = "Ripristina visuale dell'arena",
-                                tint = ArcaneCyan,
-                                modifier = Modifier.size(19.dp)
-                            )
+                        if (dailyGoldActive) {
+                            val mins = combat.dailyGoldEventRemainingSec / 60L
+                            val secs = combat.dailyGoldEventRemainingSec % 60L
+                            Surface(
+                                color = BrightGold.copy(alpha = 0.22f),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, BrightGold)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(GothicIcons.SunHour, contentDescription = null, tint = BrightGold, modifier = Modifier.size(14.dp))
+                                    Text(
+                                        text = String.format(Locale.US, "2x %d:%02d", mins, secs),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = BrightGold
+                                    )
+                                }
+                            }
+                        } else if (combat.dailyGoldEventAvailableToday) {
+                            Surface(
+                                onClick = onActivateDailyGoldHour,
+                                color = BurnishedGold.copy(alpha = 0.24f),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, BrightGold),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("daily_gold_event_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(GothicIcons.SunHour, contentDescription = stringResource(R.string.battle_gold_hour_cd), tint = BrightGold, modifier = Modifier.size(15.dp))
+                                    Text(stringResource(R.string.battle_gold_hour), style = MaterialTheme.typography.labelSmall, color = BrightGold)
+                                }
+                            }
                         }
+
+                        if (combat.comboCount >= 2) {
+                            Surface(
+                                color = BurnishedGold.copy(alpha = 0.22f),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, BurnishedGold)
+                            ) {
+                                Text(
+                                    text = "x${String.format(Locale.US, "%.2f", combat.comboMultiplier)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = BrightGold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+
+                        if (combat.isFarmingMode) {
+                            GothicButton(
+                                onClick = onChallengeBoss,
+                                containerColor = CrimsonBoss,
+                                contentColor = TextPrimary,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.testTag("challenge_boss_button")
+                            ) {
+                                Icon(GothicIcons.BossSkull, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.size(4.dp))
+                                Text(stringResource(R.string.battle_boss_button), style = MaterialTheme.typography.labelMedium)
+                            }
+                        } else if (combat.enemy.isBoss) {
+                            Surface(
+                                color = CrimsonBoss.copy(alpha = 0.26f),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, CrimsonBoss)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Filled.Timer, contentDescription = null, tint = CrimsonBoss, modifier = Modifier.size(14.dp))
+                                    Text(
+                                        text = "${ceil(combat.bossTimerRemainingSec).toInt()}s",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = TextPrimary
+                                    )
+                                }
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = ObsidianCard.copy(alpha = 0.88f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            IconButton(
+                                onClick = { resetCamSignal++ },
+                                modifier = Modifier.testTag("reset_3d_camera_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.CenterFocusStrong,
+                                    contentDescription = stringResource(R.string.battle_reset_cam_cd),
+                                    tint = ArcaneCyan,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                if (settings.leftHandedMode) {
+                    actionClusterBlock()
+                    Spacer(modifier = Modifier.size(8.dp))
+                    stageTitleBlock(Modifier.weight(1f))
+                } else {
+                    stageTitleBlock(Modifier.weight(1f))
+                    actionClusterBlock()
+                }
+            }
+
+            run {
+                val context = LocalContext.current
+                val weeklyEvent = data.activeWeeklyEvent
+                val eventColor = Color(weeklyEvent.type.accentHex)
+                val eventName = stringResource(weeklyEvent.type.nameRes)
+                val eventDesc = stringResource(weeklyEvent.type.descRes)
+                val remainingText = LocaleHelper.formatCountdown(context, weeklyEvent.remainingMs)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = ObsidianCard.copy(alpha = 0.86f),
+                    border = BorderStroke(1.dp, eventColor.copy(alpha = 0.72f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("weekly_event_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = GothicIcons.AstralShard,
+                            contentDescription = null,
+                            tint = eventColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "${stringResource(R.string.weekly_event_banner_title, eventName)} • $eventDesc",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = eventColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = remainingText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                            maxLines = 1
+                        )
                     }
                 }
             }
@@ -374,6 +464,7 @@ fun BattleScreen(
             data.currentObjective?.let { objSnap ->
                 ObjectiveTrackerCard(
                     snapshot = objSnap,
+                    leftHandedMode = settings.leftHandedMode,
                     onClaim = onClaimObjective
                 )
             }
@@ -410,9 +501,9 @@ fun BattleScreen(
                             )
                             Text(
                                 text = if (count == 1) {
-                                    "1 ricompensa missione pronta!"
+                                    stringResource(R.string.battle_mission_ready_one)
                                 } else {
-                                    "$count ricompense missioni pronte!"
+                                    stringResource(R.string.battle_mission_ready_many, count)
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = EmeraldReady,
@@ -420,7 +511,7 @@ fun BattleScreen(
                             )
                         }
                         Text(
-                            text = "Riscuoti >",
+                            text = stringResource(R.string.battle_claim_arrow),
                             style = MaterialTheme.typography.labelSmall,
                             color = BrightGold
                         )
@@ -447,7 +538,11 @@ fun BattleScreen(
                     ) {
                         Icon(GothicIcons.ShieldGlyph, contentDescription = null, tint = modColor, modifier = Modifier.size(15.dp))
                         Text(
-                            text = "Boss ${combat.enemy.bossModifier.displayName}: ${combat.enemy.bossModifier.description}",
+                            text = stringResource(
+                                R.string.battle_boss_mod_line,
+                                stringResource(combat.enemy.bossModifier.nameRes),
+                                stringResource(combat.enemy.bossModifier.descRes)
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = modColor,
                             maxLines = 1,
@@ -475,7 +570,7 @@ fun BattleScreen(
                     ) {
                         Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = BrightGold, modifier = Modifier.size(18.dp))
                         Text(
-                            text = "ATTACCO BOSS! Scorri per Contrattacco x3.5!",
+                            text = stringResource(R.string.battle_telegraph_warning),
                             style = MaterialTheme.typography.labelMedium,
                             color = TextPrimary
                         )
@@ -515,14 +610,14 @@ fun BattleScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = combat.enemy.name,
+                                text = localizedEnemyName,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = if (combat.enemy.isBoss) BrightGold else TextPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = combat.enemy.subtitle,
+                                text = localizedEnemySubtitle,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary,
                                 maxLines = 1,
@@ -579,14 +674,14 @@ fun BattleScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        StatBadge("Tocco", RpgGameCatalog.formatCompactNumber(data.stats.tapDamage), BurnishedGold)
-                        StatBadge("DPS", "${RpgGameCatalog.formatCompactNumber(data.stats.partyDps)}/s", ArcaneCyan)
-                        StatBadge("Crit", "${data.stats.critChancePct.roundToInt()}%", CrimsonBoss)
+                        StatBadge(stringResource(R.string.stat_tap), RpgGameCatalog.formatCompactNumber(data.stats.tapDamage), BurnishedGold)
+                        StatBadge(stringResource(R.string.stat_dps), "${RpgGameCatalog.formatCompactNumber(data.stats.partyDps)}/s", ArcaneCyan)
+                        StatBadge(stringResource(R.string.stat_crit), "${data.stats.critChancePct.roundToInt()}%", CrimsonBoss)
                         val totalGoldMult = data.stats.goldMultiplier * (if (dailyGoldActive) 2.0 else 1.0)
-                        StatBadge("Oro", "x${String.format(Locale.US, "%.1f", totalGoldMult)}", EmeraldReady)
+                        StatBadge(stringResource(R.string.stat_gold), "x${String.format(Locale.US, "%.1f", totalGoldMult)}", EmeraldReady)
                     }
                     Text(
-                        text = "Tocca o scorri per fendenti e combo • Trascina per muovere la scena",
+                        text = stringResource(R.string.battle_hint_bar),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                         maxLines = 1,
@@ -623,15 +718,21 @@ private fun TutorialBannerCard(
             Icon(Icons.Filled.School, contentDescription = null, tint = BrightGold, modifier = Modifier.size(20.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Guida ${step.index}/${TutorialStep.TOTAL_STEPS}: ${step.title}",
+                    text = stringResource(
+                        R.string.tutorial_banner_title,
+                        step.index,
+                        TutorialStep.TOTAL_STEPS,
+                        stringResource(step.titleRes)
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = BrightGold
                 )
+                val stepDesc = stringResource(step.instructionRes)
                 Text(
                     text = if (step == TutorialStep.TAP_ATTACK) {
-                        "${step.instruction} ($tapCount/3)"
+                        "$stepDesc ($tapCount/3)"
                     } else {
-                        step.instruction
+                        stepDesc
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = TextPrimary,
@@ -643,7 +744,7 @@ private fun TutorialBannerCard(
                 onClick = onSkip,
                 modifier = Modifier.testTag("skip_tutorial_button")
             ) {
-                Text("Salta", style = MaterialTheme.typography.labelMedium, color = ArcaneCyan)
+                Text(stringResource(R.string.tutorial_skip), style = MaterialTheme.typography.labelMedium, color = ArcaneCyan)
             }
         }
     }
@@ -652,10 +753,16 @@ private fun TutorialBannerCard(
 @Composable
 private fun ObjectiveTrackerCard(
     snapshot: ObjectiveSnapshot,
+    leftHandedMode: Boolean,
     onClaim: () -> Unit
 ) {
     val obj = snapshot.objective
     val frac = (snapshot.current.toFloat() / obj.target.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+    val objTitle = when {
+        obj.milestoneStageArg != null -> stringResource(obj.titleRes, obj.milestoneStageArg)
+        obj.titleRes != 0 -> stringResource(obj.titleRes)
+        else -> obj.title
+    }
     GothicPanel(
         accentColor = if (snapshot.isReady) EmeraldReady else AntiqueBrass,
         backgroundColor = ObsidianCard.copy(alpha = 0.88f),
@@ -672,12 +779,42 @@ private fun ObjectiveTrackerCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                Icons.Filled.Flag,
-                contentDescription = null,
-                tint = if (snapshot.isReady) EmeraldReady else BurnishedGold,
-                modifier = Modifier.size(16.dp)
-            )
+            val actionSide: @Composable () -> Unit = {
+                if (snapshot.isReady) {
+                    GothicButton(
+                        onClick = onClaim,
+                        containerColor = EmeraldReady,
+                        contentColor = ObsidianVoid,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.testTag("claim_objective_button")
+                    ) {
+                        Text(stringResource(R.string.common_claim), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        if (obj.gemReward > 0L) {
+                            Text("+${obj.gemReward}", style = MaterialTheme.typography.labelSmall, color = ArcaneCyan)
+                            Icon(GothicIcons.AstralGem, contentDescription = stringResource(R.string.currency_gems), tint = ArcaneCyan, modifier = Modifier.size(13.dp))
+                        } else {
+                            Text("+${RpgGameCatalog.formatCompactNumber(obj.goldReward)}", style = MaterialTheme.typography.labelSmall, color = BrightGold)
+                            Icon(GothicIcons.GoldCoin, contentDescription = stringResource(R.string.currency_gold), tint = BrightGold, modifier = Modifier.size(13.dp))
+                        }
+                    }
+                }
+            }
+            if (leftHandedMode) {
+                actionSide()
+            } else {
+                Icon(
+                    Icons.Filled.Flag,
+                    contentDescription = null,
+                    tint = if (snapshot.isReady) EmeraldReady else BurnishedGold,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -687,9 +824,9 @@ private fun ObjectiveTrackerCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = obj.title,
+                        text = objTitle,
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -697,7 +834,7 @@ private fun ObjectiveTrackerCard(
                     Text(
                         text = "${snapshot.current}/${obj.target}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 GothicProgressBar(
@@ -707,29 +844,15 @@ private fun ObjectiveTrackerCard(
                     height = 5.dp
                 )
             }
-            if (snapshot.isReady) {
-                GothicButton(
-                    onClick = onClaim,
-                    containerColor = EmeraldReady,
-                    contentColor = ObsidianVoid,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.testTag("claim_objective_button")
-                ) {
-                    Text("Riscuoti", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                }
+            if (leftHandedMode) {
+                Icon(
+                    Icons.Filled.Flag,
+                    contentDescription = null,
+                    tint = if (snapshot.isReady) EmeraldReady else BurnishedGold,
+                    modifier = Modifier.size(16.dp)
+                )
             } else {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    if (obj.gemReward > 0L) {
-                        Text("+${obj.gemReward}", style = MaterialTheme.typography.labelSmall, color = ArcaneCyan)
-                        Icon(GothicIcons.AstralGem, contentDescription = "Gemme", tint = ArcaneCyan, modifier = Modifier.size(13.dp))
-                    } else {
-                        Text("+${RpgGameCatalog.formatCompactNumber(obj.goldReward)}", style = MaterialTheme.typography.labelSmall, color = BrightGold)
-                        Icon(GothicIcons.GoldCoin, contentDescription = "Oro", tint = BrightGold, modifier = Modifier.size(13.dp))
-                    }
-                }
+                actionSide()
             }
         }
     }
@@ -755,6 +878,7 @@ private fun SkillActionCard(
         ActiveSkill.CRIMSON_FURY -> GothicIcons.CrimsonFlame
         ActiveSkill.GOLD_RAIN -> GothicIcons.GoldCoin
     }
+    val skillTitle = stringResource(skill.titleRes)
 
     Surface(
         onClick = onClick,
@@ -774,23 +898,23 @@ private fun SkillActionCard(
             }
         ),
         shadowElevation = if (isReady) 4.dp else 0.dp,
-        modifier = modifier.height(66.dp)
+        modifier = modifier.heightIn(min = 66.dp)
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(6.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = skill.title,
+                contentDescription = skillTitle,
                 tint = if (isReady || isActive) accentColor else TextMuted,
                 modifier = Modifier.size(19.dp)
             )
             Text(
-                text = skill.title,
+                text = skillTitle,
                 style = MaterialTheme.typography.labelSmall,
                 color = if (isReady || isActive) TextPrimary else TextMuted,
                 maxLines = 1,
@@ -799,7 +923,7 @@ private fun SkillActionCard(
             Text(
                 text = when {
                     isActive -> "${ceil(activeRemainingSec).toInt()}s"
-                    isReady -> "Pronta"
+                    isReady -> stringResource(R.string.common_ready)
                     else -> "${ceil(cooldownSec).toInt()}s"
                 },
                 style = MaterialTheme.typography.labelSmall,

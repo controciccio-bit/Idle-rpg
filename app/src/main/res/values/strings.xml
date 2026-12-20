@@ -2,7 +2,10 @@
     <string name="app_name">Aethelgard</string>
     <string name="auth_title">Aethelgard</string>
     <string name="auth_subtitle">Cronache dell\'Eroe Astrale</string>
+    <string name="auth_chronicles_upper">CRONACHE DELL\'ABISSO</string>
     <string name="auth_sign_in_google">Accedi con Google</string>
+
+    <!-- Navigation & Content Descriptions -->
     <string name="tab_arena">Arena</string>
     <string name="tab_heroes">Eroi</string>
     <string name="tab_forge">Forgia</string>
@@ -12,4 +15,698 @@
     <string name="cd_enemy_portrait">Mostro avversario</string>
     <string name="cd_arena_backdrop">Sfondo dell\'arena di combattimento</string>
     <string name="cd_welcome_citadel">Cittadella astrale di Aethelgard</string>
+    <string name="cd_portrait_of">Ritratto di %1$s</string>
+    <string name="cd_forged_relic">Reliquia forgiata</string>
+    <string name="cd_equipped">Equipaggiato</string>
+    <string name="cd_claimed">Riscattata</string>
+    <string name="cd_claimed_f">Riscossa</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_name">Promemoria di Aethelgard</string>
+    <string name="notif_channel_desc">Avvisi discreti (max 1 al giorno) per missioni, forziere offline, PvP ed eventi settimanali.</string>
+    <string name="notif_daily_title">Nuove Missioni Giornaliere!</string>
+    <string name="notif_daily_body">Nuove sfide del giorno e bonus serie ti attendono nel Regno di Aethelgard.</string>
+    <string name="notif_chest_title">Forziere Offline Pieno!</string>
+    <string name="notif_chest_body">La tua squadra ha accumulato 12 ore di bottino d\'oro. Torna a riscuotere!</string>
+    <string name="notif_pvp_title">Cariche Arena PvP Pronte!</string>
+    <string name="notif_pvp_body">Tutte le sfide gratuite dell\'Arena dei Campioni sono di nuovo disponibili.</string>
+    <string name="notif_weekly_title">Nuovo Evento Settimanale Iniziato!</string>
+    <string name="notif_weekly_body">Un nuovo bonus globale settimanale è attivo in Aethelgard. Scoprilo ora!</string>
+
+    <!-- Common & Currencies -->
+    <string name="common_ok">OK</string>
+    <string name="common_save">Salva</string>
+    <string name="common_close">Chiudi</string>
+    <string name="common_cancel">Annulla</string>
+    <string name="common_claim">Riscuoti</string>
+    <string name="common_claimed">Preso</string>
+    <string name="common_in_progress">In corso</string>
+    <string name="common_max">MAX</string>
+    <string name="common_great">Ottimo</string>
+    <string name="common_empty">Vuoto</string>
+    <string name="common_ready">Pronta</string>
+    <string name="currency_gold">Oro</string>
+    <string name="currency_gems">Gemme</string>
+    <string name="currency_shards">Astrali</string>
+    <string name="currency_shards_full">Frammenti Astrali</string>
+    <string name="currency_shards_short">Fram.</string>
+    <string name="stat_tap">Tocco</string>
+    <string name="stat_dps">DPS</string>
+    <string name="stat_crit">Crit</string>
+    <string name="stat_gold">Oro</string>
+    <string name="stat_atk">Atk</string>
+    <string name="default_hero_name">Viandante</string>
+    <string name="default_starter_sword">Spada dell\'Iniziato</string>
+    <string name="countdown_days_hours_mins">%1$dg %2$dh %3$dm</string>
+
+    <!-- Hero Classes -->
+    <string name="class_vanguard_name">Avanguardia</string>
+    <string name="class_vanguard_title">Cavaliere della Lama Solare</string>
+    <string name="class_vanguard_perk">+20% Danno Tocco e +10% DPS Squadra</string>
+    <string name="class_arcanist_name">Arcanista</string>
+    <string name="class_arcanist_title">Tessitore delle Stelle</string>
+    <string name="class_arcanist_perk">+30% DPS Squadra Astrale</string>
+    <string name="class_berserker_name">Berserker</string>
+    <string name="class_berserker_title">Furia d\'Ossidiana</string>
+    <string name="class_berserker_perk">+35% Danno Tocco e +6% Prob. Critica</string>
+    <string name="class_shadow_name">Ombra</string>
+    <string name="class_shadow_title">Cacciatore del Crepuscolo</string>
+    <string name="class_shadow_perk">+8% Prob. Critica e +20% Oro</string>
+    <string name="class_paladin_name">Paladino</string>
+    <string name="class_paladin_title">Custode dell\'Alba</string>
+    <string name="class_paladin_perk">+15% DPS, +15% Oro e +15% Tocco</string>
+
+    <!-- Equip Slots & Rarities -->
+    <string name="slot_weapon">Arma</string>
+    <string name="slot_armor">Armatura</string>
+    <string name="slot_amulet">Amuleto</string>
+    <string name="slot_ring">Anello</string>
+    <string name="rarity_common">Comune</string>
+    <string name="rarity_rare">Raro</string>
+    <string name="rarity_epic">Epico</string>
+    <string name="rarity_legendary">Leggendario</string>
+
+    <!-- Boss Modifiers -->
+    <string name="mod_none_name">Guardiano</string>
+    <string name="mod_none_desc">Nessun modificatore speciale</string>
+    <string name="mod_armored_name">Corazzato</string>
+    <string name="mod_armored_desc">+55% Vita • +35% Oro</string>
+    <string name="mod_frenzied_name">Frenetico</string>
+    <string name="mod_frenzied_desc">Timer 20s • +80% Oro e +5 Gemme</string>
+    <string name="mod_regenerating_name">Rigenerante</string>
+    <string name="mod_regenerating_desc">Rigenera 1.8% vita/s • +50% Oro</string>
+    <string name="mod_shielded_name">Scudato</string>
+    <string name="mod_shielded_desc">Immune 3.5s iniziali • +60% Oro</string>
+
+    <!-- Tutorial -->
+    <string name="tut_tap_title">Attacca!</string>
+    <string name="tut_tap_desc">Tocca o scorri nell\'arena per colpire il nemico (3 colpi).</string>
+    <string name="tut_hero_title">Potenzia l\'Eroe</string>
+    <string name="tut_hero_desc">Apri Eroi e porta Lama Solare almeno al Lv.2.</string>
+    <string name="tut_boss_title">Primo Boss</string>
+    <string name="tut_boss_desc">Avanza fino allo Stage 5 e sconfiggi il Boss.</string>
+    <string name="tut_forge_title">Forgia una Reliquia</string>
+    <string name="tut_forge_desc">Apri la Forgia e crea la tua prima reliquia.</string>
+    <string name="tut_mission_title">Missioni del Giorno</string>
+    <string name="tut_mission_desc">Apri Regno &gt; Missioni e completa una missione giornaliera.</string>
+    <string name="tut_pvp_title">Arena dei Campioni</string>
+    <string name="tut_pvp_desc">Apri PvP e sfida il tuo primo avversario fantasma.</string>
+    <string name="tutorial_banner_title">Guida %1$d/%2$d: %3$s</string>
+    <string name="tutorial_skip">Salta</string>
+
+    <!-- Sync Status -->
+    <string name="sync_synced">Sincronizzato</string>
+    <string name="sync_syncing">Sincronizzazione...</string>
+    <string name="sync_local_pending">Salvato in locale</string>
+    <string name="sync_guest">Modalità Ospite</string>
+    <string name="sync_offline">Modalità offline</string>
+    <string name="sync_error">Errore sync</string>
+
+    <!-- Active Skills -->
+    <string name="skill_solar_slash_title">Fendente Solare</string>
+    <string name="skill_solar_slash_desc">Infligge 15x Danno Tocco immediato</string>
+    <string name="skill_crimson_fury_title">Furia Cremisi</string>
+    <string name="skill_crimson_fury_desc">+35% Prob. Critica e 2x DPS per 10s</string>
+    <string name="skill_gold_rain_title">Pioggia d\'Oro</string>
+    <string name="skill_gold_rain_desc">+150% Oro ottenuto per 15s</string>
+    <string name="skill_pvp_astral_shield">Scudo Astrale</string>
+
+    <!-- Biomes, Enemies, Bosses -->
+    <string name="biome_whisper_forest">Foresta dei Sussurri</string>
+    <string name="enemy_whisper_1_name">Lupo d\'Ombra</string>
+    <string name="enemy_whisper_1_sub">Predatore del crepuscolo</string>
+    <string name="enemy_whisper_2_name">Spettro Muschioso</string>
+    <string name="enemy_whisper_2_sub">Eco della selva antica</string>
+    <string name="enemy_whisper_3_name">Cavaliere Infranto</string>
+    <string name="enemy_whisper_3_sub">Custode perduto</string>
+    <string name="boss_whisper_1">Malakor, Drago d\'Ossidiana</string>
+    <string name="boss_whisper_2">Sylvaris, Re delle Radici</string>
+
+    <string name="biome_obsidian_ruins">Rovine d\'Ossidiana</string>
+    <string name="enemy_obsidian_1_name">Golem di Pietra</string>
+    <string name="enemy_obsidian_1_sub">Sentinella runica</string>
+    <string name="enemy_obsidian_2_name">Spettro Runico</string>
+    <string name="enemy_obsidian_2_sub">Eco di antiche battaglie</string>
+    <string name="enemy_obsidian_3_name">Guardiano d\'Ossidiana</string>
+    <string name="enemy_obsidian_3_sub">Armatura incantata</string>
+    <string name="boss_obsidian_1">Khorvath, Colosso Runico</string>
+    <string name="boss_obsidian_2">Vaelgor, Signora delle Ceneri</string>
+
+    <string name="biome_fire_citadel">Cittadella del Fuoco</string>
+    <string name="enemy_fire_1_name">Cultista Cremisi</string>
+    <string name="enemy_fire_1_sub">Servitore dell\'eclissi</string>
+    <string name="enemy_fire_2_name">Viverna Minore</string>
+    <string name="enemy_fire_2_sub">Flagello alato di brace</string>
+    <string name="enemy_fire_3_name">Golem di Magma</string>
+    <string name="enemy_fire_3_sub">Cuore incandescente</string>
+    <string name="boss_fire_1">Ignis Rex, Colosso Infernale</string>
+    <string name="boss_fire_2">Pyraxis, Fenice Corrotta</string>
+
+    <string name="biome_frost_crypt">Cripta del Gelo</string>
+    <string name="enemy_frost_1_name">Banshee Glaciale</string>
+    <string name="enemy_frost_1_sub">Urlo dell\'inverno eterno</string>
+    <string name="enemy_frost_2_name">Lupo Artico</string>
+    <string name="enemy_frost_2_sub">Cacciatore d\'ossa</string>
+    <string name="enemy_frost_3_name">Sentinella di Brina</string>
+    <string name="enemy_frost_3_sub">Scudo cristallino</string>
+    <string name="boss_frost_1">Glacior, Tiranno di Cristallo</string>
+    <string name="boss_frost_2">Vespera, Dama del Gelo</string>
+
+    <string name="biome_astral_abyss">Abisso Astrale</string>
+    <string name="enemy_abyss_1_name">Divoratore di Luce</string>
+    <string name="enemy_abyss_1_sub">Parassita del vuoto</string>
+    <string name="enemy_abyss_2_name">Oracolo Infranto</string>
+    <string name="enemy_abyss_2_sub">Mente senza tempo</string>
+    <string name="enemy_abyss_3_name">Araldo Stellare</string>
+    <string name="enemy_abyss_3_sub">Campione dell\'abisso</string>
+    <string name="boss_abyss_1">Xylaroth, Divoratore di Stelle</string>
+    <string name="boss_abyss_2">Aetheron, Sovrano del Vuoto</string>
+
+    <string name="biome_cycle_fmt">%1$s • Ciclo %2$d</string>
+    <string name="boss_guardian_stage_sub">Boss Guardiano • Stage %1$d</string>
+    <string name="boss_mod_stage_sub">Boss %1$s • Stage %2$d</string>
+    <string name="boss_intro_header">GUARDIANO • STAGE %1$d</string>
+    <string name="stage_shield_badge">SCUDO %1$ss</string>
+    <string name="stage_boss_guardian_badge">BOSS GUARDIANO</string>
+    <string name="stage_boss_mod_badge">BOSS • %1$s</string>
+
+    <!-- Companions -->
+    <string name="comp_kaelen_role">Spadaccino Errante</string>
+    <string name="comp_kaelen_lore">Primo alleato giurato, colpisce senza sosta con acciaio runico.</string>
+    <string name="comp_lyra_role">Arcanista Stellare</string>
+    <string name="comp_lyra_lore">Canali d\'energia astrale travolgono i nemici ad ogni secondo.</string>
+    <string name="comp_vorn_role">Spaccapietre</string>
+    <string name="comp_vorn_lore">Un gigante armato di maglio capace di frantumare le corazze dei boss.</string>
+    <string name="comp_sera_role">Lama Crepuscolare</string>
+    <string name="comp_sera_lore">Assassina letale che individua i punti deboli dei guardiani.</string>
+    <string name="comp_aurelius_role">Arcangelo Solare</string>
+    <string name="comp_aurelius_lore">Invoca la luce della Cittadella per annientare l\'Abisso.</string>
+
+    <!-- Talents -->
+    <string name="talent_astral_might_name">Furia Astrale</string>
+    <string name="talent_astral_might_desc">+30% Danno Tocco per livello</string>
+    <string name="talent_eternal_echo_name">Eco della Squadra</string>
+    <string name="talent_eternal_echo_desc">+30% DPS di tutti i compagni per livello</string>
+    <string name="talent_midas_gaze_name">Sguardo di Mida</string>
+    <string name="talent_midas_gaze_desc">+25% Oro da mostri e boss per livello</string>
+    <string name="talent_titan_slayer_name">Cacciatore di Titani</string>
+    <string name="talent_titan_slayer_desc">+35% Danno contro i Boss per livello</string>
+
+    <!-- Static Quests (Imprese) -->
+    <string name="quest_slay_25_title">Battesimo del Ferro</string>
+    <string name="quest_slay_25_desc">Sconfiggi 25 mostri nell\'arena</string>
+    <string name="quest_taps_100_title">Colpi Incessanti</string>
+    <string name="quest_taps_100_desc">Esegui 100 attacchi rapidi (Tap)</string>
+    <string name="quest_stage_10_title">Guardiano della Foresta</string>
+    <string name="quest_stage_10_desc">Raggiungi lo Stage 10</string>
+    <string name="quest_boss_5_title">Ammazza-Titani</string>
+    <string name="quest_boss_5_desc">Sconfiggi 5 Boss di capitolo</string>
+    <string name="quest_forge_5_title">Fabbro Leggendario</string>
+    <string name="quest_forge_5_desc">Forgia 5 reliquie nella Forgia</string>
+    <string name="quest_slay_250_title">Flagello delle Rovine</string>
+    <string name="quest_slay_250_desc">Sconfiggi 250 mostri totali</string>
+    <string name="quest_stage_30_title">Conquistatore Astrale</string>
+    <string name="quest_stage_30_desc">Raggiungi lo Stage 30</string>
+    <string name="quest_prestige_1_title">Prima Ascensione</string>
+    <string name="quest_prestige_1_desc">Completa 1 Rinascita Astrale</string>
+
+    <!-- Battle Objectives -->
+    <string name="obj_taps_5">Esegui 5 attacchi nell\'arena</string>
+    <string name="obj_tap_lv2">Potenzia Lama Solare al Lv.2</string>
+    <string name="obj_kaelen_lv3">Porta Kaelen almeno al Lv.3</string>
+    <string name="obj_boss_1">Sconfiggi il boss allo Stage 5</string>
+    <string name="obj_forge_1">Forgia la prima reliquia</string>
+    <string name="obj_daily_1">Completa una missione giornaliera</string>
+    <string name="obj_pvp_1">Combatti nell\'Arena dei Campioni</string>
+    <string name="obj_lyra">Sblocca Lyra (Arcanista)</string>
+    <string name="obj_stage_10">Raggiungi lo Stage 10</string>
+    <string name="obj_stage_15">Raggiungi lo Stage 15 (Ascensione)</string>
+    <string name="obj_prestige_1">Completa la Prima Ascensione</string>
+    <string name="obj_stage_25">Entra nelle Rovine d\'Ossidiana (Stage 26)</string>
+    <string name="obj_stage_50">Raggiungi lo Stage 50</string>
+    <string name="obj_stage_100">Raggiungi lo Stage 100</string>
+    <string name="obj_stage_200">Raggiungi lo Stage 200</string>
+    <string name="obj_reach_stage_fmt">Raggiungi lo Stage %1$d</string>
+
+    <!-- Daily & Weekly Missions (22 templates) -->
+    <string name="mission_period_daily">Giornaliera</string>
+    <string name="mission_period_weekly">Settimanale</string>
+    <string name="m_slay_enemies_title">Guardia delle Rovine</string>
+    <string name="m_slay_enemies_desc">Sconfiggi %1$s nemici nell\'arena</string>
+    <string name="m_slay_bosses_title">Caccia ai Guardiani</string>
+    <string name="m_slay_bosses_desc">Sconfiggi %1$s Boss di capitolo</string>
+    <string name="m_slay_mod_bosses_title">Sfida d\'Élite</string>
+    <string name="m_slay_mod_bosses_desc">Sconfiggi %1$s Boss con modificatore speciale</string>
+    <string name="m_reach_stage_title">Avanzata Imperiosa</string>
+    <string name="m_reach_stage_desc">Raggiungi almeno lo Stage %1$s</string>
+    <string name="m_forge_items_title">Martello della Forgia</string>
+    <string name="m_forge_items_desc">Forgia %1$s reliquie nella Forgia</string>
+    <string name="m_upgrade_hero_title">Addestramento dell\'Eroe</string>
+    <string name="m_upgrade_hero_desc">Potenzia le maestrie dell\'Eroe %1$s volte</string>
+    <string name="m_upgrade_companions_title">Vincolo della Squadra</string>
+    <string name="m_upgrade_companions_desc">Potenzia o sblocca compagni %1$s volte</string>
+    <string name="m_earn_gold_title">Tributo d\'Oro</string>
+    <string name="m_earn_gold_desc">Accumula %1$s Oro dai combattimenti</string>
+    <string name="m_crit_taps_title">Precisione Letale</string>
+    <string name="m_crit_taps_desc">Metti a segno %1$s colpi critici</string>
+    <string name="m_active_taps_title">Pioggia di Fendenti</string>
+    <string name="m_active_taps_desc">Esegui %1$s attacchi manuali nell\'arena</string>
+    <string name="m_use_skills_title">Arte Arcana</string>
+    <string name="m_use_skills_desc">Attiva %1$s abilità in combattimento</string>
+    <string name="m_complete_objectives_title">Dovere del Campione</string>
+    <string name="m_complete_objectives_desc">Completa %1$s obiettivi di battaglia</string>
+    <string name="m_win_pvp_title">Gloria nell\'Arena</string>
+    <string name="m_win_pvp_desc">Vinci %1$s duelli nell\'Arena PvP</string>
+    <string name="m_play_pvp_title">Sfida dei Campioni</string>
+    <string name="m_play_pvp_desc">Affronta %1$s battaglie nell\'Arena PvP</string>
+    <string name="m_ascend_ritual_title">Rinascita Astrale</string>
+    <string name="m_ascend_ritual_desc">Completa %1$s Ascensione</string>
+    <string name="m_gold_hour_ritual_title">Benedizione Solare</string>
+    <string name="m_gold_hour_ritual_desc">Attiva l\'Ora d\'Oro %1$s volte</string>
+    <string name="m_slay_swarm_title">Tempesta d\'Acciaio</string>
+    <string name="m_slay_swarm_desc">Annienta %1$s creature in battaglia</string>
+    <string name="m_crit_master_title">Lama del Destino</string>
+    <string name="m_crit_master_desc">Infliggi %1$s colpi critici perfetti</string>
+    <string name="m_pvp_dominator_title">Flagello dei Duellanti</string>
+    <string name="m_pvp_dominator_desc">Conquista %1$s vittorie nell\'Arena PvP</string>
+    <string name="m_forge_masterwork_title">Capolavoro Runico</string>
+    <string name="m_forge_masterwork_desc">Forgia %1$s nuove reliquie per l\'esercito</string>
+    <string name="m_skill_barrage_title">Risonanza Astrale</string>
+    <string name="m_skill_barrage_desc">Scatena %1$s abilità eroiche</string>
+    <string name="m_hero_squad_synergy_title">Sinergia della Cittadella</string>
+    <string name="m_hero_squad_synergy_desc">Rafforza i tuoi compagni %1$s volte</string>
+
+    <!-- PvP Leagues & Tiers -->
+    <string name="league_bronze">Bronzo</string>
+    <string name="league_silver">Argento</string>
+    <string name="league_gold">Oro</string>
+    <string name="league_platinum">Platino</string>
+    <string name="league_diamond">Diamante</string>
+    <string name="league_legend">Leggenda</string>
+    <string name="pvp_tier_easy">Accessibile</string>
+    <string name="pvp_tier_even">Equilibrato</string>
+    <string name="pvp_tier_hard">Sfida Epica</string>
+
+    <!-- MainActivity & Auth Errors -->
+    <string name="firebase_missing_title">Configurazione Firebase Mancante</string>
+    <string name="firebase_missing_body">Aggiungi app/google-services.json al progetto o imposta il secret GOOGLE_SERVICES_JSON prima di compilare l\'APK.</string>
+    <string name="link_status_cloud_loaded">Account Google collegato! Salvataggio cloud caricato.</string>
+    <string name="link_status_migrated">Account Google collegato! Progressi locali migrati sul cloud.</string>
+    <string name="link_status_pending_online">Account collegato! I progressi locali si sincronizzeranno appena online.</string>
+    <string name="link_status_connected">Account Google collegato!</string>
+    <string name="link_status_offline_fmt">Account collegato (%1$s).</string>
+    <string name="link_pending_network">sync in attesa di rete</string>
+    <string name="link_dialog_title">Collegamento Google</string>
+    <string name="auth_err_no_activity">Impossibile avviare l\'accesso Google senza contesto Activity</string>
+    <string name="auth_err_missing_config">Configurazione Google Sign-In mancante: google-services.json non presente nella build</string>
+    <string name="auth_err_unsupported_cred">Tipo di credenziale non supportato</string>
+    <string name="auth_err_sha1">Firma APK non registrata su Firebase.\nSHA-1 APK: %1$s\nAttesa: %2$s</string>
+    <string name="auth_err_cancelled_detail">Accesso annullato (%1$s)</string>
+    <string name="auth_err_cancelled">Accesso con Google annullato.</string>
+    <string name="auth_err_no_account">Nessun account Google disponibile sul dispositivo. Aggiungi un account Google nelle impostazioni e riprova.</string>
+    <string name="auth_err_provider_cfg">Google Play Services non supporta Credential Manager su questo dispositivo.</string>
+    <string name="auth_err_unsupported">Accesso Google non supportato su questo dispositivo.</string>
+    <string name="auth_err_generic">Accesso con Google non riuscito (%1$s)</string>
+
+    <!-- AethelgardApp Shell, Dialogs & Settings -->
+    <string name="loading_summon_hero">Evocazione dell\'Eroe...</string>
+    <string name="error_connection_title">Connessione Interrotta</string>
+    <string name="error_back_to_login">Torna all\'accesso</string>
+    <string name="notif_prompt_title">Promemoria dell\'Abisso</string>
+    <string name="notif_prompt_body">Complimenti per aver sconfitto il tuo primo Boss! Vuoi ricevere al massimo 1 notifica locale al giorno (mai tra le 23:00 e le 08:00) quando le missioni giornaliere, il forziere offline, le cariche PvP o l\'evento settimanale sono pronti?</string>
+    <string name="notif_prompt_accept">Attiva Avvisi</string>
+    <string name="notif_prompt_decline">No, grazie</string>
+    <string name="privacy_prompt_title">Privacy e Diagnostica</string>
+    <string name="privacy_prompt_body">Vuoi aiutarci a migliorare Aethelgard inviando eventi di gioco anonimi e report di crash (attivi solo nelle build ufficiali)? Nessun dato personale o ID pubblicitario viene raccolto. Puoi cambiare scelta in qualsiasi momento dalle Impostazioni.</string>
+    <string name="privacy_prompt_accept">Accetta</string>
+    <string name="privacy_prompt_decline">Rifiuta</string>
+    <string name="guest_prompt_timer_reason">Stai giocando da ospite! Collega ora il tuo account Google per mettere al sicuro i tuoi progressi sul cloud, entrare in Classifica e sfidare giocatori reali.</string>
+    <string name="guest_prompt_sync_reason">Stai giocando in modalità Ospite locale. Collega un account Google per attivare il salvataggio cloud e la Classifica.</string>
+    <string name="guest_prompt_pvp_reason">In modalità Ospite sfidi campioni IA locali. Collega il tuo account Google per affrontare i fantasmi di giocatori reali e scalare le leghe online!</string>
+    <string name="guest_prompt_leaderboard_reason">Collega il tuo account Google per pubblicare il tuo Eroe nella Hall of Fame globale e salvare tutti i progressi nel cloud.</string>
+    <string name="offline_welcome_title">Bentornato, Eroe!</string>
+    <string name="offline_welcome_body">Mentre eri assente (%1$d min), la tua squadra ha continuato a combattere!</string>
+    <string name="offline_gold_collected">+%1$s Oro raccolto</string>
+    <string name="offline_monsters_slain">%1$s Mostri sconfitti</string>
+    <string name="offline_collect_button">Riscuoti Bottino</string>
+    <string name="settings_title">Eroe e Impostazioni</string>
+    <string name="settings_hero_name_label">Nome Eroe</string>
+    <string name="settings_hero_class_header">Classe Eroe</string>
+    <string name="settings_preferences_header">Preferenze di Gioco</string>
+    <string name="settings_sound">Suoni di gioco</string>
+    <string name="settings_haptics">Vibrazione aptica</string>
+    <string name="settings_reduce_effects">Riduci effetti visivi</string>
+    <string name="settings_battery_saver">Risparmio batteria (limita FPS)</string>
+    <string name="settings_notifications">Notifiche di ritorno (max 1/giorno)</string>
+    <string name="settings_analytics">Analitiche anonime e report crash</string>
+    <string name="settings_language_label">Lingua</string>
+    <string name="language_auto">Automatica</string>
+    <string name="language_italian">Italiano</string>
+    <string name="language_english">English</string>
+    <string name="settings_link_google">Collega Account Google</string>
+    <string name="settings_sign_out">Disconnetti Account</string>
+
+    <!-- Guest Migration Dialogs -->
+    <string name="guest_link_title">Collega Account Google</string>
+    <string name="guest_benefit_cloud">• Salvataggio sicuro sul cloud tra dispositivi</string>
+    <string name="guest_benefit_hall">• Accesso alla Hall of Fame globale</string>
+    <string name="guest_benefit_pvp">• Duelli PvP contro fantasmi di giocatori reali</string>
+    <string name="guest_migration_note">Tutti i tuoi progressi da ospite (stage, oro, reliquie e missioni) verranno migrati senza perdere nulla.</string>
+    <string name="guest_link_now">Collega ora</string>
+    <string name="guest_later">Più tardi</string>
+    <string name="conflict_title">Salvataggio Cloud Trovato</string>
+    <string name="conflict_desc">Questo account Google ha già una partita salvata. Scegli quale salvataggio mantenere:</string>
+    <string name="conflict_local_card_title">Salvataggio Locale (Ospite)</string>
+    <string name="conflict_cloud_card_title">Salvataggio Cloud</string>
+    <string name="conflict_migrating">Migrazione in corso...</string>
+    <string name="conflict_keep_local">Tieni Locale (sovrascrivi Cloud)</string>
+    <string name="conflict_keep_cloud">Tieni Salvataggio Cloud</string>
+    <string name="conflict_cancel_guest">Annulla (Resta Ospite)</string>
+    <string name="conflict_hero_row">Eroe: %1$s</string>
+    <string name="conflict_stage_row">Stage: %1$d (Max %2$d) • Prestigio: %3$d</string>
+    <string name="conflict_date_row">Data: %1$s</string>
+
+    <!-- BattleScreen -->
+    <string name="battle_stage_record">Stage %1$d  •  Record %2$d</string>
+    <string name="battle_gold_hour">Ora d\'Oro</string>
+    <string name="battle_gold_hour_cd">Attiva Ora d\'Oro</string>
+    <string name="battle_boss_button">Boss</string>
+    <string name="battle_reset_cam_cd">Ripristina visuale dell\'arena</string>
+    <string name="battle_mission_ready_one">1 ricompensa missione pronta!</string>
+    <string name="battle_mission_ready_many">%1$d ricompense missioni pronte!</string>
+    <string name="battle_claim_arrow">Riscuoti &gt;</string>
+    <string name="battle_boss_mod_line">Boss %1$s: %2$s</string>
+    <string name="battle_telegraph_warning">ATTACCO BOSS! Scorri per Contrattacco x3.5!</string>
+    <string name="battle_hint_bar">Tocca o scorri per fendenti e combo • Trascina per muovere la scena</string>
+    <string name="battle_crit_popup">CRIT -%1$s!</string>
+
+    <!-- SpecialMomentOverlays -->
+    <string name="ascension_overlay_title">RINASCITA ASTRALE</string>
+    <string name="ascension_overlay_subtitle">La tua anima risorge più potente attraverso le stelle.</string>
+    <string name="ascension_overlay_gained">+%1$s Frammenti Astrali</string>
+    <string name="ascension_overlay_total_bonus">Bonus permanente totale: +%1$s%% Danno</string>
+    <string name="ascension_overlay_continue">Continua il Viaggio</string>
+    <string name="forge_reveal_legendary">RELIQUIA LEGGENDARIA!</string>
+    <string name="forge_reveal_success">FORGIA RIUSCITA</string>
+    <string name="forge_reveal_collect">Raccogli Reliquia</string>
+
+    <!-- HeroesScreen -->
+    <string name="heroes_masteries_title">Maestrie dell\'Eroe</string>
+    <string name="heroes_solar_blade">Lama Solare</string>
+    <string name="heroes_solar_blade_sub">Lv.%1$d • Potenzia il danno da Tocco</string>
+    <string name="heroes_lethal_instinct">Istinto Letale</string>
+    <string name="heroes_lethal_instinct_max">Lv.MAX • Probabilità Critica massima</string>
+    <string name="heroes_lethal_instinct_sub">Lv.%1$d/40 • +1.5%% Prob. Critica</string>
+    <string name="heroes_golden_greed">Avidità Aurea</string>
+    <string name="heroes_golden_greed_sub">Lv.%1$d • +15%% Oro per nemico</string>
+    <string name="heroes_companions_title">Compagni di Squadra</string>
+    <string name="heroes_companions_sub">Traguardi ogni 25 Lv potenziano il DPS</string>
+    <string name="heroes_locked">Bloccato</string>
+    <string name="heroes_recruit">Recluta</string>
+    <string name="heroes_total_power">Potenza Totale: %1$s</string>
+    <string name="heroes_gold_cost">%1$s Oro</string>
+
+    <!-- ForgeScreen -->
+    <string name="forge_sort_power">Potenza</string>
+    <string name="forge_sort_rarity">Rarità</string>
+    <string name="forge_sort_prefix">Ordina: %1$s</string>
+    <string name="forge_anvil_title">Incudine delle Reliquie</string>
+    <string name="forge_anvil_desc">Forgia equipaggiamento scalato sul tuo Stage massimo (%1$d). Le reliquie mitiche garantiscono almeno Raro!</string>
+    <string name="forge_inv_full_title">Inventario Pieno (%1$d/%2$d)</string>
+    <string name="forge_inv_full_auto_desc">Per forgiare una nuova reliquia puoi riciclare automaticamente l\'oggetto non equipaggiato più debole:</string>
+    <string name="forge_inv_full_manual_desc">Tutti gli oggetti presenti sono equipaggiati. Libera spazio manualmente.</string>
+    <string name="forge_salvage_value">Valore riciclo: +%1$d Gemme</string>
+    <string name="forge_salvage_and_forge">Ricicla e Forgia</string>
+    <string name="forge_bulk_title">Ricicla Comuni Non Equipaggiati</string>
+    <string name="forge_bulk_desc">Vuoi riciclare %1$d reliquie comuni non equipaggiate? Otterrai +%2$d Gemme Astrali. Gli oggetti equipaggiati e quelli di rarità superiore resteranno al sicuro.</string>
+    <string name="forge_bulk_confirm">Conferma Riciclo</string>
+    <string name="forge_bulk_done_title">Riciclo Completato</string>
+    <string name="forge_bulk_done_desc">Riciclati %1$d oggetti comuni. Hai ottenuto +%2$d Gemme Astrali!</string>
+    <string name="forge_compare_title">Confronto %1$s</string>
+    <string name="forge_compare_current">Attuale: %1$s (Lv.%2$d)</string>
+    <string name="forge_compare_new">Nuovo: %1$s (Lv.%2$d)</string>
+    <string name="forge_compare_delta_header">Variazione Bonus:</string>
+    <string name="forge_compare_identical">Bonus identici all\'oggetto attuale.</string>
+    <string name="forge_equip_button">Equipaggia</string>
+    <string name="forge_inv_full_banner_auto">Inventario pieno (%1$d/%2$d). Forgiando potrai riciclare automaticamente la reliquia più debole.</string>
+    <string name="forge_inv_full_banner_manual">Inventario pieno (%1$d/%2$d). Libera spazio per forgiare.</string>
+    <string name="forge_normal_title">Forgia</string>
+    <string name="forge_mythic_title">Forgia Mitica</string>
+    <string name="forge_gems_cost">%1$d Gemme</string>
+    <string name="forge_active_equip_title">Equipaggiamento Attivo (1 per slot)</string>
+    <string name="forge_inventory_title">Inventario</string>
+    <string name="forge_inventory_full_tag"> PIENO</string>
+    <string name="forge_salvage_all_common_btn">Ricicla tutti i comuni non equipaggiati (%1$d • +%2$d Gemme)</string>
+    <string name="forge_no_common_btn">Nessun comune non equipaggiato</string>
+    <string name="forge_empty_inventory">Nessuna reliquia nell\'inventario. Usa la Forgia qui sopra!</string>
+    <string name="forge_free_slot">Slot libero:</string>
+    <string name="forge_vs_slot">vs %1$s:</string>
+    <string name="forge_salvage_cd">Ricicla in %1$d Gemme</string>
+
+    <!-- RealmScreen & MissionsPanel -->
+    <string name="realm_tab_missions">Missioni</string>
+    <string name="realm_tab_quests">Imprese</string>
+    <string name="realm_tab_ascension">Ascensione</string>
+    <string name="realm_tab_leaderboard">Classifica</string>
+    <string name="prestige_confirm_title">Conferma Rinascita Astrale</string>
+    <string name="prestige_confirm_body">Riporterai Stage, Oro e Compagni allo Stage 1, ma guadagnerai %1$s Frammenti Astrali permanenti (+%2$s%% DPS/Tocco). Equipaggiamento, Gemme e Talenti restano intatti!</string>
+    <string name="prestige_confirm_button">Ascendi Ora</string>
+    <string name="prestige_card_title">Rinascita Astrale (Ascensioni: %1$d)</string>
+    <string name="prestige_card_bonus">Bonus attivo attuale: +%1$s%% a tutto il Danno (%2$s Frammenti Astrali)</string>
+    <string name="prestige_card_ready">Pronto! Ascendendo ora otterrai +%1$s Frammenti Astrali.</string>
+    <string name="prestige_card_locked">Raggiungi almeno lo Stage 15 per sbloccare la Rinascita Astrale (attuale: Stage %1$d).</string>
+    <string name="prestige_btn_ready">Ascendi (+%1$s Frammenti)</string>
+    <string name="prestige_btn_locked">Sbloccato allo Stage 15</string>
+    <string name="talents_section_title">Talenti Astrali</string>
+    <string name="talent_bonus_active">Bonus attivo: +%1$d%%</string>
+    <string name="leaderboard_stage_tab">Hall of Fame (Stage)</string>
+    <string name="leaderboard_pvp_tab">Arena PvP (Leghe)</string>
+    <string name="leaderboard_guest_title">Classifica Globale &amp; Salvataggio Cloud</string>
+    <string name="leaderboard_guest_desc">Stai giocando come Ospite in locale. Collega il tuo account Google per mettere al sicuro i progressi nel cloud ed entrare nella Hall of Fame globale!</string>
+    <string name="leaderboard_empty_pvp">La classifica dell\'Arena si sta popolando...</string>
+    <string name="leaderboard_empty_stage">La Hall of Fame si sta popolando...</string>
+    <string name="leaderboard_you_suffix">%1$s (Tu)</string>
+    <string name="leaderboard_pvp_record">%1$s • %2$dV / %3$dS</string>
+    <string name="leaderboard_ascensions_line">%1$s • Ascensioni: %2$d</string>
+    <string name="leaderboard_pts_fmt">%1$d pt</string>
+    <string name="leaderboard_power_fmt">Potenza %1$s</string>
+    <string name="missions_streak_title">Serie Giornaliera: %1$d %2$s</string>
+    <string name="missions_day_singular">giorno</string>
+    <string name="missions_day_plural">giorni</string>
+    <string name="missions_streak_sub">Completa almeno 1 missione al giorno per aumentare la serie</string>
+    <string name="missions_streak_chip_day">%1$dg</string>
+    <string name="missions_streak_chip_gem">+%1$dg</string>
+    <string name="missions_daily_header">Missioni Giornaliere</string>
+    <string name="missions_reset_in">Reset tra %1$s</string>
+    <string name="missions_all_clear_title">Bonus Giornaliero Completo (3/3)</string>
+    <string name="missions_weekly_header">Missioni Settimanali</string>
+    <string name="missions_monday_in">Lunedì tra %1$s</string>
+
+    <!-- PvP Arena Screen -->
+    <string name="pvp_season_active">Attiva</string>
+    <string name="pvp_season_reward_title">Premio Stagione — Lega %1$s</string>
+    <string name="pvp_guest_banner_title">Modalità Ospite — Duelli IA</string>
+    <string name="pvp_guest_banner_desc">Collega Google per salvare i progressi nel cloud e sfidare giocatori reali in Classifica.</string>
+    <string name="pvp_link_short">Collega</string>
+    <string name="pvp_arena_title">Arena dei Campioni</string>
+    <string name="pvp_arena_subtitle">Lega %1$s • %2$d Punti • Stagione %3$s</string>
+    <string name="pvp_arena_record">Vittorie: %1$d  •  Sconfitte: %2$d  •  Potenza: %3$s</string>
+    <string name="pvp_next_league">Prossima lega: %1$s (%2$d Punti)</string>
+    <string name="pvp_top_league">Hai raggiunto la lega suprema Leggenda!</string>
+    <string name="pvp_free_charges">Sfide gratuite: %1$d/%2$d</string>
+    <string name="pvp_charges_full">Cariche piene</string>
+    <string name="pvp_next_charge_in">+1 tra %1$s</string>
+    <string name="pvp_choose_opponent">Scegli Sfidante</string>
+    <string name="pvp_async_subtitle">Duelli asincroni da 60s contro copie fantasma</string>
+    <string name="pvp_refresh_cd">Aggiorna avversari</string>
+    <string name="pvp_ai_champion">Campione AI</string>
+    <string name="pvp_real_player">Giocatore</string>
+    <string name="pvp_power_stage">Potenza %1$s • Stage %2$d</string>
+    <string name="pvp_relics_line">Reliquie: %1$s</string>
+    <string name="pvp_squad_line">Squadra: %1$s</string>
+    <string name="pvp_challenge_button">Sfida</string>
+    <string name="pvp_duel_label">DUELLO</string>
+    <string name="pvp_telegraph_warning">COLPO NEMICO IN ARRIVO! Scorri per Contrattaccare o usa Scudo Astrale</string>
+    <string name="pvp_shield_active">Scudo Astrale attivo (%1$ss)</string>
+    <string name="pvp_tap_or_swipe">Tocca o scorri per attaccare</string>
+    <string name="pvp_forfeit">Ritirati dal duello</string>
+    <string name="pvp_victory">Vittoria!</string>
+    <string name="pvp_defeat">Sconfitta</string>
+    <string name="pvp_reason_vs">%1$s vs %2$s</string>
+    <string name="pvp_points_summary">Punti Arena: %1$s (Totale: %2$d)</string>
+    <string name="pvp_hp_summary">Vita finale: Tu %1$d%% vs %2$d%%</string>
+    <string name="pvp_back_to_arena">Torna all\'Arena</string>
+    <string name="pvp_fallback_champion">Campione</string>
+    <string name="pvp_fallback_gear">Equipaggiamento da Battaglia</string>
+    <string name="pvp_fallback_squad">Squadra d\'Élite</string>
+
+    <!-- ViewModel Toasts & Combat Callouts -->
+    <string name="toast_gold_hour_already">Hai già attivato l\'Ora d\'Oro oggi!</string>
+    <string name="toast_gold_hour_activated">Ora d\'Oro attivata! +100%% Oro per 10 minuti!</string>
+    <string name="toast_boss_timeout_farm">Tempo scaduto! Modalità Farm allo Stage %1$d</string>
+    <string name="toast_boss_defeated">Boss Sconfitto! +%1$s Oro • +%2$d Gemme</string>
+    <string name="toast_new_biome">Nuovo Bioma: %1$s!</string>
+    <string name="combat_shield_time">SCUDO (%1$ss)</string>
+    <string name="combat_shield_bang">SCUDO!</string>
+    <string name="combat_counter_hit">CONTRATTACCO! -%1$s</string>
+    <string name="toast_objective_completed">Obiettivo completato! %1$s</string>
+    <string name="toast_equip_normalized">Equipaggiamento normalizzato: rimossi %1$d doppioni dello stesso slot.</string>
+    <string name="toast_inventory_full">Inventario pieno (%1$d/%2$d)! Ricicla un oggetto per forgiare.</string>
+    <string name="toast_no_salvageable">Nessun oggetto non equipaggiato disponibile da riciclare!</string>
+    <string name="toast_insufficient_resources">Risorse insufficienti per forgiare!</string>
+    <string name="toast_forged_item">Forgiato: %1$s (%2$s)!%3$s</string>
+    <string name="toast_forged_salvage_suffix"> (riciclato %1$s: +%2$d Gemme)</string>
+    <string name="toast_forged_local">Forgiato in locale: %1$s (sync in attesa di rete)</string>
+    <string name="toast_insufficient_gold_upgrade">Oro insufficiente per potenziare</string>
+    <string name="toast_item_upgraded">%1$s potenziata al Lv.%2$d!</string>
+    <string name="toast_item_salvaged">Riciclato: +%1$d Gemme Astrali</string>
+    <string name="toast_bulk_salvaged">Riciclati %1$d comuni: +%2$d Gemme Astrali!</string>
+    <string name="toast_bulk_salvaged_local">Riciclati in locale %1$d comuni: +%2$d Gemme</string>
+    <string name="toast_quest_claimed">Missione completata! +%1$d Gemme</string>
+    <string name="toast_ascension">Rinascita Astrale! +%1$s Frammenti Astrali</string>
+    <string name="toast_mission_completed">%1$s completata! %2$s</string>
+    <string name="toast_daily_all_clear">Bonus Giornaliero! +%1$s Oro • +%2$d Gemme</string>
+    <string name="toast_streak_milestone">Serie %1$d giorni! +%2$d Gemme</string>
+    <string name="toast_pvp_no_charges">Nessuna sfida gratuita disponibile ora. Attendi la ricarica!</string>
+    <string name="pvp_callout_blocked">PARATO!</string>
+    <string name="pvp_callout_enemy_hit">COLPO NEMICO</string>
+    <string name="pvp_reason_ko">KO dell\'avversario!</string>
+    <string name="pvp_reason_defeated">Sconfitto in duello!</string>
+    <string name="pvp_reason_points_win">Vittoria ai punti (%1$d%% vs %2$d%%)</string>
+    <string name="pvp_reason_timeout_loss">Tempo scaduto (%1$d%% vs %2$d%%)</string>
+    <string name="pvp_reason_solar_ko">KO con Fendente Solare!</string>
+    <string name="pvp_reason_forfeit">Ritiro dal duello</string>
+    <string name="toast_pvp_league_reached">Lega raggiunta: %1$s!</string>
+    <string name="toast_pvp_season_reward">Ricompensa di Stagione! +%1$d Gemme • +%2$s Oro</string>
+    <string name="toast_identity_updated">Identità eroica aggiornata!</string>
+
+    <!-- Accessibility & Comfort -->
+    <string name="settings_accessibility_header">Accessibilità e Comfort</string>
+    <string name="settings_text_size">Dimensione testo</string>
+    <string name="text_size_small">Piccola</string>
+    <string name="text_size_normal">Normale</string>
+    <string name="text_size_large">Grande</string>
+    <string name="settings_left_handed">Modalità mancino (azioni a sinistra)</string>
+    <string name="settings_reduce_flashes">Riduzione lampeggi e flash</string>
+    <string name="settings_high_contrast">Alto contrasto (testi e bordi)</string>
+
+    <!-- Collection, Achievements & Weekly Events -->
+    <string name="realm_tab_collection">Collezione</string>
+    <string name="collection_summary_header">Collezione Eterna</string>
+    <string name="collection_unlocked_fmt">%1$d / %2$d Sbloccati</string>
+    <string name="collection_claim_ready_fmt">%1$d ricompense pronte</string>
+    <string name="collection_filter_all">Tutti</string>
+    <string name="ach_cat_combat">Combattimento</string>
+    <string name="ach_cat_forge">Forgia</string>
+    <string name="ach_cat_ascension">Ascensione</string>
+    <string name="ach_cat_missions">Missioni</string>
+    <string name="ach_cat_pvp">Arena PvP</string>
+    <string name="ach_cat_biomes">Biomi</string>
+    <string name="toast_achievement_claimed">%1$s sbloccato! %2$s</string>
+
+    <!-- 42 Achievements (7 per category) -->
+    <string name="ach_c_taps_100_t">Primi Fendenti</string>
+    <string name="ach_c_taps_100_d">Esegui 100 attacchi manuali nell\'arena</string>
+    <string name="ach_c_taps_1000_t">Tempesta d\'Acciaio</string>
+    <string name="ach_c_taps_1000_d">Esegui 1.000 attacchi manuali</string>
+    <string name="ach_c_taps_5000_t">Lama Instancabile</string>
+    <string name="ach_c_taps_5000_d">Esegui 5.000 attacchi manuali</string>
+    <string name="ach_c_slay_50_t">Cacciatore d\'Ombre</string>
+    <string name="ach_c_slay_50_d">Sconfiggi 50 nemici nell\'arena</string>
+    <string name="ach_c_slay_500_t">Flagello delle Rovine</string>
+    <string name="ach_c_slay_500_d">Sconfiggi 500 nemici nell\'arena</string>
+    <string name="ach_c_slay_2500_t">Leggenda Bellica</string>
+    <string name="ach_c_slay_2500_d">Sconfiggi 2.500 nemici nell\'arena</string>
+    <string name="ach_c_boss_25_t">Spezza-Guardiani</string>
+    <string name="ach_c_boss_25_d">Sconfiggi 25 Boss di capitolo</string>
+
+    <string name="ach_f_forge_1_t">Scintilla dell\'Incudine</string>
+    <string name="ach_f_forge_1_d">Forgia la tua prima reliquia</string>
+    <string name="ach_f_forge_10_t">Artigiano Runico</string>
+    <string name="ach_f_forge_10_d">Forgia 10 reliquie nella Forgia</string>
+    <string name="ach_f_forge_30_t">Maestro Forgiatore</string>
+    <string name="ach_f_forge_30_d">Forgia 30 reliquie nella Forgia</string>
+    <string name="ach_f_forge_100_t">Architetto Astrale</string>
+    <string name="ach_f_forge_100_d">Forgia 100 reliquie nella Forgia</string>
+    <string name="ach_f_tap_lv25_t">Lama Solare Temprata</string>
+    <string name="ach_f_tap_lv25_d">Porta Maestria Tocco al Lv.25</string>
+    <string name="ach_f_crit_lv10_t">Occhio del Falco</string>
+    <string name="ach_f_crit_lv10_d">Porta Probabilità Critica al Lv.10</string>
+    <string name="ach_f_gold_lv20_t">Brama Dorata</string>
+    <string name="ach_f_gold_lv20_d">Porta Bonus Oro al Lv.20</string>
+
+    <string name="ach_a_prestige_1_t">Prima Rinascita</string>
+    <string name="ach_a_prestige_1_d">Completa 1 Ascensione Astrale</string>
+    <string name="ach_a_prestige_3_t">Ciclo Eterno</string>
+    <string name="ach_a_prestige_3_d">Completa 3 Ascensioni Astrali</string>
+    <string name="ach_a_prestige_7_t">Anima Rinata</string>
+    <string name="ach_a_prestige_7_d">Completa 7 Ascensioni Astrali</string>
+    <string name="ach_a_prestige_15_t">Signore delle Stelle</string>
+    <string name="ach_a_prestige_15_d">Completa 15 Ascensioni Astrali</string>
+    <string name="ach_a_shards_10_t">Custode di Frammenti</string>
+    <string name="ach_a_shards_10_d">Possiedi almeno 10 Frammenti Astrali</string>
+    <string name="ach_a_shards_100_t">Tesoro Celeste</string>
+    <string name="ach_a_shards_100_d">Possiedi almeno 100 Frammenti Astrali</string>
+    <string name="ach_a_talents_15_t">Mente Illuminata</string>
+    <string name="ach_a_talents_15_d">Investi 15 livelli totali nei Talenti Astrali</string>
+
+    <string name="ach_m_quests_3_t">Sentiero dell\'Eroe</string>
+    <string name="ach_m_quests_3_d">Riscatta 3 Imprese permanenti</string>
+    <string name="ach_m_quests_8_t">Tutte le Imprese</string>
+    <string name="ach_m_quests_8_d">Completa tutte le 8 Imprese del Regno</string>
+    <string name="ach_m_streak_3_t">Costanza Nascente</string>
+    <string name="ach_m_streak_3_d">Raggiungi una serie missioni di 3 giorni</string>
+    <string name="ach_m_streak_7_t">Settimana d\'Acciaio</string>
+    <string name="ach_m_streak_7_d">Raggiungi una serie missioni di 7 giorni</string>
+    <string name="ach_m_streak_14_t">Devozione Immortale</string>
+    <string name="ach_m_streak_14_d">Raggiungi una serie missioni di 14 giorni</string>
+    <string name="ach_m_daily_clear_t">Giorno Perfetto</string>
+    <string name="ach_m_daily_clear_d">Completa un\'intera giornata di missioni</string>
+    <string name="ach_m_squad_5_t">Compagnia al Completo</string>
+    <string name="ach_m_squad_5_d">Sblocca tutti e 5 i compagni d\'arme</string>
+
+    <string name="ach_p_duels_1_t">Sabbia dell\'Arena</string>
+    <string name="ach_p_duels_1_d">Combatti almeno 1 duello nell\'Arena PvP</string>
+    <string name="ach_p_duels_25_t">Veterano dell\'Arena</string>
+    <string name="ach_p_duels_25_d">Affronta 25 duelli nell\'Arena PvP</string>
+    <string name="ach_p_wins_5_t">Spada Vittoriosa</string>
+    <string name="ach_p_wins_5_d">Ottieni 5 vittorie in Arena PvP</string>
+    <string name="ach_p_wins_20_t">Campione Temuto</string>
+    <string name="ach_p_wins_20_d">Ottieni 20 vittorie in Arena PvP</string>
+    <string name="ach_p_wins_50_t">Sovrano dei Duelli</string>
+    <string name="ach_p_wins_50_d">Ottieni 50 vittorie in Arena PvP</string>
+    <string name="ach_p_league_gold_t">Rango Oro</string>
+    <string name="ach_p_league_gold_d">Raggiungi 600 Punti Arena (Lega Oro)</string>
+    <string name="ach_p_league_diamond_t">Rango Diamante</string>
+    <string name="ach_p_league_diamond_d">Raggiungi 1.500 Punti Arena (Lega Diamante)</string>
+
+    <string name="ach_b_whisper_boss_t">Cuore dei Sussurri</string>
+    <string name="ach_b_whisper_boss_d">Supera il primo Boss allo Stage 5</string>
+    <string name="ach_b_obsidian_t">Esploratore d\'Ossidiana</string>
+    <string name="ach_b_obsidian_d">Raggiungi le Rovine d\'Ossidiana (Stage 26)</string>
+    <string name="ach_b_fire_t">Signore delle Braci</string>
+    <string name="ach_b_fire_d">Raggiungi la Cittadella del Fuoco (Stage 51)</string>
+    <string name="ach_b_frost_t">Figlio del Gelo</string>
+    <string name="ach_b_frost_d">Raggiungi la Cripta del Gelo (Stage 76)</string>
+    <string name="ach_b_abyss_t">Viandante dell\'Abisso</string>
+    <string name="ach_b_abyss_d">Raggiungi l\'Abisso Astrale (Stage 101)</string>
+    <string name="ach_b_cycle2_t">Secondo Ciclo</string>
+    <string name="ach_b_cycle2_d">Raggiungi il Ciclo 2 dell\'atlante (Stage 126)</string>
+    <string name="ach_b_cycle3_t">Oltre l\'Orizzonte</string>
+    <string name="ach_b_cycle3_d">Raggiungi il Ciclo 3 dell\'atlante (Stage 251)</string>
+
+    <!-- Deterministic Weekly Events -->
+    <string name="weekly_event_banner_title">Evento: %1$s</string>
+    <string name="weekly_event_gold_tide_name">Marea d\'Oro</string>
+    <string name="weekly_event_gold_tide_desc">+50% Oro da mostri e boss</string>
+    <string name="weekly_event_blood_moon_name">Luna di Sangue</string>
+    <string name="weekly_event_blood_moon_desc">+6% Prob. Critica e +25% Danno Critico</string>
+    <string name="weekly_event_master_forge_name">Forgia Maestra</string>
+    <string name="weekly_event_master_forge_desc">-20% Costo Oro Forgia e reliquie migliori</string>
+    <string name="weekly_event_astral_rift_name">Fenditura Astrale</string>
+    <string name="weekly_event_astral_rift_desc">+30% Frammenti Astrali all\'Ascensione</string>
+    <string name="weekly_event_arena_fury_name">Furia dell\'Arena</string>
+    <string name="weekly_event_arena_fury_desc">+50% Oro e +25% Punti Arena in PvP</string>
+    <string name="forge_event_discount_badge">Evento Forgia -20%</string>
+    <string name="prestige_event_bonus_badge">Evento +30% Frammenti</string>
 </resources>

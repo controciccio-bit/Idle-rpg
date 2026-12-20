@@ -134,6 +134,7 @@ service cloud.firestore {
              data.companions is map && data.companions.size() <= 10 &&
              data.talents is map && data.talents.size() <= 10 &&
              data.claimedQuestIds is list && data.claimedQuestIds.size() <= 50 &&
+             (!('claimedAchievementIds' in data) || (data.claimedAchievementIds is list && data.claimedAchievementIds.size() <= 60)) &&
              data.lastActiveEpochMs is int && data.lastActiveEpochMs >= 0 && data.lastActiveEpochMs <= 4102444800000 &&
              (!('missionState' in data) || isValidMissionState(data.missionState)) &&
              (!('pvpState' in data) || isValidPvpState(data.pvpState, data.maxStage, data.prestigeCount)) &&
@@ -212,8 +213,8 @@ service cloud.firestore {
                          'gold', 'gems', 'astralShards', 'prestigeCount',
                          'tapDamageLevel', 'critChanceLevel', 'goldBonusLevel',
                          'monstersSlain', 'bossesSlain', 'totalTaps', 'itemsForged',
-                         'companions', 'talents', 'claimedQuestIds', 'lastActiveEpochMs',
-                         'missionState', 'pvpState', 'createdAt', 'updatedAt'
+                         'companions', 'talents', 'claimedQuestIds', 'claimedAchievementIds',
+                         'lastActiveEpochMs', 'missionState', 'pvpState', 'createdAt', 'updatedAt'
                        ]) &&
                        isValidPlayerProfile(incoming());
 
@@ -226,8 +227,8 @@ service cloud.firestore {
                          'gold', 'gems', 'astralShards', 'prestigeCount',
                          'tapDamageLevel', 'critChanceLevel', 'goldBonusLevel',
                          'monstersSlain', 'bossesSlain', 'totalTaps', 'itemsForged',
-                         'companions', 'talents', 'claimedQuestIds', 'lastActiveEpochMs',
-                         'missionState', 'pvpState', 'updatedAt'
+                         'companions', 'talents', 'claimedQuestIds', 'claimedAchievementIds',
+                         'lastActiveEpochMs', 'missionState', 'pvpState', 'updatedAt'
                        ]) &&
                        isValidPlayerProfile(incoming());
 

@@ -30,3 +30,15 @@ base64 -d debug.keystore.base64 > debug.keystore
 ./gradlew :app:assembleDebug
 ```
 L'APK verrà generato in `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Analytics e Crash Report (Firebase Console)
+
+Aethelgard integra **Firebase Analytics** e **Firebase Crashlytics** nel pieno rispetto della privacy del giocatore:
+- **Consenso esplicito**: nessun dato viene raccolto finché il giocatore non accetta la telemetria anonima (e nessuna ID pubblicitaria / PII viene raccolta). Il consenso è modificabile in qualunque momento da *Eroe e Impostazioni*.
+- **Crashlytics solo in Release**: i crash report sono attivi esclusivamente nelle build di produzione (`!BuildConfig.DEBUG`) e con consenso attivo.
+
+### Dove consultare i dati su Firebase Console
+1. Apri la [Firebase Console](https://console.firebase.google.com/) e seleziona il progetto Aethelgard.
+2. **Eventi di gioco (Analytics)**: nel menu laterale vai su **Analytics → Events** per monitorare gli eventi (`first_launch`, `tutorial_completed`, `tutorial_skipped`, `first_boss_defeated`, `first_forge`, `first_ascension`, `first_mission_completed`, `first_pvp_battle`, `google_account_linked`, `return_after_24h`). Per test in tempo reale su dispositivo usa **Analytics → DebugView**.
+3. **Report Crash (Crashlytics)**: nel menu laterale vai su **Release & Monitor → Crashlytics** per consultare gli stack trace aggregati, la percentuale di sessioni senza crash e la distribuzione per versione APK e dispositivo.
+

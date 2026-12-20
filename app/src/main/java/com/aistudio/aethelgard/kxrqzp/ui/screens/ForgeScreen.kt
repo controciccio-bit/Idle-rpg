@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -45,16 +46,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.annotation.StringRes
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.aistudio.aethelgard.kxrqzp.R
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipSlot
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipmentItem
 import com.aistudio.aethelgard.kxrqzp.data.model.Rarity
 import com.aistudio.aethelgard.kxrqzp.data.model.RpgGameCatalog
+import com.aistudio.aethelgard.kxrqzp.data.model.WeeklyEventType
 import com.aistudio.aethelgard.kxrqzp.ui.theme.AmethystEpic
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ArcaneCyan
 import com.aistudio.aethelgard.kxrqzp.ui.theme.BrightGold
@@ -74,9 +79,9 @@ import com.aistudio.aethelgard.kxrqzp.ui.theme.TextSecondary
 import com.aistudio.aethelgard.kxrqzp.ui.viewmodel.RpgDashboardData
 import kotlin.math.abs
 
-private enum class InventorySortMode(val label: String) {
-    POWER("Potenza"),
-    RARITY("Rarità")
+private enum class InventorySortMode(@StringRes val labelRes: Int) {
+    POWER(R.string.forge_sort_power),
+    RARITY(R.string.forge_sort_rarity)
 }
 
 private data class StatDiff(
@@ -85,6 +90,7 @@ private data class StatDiff(
     val isPositive: Boolean
 )
 
+@Composable
 private fun computeStatDiffs(candidate: EquipmentItem, current: EquipmentItem?): List<StatDiff> {
     val diffs = mutableListOf<StatDiff>()
     val atkDelta = candidate.atkBonus - (current?.atkBonus ?: 0.0)
@@ -92,7 +98,7 @@ private fun computeStatDiffs(candidate: EquipmentItem, current: EquipmentItem?):
         val sign = if (atkDelta > 0) "+" else "-"
         diffs.add(
             StatDiff(
-                label = "Tocco",
+                label = stringResource(R.string.stat_tap),
                 deltaText = "$sign${RpgGameCatalog.formatCompactNumber(abs(atkDelta))}",
                 isPositive = atkDelta > 0
             )
@@ -103,7 +109,7 @@ private fun computeStatDiffs(candidate: EquipmentItem, current: EquipmentItem?):
         val sign = if (dpsDelta > 0) "+" else "-"
         diffs.add(
             StatDiff(
-                label = "DPS",
+                label = stringResource(R.string.stat_dps),
                 deltaText = "$sign${RpgGameCatalog.formatCompactNumber(abs(dpsDelta))}%",
                 isPositive = dpsDelta > 0
             )
@@ -114,7 +120,7 @@ private fun computeStatDiffs(candidate: EquipmentItem, current: EquipmentItem?):
         val sign = if (critDelta > 0) "+" else "-"
         diffs.add(
             StatDiff(
-                label = "Crit",
+                label = stringResource(R.string.stat_crit),
                 deltaText = "$sign${abs(critDelta)}%",
                 isPositive = critDelta > 0
             )
@@ -125,7 +131,7 @@ private fun computeStatDiffs(candidate: EquipmentItem, current: EquipmentItem?):
         val sign = if (goldDelta > 0) "+" else "-"
         diffs.add(
             StatDiff(
-                label = "Oro",
+                label = stringResource(R.string.stat_gold),
                 deltaText = "$sign${abs(goldDelta)}%",
                 isPositive = goldDelta > 0
             )
@@ -138,6 +144,8 @@ private fun computeStatDiffs(candidate: EquipmentItem, current: EquipmentItem?):
 fun ForgeScreen(
     data: RpgDashboardData,
     reduceEffects: Boolean,
+    reduceFlashes: Boolean = false,
+    leftHandedMode: Boolean = false,
     onForgeNormal: () -> Unit,
     onForgeMythic: () -> Unit,
     onForgeWithAutoSalvage: (mythic: Boolean) -> Unit,
@@ -148,7 +156,8 @@ fun ForgeScreen(
     modifier: Modifier = Modifier
 ) {
     val profile = data.profile
-    val normalCost = RpgGameCatalog.forgeGoldCost(profile.maxStage)
+    val isMasterForgeEvent = data.activeWeeklyEvent.type == WeeklyEventType.MASTER_FORGE
+    val normalCost = RpgGameCatalog.forgeGoldCost(profile.maxStage, data.activeWeeklyEvent.type)
     val mythicGemCost = 30L
     val inventorySize = data.equipment.size
     val isInventoryFull = !RpgGameCatalog.canForgeIntoInventory(inventorySize)
@@ -219,7 +228,7 @@ fun ForgeScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = BrightGold)
-                    Text("Inventario Pieno ($inventorySize/${RpgGameCatalog.MAX_INVENTORY_SIZE})", color = BrightGold)
+                    Text(stringResource(R.string.forge_inv_full_title, inventorySize, RpgGameCatalog.MAX_INVENTORY_SIZE), color = BrightGold)
                 }
             },
             text = {
@@ -228,7 +237,7 @@ fun ForgeScreen(
                         val weakRarity = Rarity.fromRaw(weak.rarity)
                         val weakSlot = EquipSlot.fromRaw(weak.slot)
                         Text(
-                            "Per forgiare una nuova reliquia puoi riciclare automaticamente l'oggetto non equipaggiato più debole:",
+                            stringResource(R.string.forge_inv_full_auto_desc),
                             color = TextPrimary
                         )
                         Surface(
@@ -244,12 +253,12 @@ fun ForgeScreen(
                                     color = GothicArtwork.rarityColor(weakRarity)
                                 )
                                 Text(
-                                    "${weakRarity.displayName} • ${weakSlot.displayName}",
+                                    "${stringResource(weakRarity.nameRes)} • ${stringResource(weakSlot.nameRes)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextSecondary
                                 )
                                 Text(
-                                    "Valore riciclo: +$weakGems Gemme",
+                                    stringResource(R.string.forge_salvage_value, weakGems),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = ArcaneCyan
                                 )
@@ -257,7 +266,7 @@ fun ForgeScreen(
                         }
                     } else {
                         Text(
-                            "Tutti gli oggetti presenti sono equipaggiati. Libera spazio manualmente.",
+                            stringResource(R.string.forge_inv_full_manual_desc),
                             color = TextPrimary
                         )
                     }
@@ -275,13 +284,13 @@ fun ForgeScreen(
                         contentColor = if (isMythic) TextPrimary else ObsidianVoid,
                         modifier = Modifier.testTag("confirm_auto_salvage_forge_button")
                     ) {
-                        Text("Ricicla e Forgia", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.forge_salvage_and_forge), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingAutoSalvageMythic = null }) {
-                    Text("Annulla", color = TextSecondary)
+                    Text(stringResource(R.string.common_cancel), color = TextSecondary)
                 }
             }
         )
@@ -292,10 +301,10 @@ fun ForgeScreen(
         AlertDialog(
             onDismissRequest = { showBulkCommonConfirm = false },
             containerColor = ObsidianCard,
-            title = { Text("Ricicla Comuni Non Equipaggiati", color = BrightGold) },
+            title = { Text(stringResource(R.string.forge_bulk_title), color = BrightGold) },
             text = {
                 Text(
-                    "Vuoi riciclare ${commonUnequipped.size} reliquie comuni non equipaggiate? Otterrai +$commonSalvageGems Gemme Astrali. Gli oggetti equipaggiati e quelli di rarità superiore resteranno al sicuro.",
+                    stringResource(R.string.forge_bulk_desc, commonUnequipped.size, commonSalvageGems),
                     color = TextPrimary
                 )
             },
@@ -314,12 +323,12 @@ fun ForgeScreen(
                     contentColor = TextPrimary,
                     modifier = Modifier.testTag("confirm_salvage_common_button")
                 ) {
-                    Text("Conferma Riciclo", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.forge_bulk_confirm), style = MaterialTheme.typography.labelLarge)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showBulkCommonConfirm = false }) {
-                    Text("Annulla", color = TextSecondary)
+                    Text(stringResource(R.string.common_cancel), color = TextSecondary)
                 }
             }
         )
@@ -330,7 +339,7 @@ fun ForgeScreen(
         AlertDialog(
             onDismissRequest = { bulkSalvageSummary = null },
             containerColor = ObsidianCard,
-            title = { Text("Riciclo Completato", color = EmeraldReady) },
+            title = { Text(stringResource(R.string.forge_bulk_done_title), color = EmeraldReady) },
             text = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -338,7 +347,7 @@ fun ForgeScreen(
                 ) {
                     Icon(GothicIcons.AstralGem, contentDescription = null, tint = ArcaneCyan, modifier = Modifier.size(22.dp))
                     Text(
-                        "Riciclati $count oggetti comuni. Hai ottenuto +$gems Gemme Astrali!",
+                        stringResource(R.string.forge_bulk_done_desc, count, gems),
                         color = TextPrimary
                     )
                 }
@@ -350,7 +359,7 @@ fun ForgeScreen(
                     contentColor = ObsidianVoid,
                     modifier = Modifier.testTag("dismiss_salvage_summary_button")
                 ) {
-                    Text("Ottimo", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.common_great), style = MaterialTheme.typography.labelLarge)
                 }
             }
         )
@@ -366,7 +375,7 @@ fun ForgeScreen(
         AlertDialog(
             onDismissRequest = { pendingEquipCandidate = null },
             containerColor = ObsidianCard,
-            title = { Text("Confronto ${slot.displayName}", color = BrightGold) },
+            title = { Text(stringResource(R.string.forge_compare_title, stringResource(slot.nameRes)), color = BrightGold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (currentlyEquipped != null) {
@@ -378,7 +387,7 @@ fun ForgeScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
-                                Text("Attuale: ${currentlyEquipped.name} (Lv.${currentlyEquipped.upgradeLevel})", style = MaterialTheme.typography.labelMedium, color = GothicArtwork.rarityColor(oldRarity))
+                                Text(stringResource(R.string.forge_compare_current, currentlyEquipped.name, currentlyEquipped.upgradeLevel), style = MaterialTheme.typography.labelMedium, color = GothicArtwork.rarityColor(oldRarity))
                                 Text(formatItemStatsLine(currentlyEquipped), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                             }
                         }
@@ -390,13 +399,13 @@ fun ForgeScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            Text("Nuovo: ${candidate.name} (Lv.${candidate.upgradeLevel})", style = MaterialTheme.typography.labelMedium, color = GothicArtwork.rarityColor(candRarity))
+                            Text(stringResource(R.string.forge_compare_new, candidate.name, candidate.upgradeLevel), style = MaterialTheme.typography.labelMedium, color = GothicArtwork.rarityColor(candRarity))
                             Text(formatItemStatsLine(candidate), style = MaterialTheme.typography.labelSmall, color = TextPrimary)
                         }
                     }
                     if (diffs.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Variazione Bonus:", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                            Text(stringResource(R.string.forge_compare_delta_header), style = MaterialTheme.typography.labelMedium, color = TextSecondary)
                             diffs.forEach { diff ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -413,7 +422,7 @@ fun ForgeScreen(
                             }
                         }
                     } else {
-                        Text("Bonus identici all'oggetto attuale.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                        Text(stringResource(R.string.forge_compare_identical), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                     }
                 }
             },
@@ -427,12 +436,12 @@ fun ForgeScreen(
                     contentColor = ObsidianVoid,
                     modifier = Modifier.testTag("confirm_equip_comparison_button")
                 ) {
-                    Text("Equipaggia", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.forge_equip_button), style = MaterialTheme.typography.labelLarge)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingEquipCandidate = null }) {
-                    Text("Annulla", color = TextSecondary)
+                    Text(stringResource(R.string.common_cancel), color = TextSecondary)
                 }
             }
         )
@@ -479,22 +488,37 @@ fun ForgeScreen(
                             ) {
                                 Image(
                                     painter = painterResource(id = GothicArtwork.equipSlotDrawable(EquipSlot.WEAPON)),
-                                    contentDescription = "Reliquia forgiata",
+                                    contentDescription = stringResource(R.string.cd_forged_relic),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
-                                    text = "Incudine delle Reliquie",
+                                    text = stringResource(R.string.forge_anvil_title),
                                     style = MaterialTheme.typography.titleLarge,
                                     color = BurnishedGold
                                 )
                                 Text(
-                                    text = "Forgia equipaggiamento scalato sul tuo Stage massimo (${profile.maxStage}). Le reliquie mitiche garantiscono almeno Raro!",
+                                    text = stringResource(R.string.forge_anvil_desc, profile.maxStage),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = TextSecondary
                                 )
+                                if (isMasterForgeEvent) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = ArcaneCyan.copy(alpha = 0.18f),
+                                        border = BorderStroke(1.dp, ArcaneCyan),
+                                        modifier = Modifier.testTag("forge_event_discount_badge")
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.forge_event_discount_badge),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ArcaneCyan,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -515,9 +539,9 @@ fun ForgeScreen(
                                     Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = BrightGold, modifier = Modifier.size(18.dp))
                                     Text(
                                         text = if (weakestUnequipped != null) {
-                                            "Inventario pieno ($inventorySize/${RpgGameCatalog.MAX_INVENTORY_SIZE}). Forgiando potrai riciclare automaticamente la reliquia più debole."
+                                            stringResource(R.string.forge_inv_full_banner_auto, inventorySize, RpgGameCatalog.MAX_INVENTORY_SIZE)
                                         } else {
-                                            "Inventario pieno ($inventorySize/${RpgGameCatalog.MAX_INVENTORY_SIZE}). Libera spazio per forgiare."
+                                            stringResource(R.string.forge_inv_full_banner_manual, inventorySize, RpgGameCatalog.MAX_INVENTORY_SIZE)
                                         },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = TextPrimary
@@ -531,61 +555,71 @@ fun ForgeScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             val canAffordNormal = profile.gold >= normalCost
-                            GothicButton(
-                                onClick = {
-                                    if (isInventoryFull) {
-                                        pendingAutoSalvageMythic = false
-                                    } else {
-                                        awaitingForgeReveal = true
-                                        onForgeNormal()
+                            val normalForgeBtn: @Composable (Modifier) -> Unit = { btnMod ->
+                                GothicButton(
+                                    onClick = {
+                                        if (isInventoryFull) {
+                                            pendingAutoSalvageMythic = false
+                                        } else {
+                                            awaitingForgeReveal = true
+                                            onForgeNormal()
+                                        }
+                                    },
+                                    enabled = canAffordNormal,
+                                    containerColor = BurnishedGold,
+                                    contentColor = ObsidianVoid,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = btnMod
+                                        .heightIn(min = 56.dp)
+                                        .testTag("forge_standard_button")
+                                ) {
+                                    Icon(GothicIcons.RunicAnvil, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.size(6.dp))
+                                    Column {
+                                        Text(stringResource(R.string.forge_normal_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            stringResource(R.string.heroes_gold_cost, RpgGameCatalog.formatCompactNumber(normalCost)),
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
                                     }
-                                },
-                                enabled = canAffordNormal,
-                                containerColor = BurnishedGold,
-                                contentColor = ObsidianVoid,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(54.dp)
-                                    .testTag("forge_standard_button")
-                            ) {
-                                Icon(GothicIcons.RunicAnvil, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.size(6.dp))
-                                Column {
-                                    Text("Forgia", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                    Text(
-                                        "${RpgGameCatalog.formatCompactNumber(normalCost)} Oro",
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
                                 }
                             }
 
                             val weakestGems = weakestUnequipped?.let { Rarity.fromRaw(it.rarity).gemSalvage } ?: 0L
                             val canAffordMythic = profile.gems + (if (isInventoryFull) weakestGems else 0L) >= mythicGemCost
-                            GothicButton(
-                                onClick = {
-                                    if (isInventoryFull) {
-                                        pendingAutoSalvageMythic = true
-                                    } else {
-                                        awaitingForgeReveal = true
-                                        onForgeMythic()
+                            val mythicForgeBtn: @Composable (Modifier) -> Unit = { btnMod ->
+                                GothicButton(
+                                    onClick = {
+                                        if (isInventoryFull) {
+                                            pendingAutoSalvageMythic = true
+                                        } else {
+                                            awaitingForgeReveal = true
+                                            onForgeMythic()
+                                        }
+                                    },
+                                    enabled = canAffordMythic,
+                                    containerColor = AmethystEpic,
+                                    contentColor = TextPrimary,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = btnMod
+                                        .heightIn(min = 56.dp)
+                                        .testTag("forge_mythic_button")
+                                ) {
+                                    Icon(GothicIcons.AstralGem, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.size(6.dp))
+                                    Column {
+                                        Text(stringResource(R.string.forge_mythic_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.forge_gems_cost, mythicGemCost), style = MaterialTheme.typography.labelSmall)
                                     }
-                                },
-                                enabled = canAffordMythic,
-                                containerColor = AmethystEpic,
-                                contentColor = TextPrimary,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(54.dp)
-                                    .testTag("forge_mythic_button")
-                            ) {
-                                Icon(GothicIcons.AstralGem, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.size(6.dp))
-                                Column {
-                                    Text("Forgia Mitica", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                    Text("$mythicGemCost Gemme", style = MaterialTheme.typography.labelSmall)
                                 }
+                            }
+
+                            if (leftHandedMode) {
+                                mythicForgeBtn(Modifier.weight(1f))
+                                normalForgeBtn(Modifier.weight(1f))
+                            } else {
+                                normalForgeBtn(Modifier.weight(1f))
+                                mythicForgeBtn(Modifier.weight(1f))
                             }
                         }
                     }
@@ -601,7 +635,7 @@ fun ForgeScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Equipaggiamento Attivo (1 per slot)",
+                        text = stringResource(R.string.forge_active_equip_title),
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary
                     )
@@ -630,6 +664,7 @@ fun ForgeScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
+                                    val slotLabel = stringResource(slot.nameRes)
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
                                         color = ObsidianVoid,
@@ -638,7 +673,7 @@ fun ForgeScreen(
                                     ) {
                                         Image(
                                             painter = painterResource(id = GothicArtwork.equipSlotDrawable(slot)),
-                                            contentDescription = slot.displayName,
+                                            contentDescription = slotLabel,
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier
                                                 .fillMaxSize()
@@ -646,13 +681,13 @@ fun ForgeScreen(
                                         )
                                     }
                                     Text(
-                                        text = slot.displayName,
+                                        text = slotLabel,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = TextSecondary,
                                         maxLines = 1
                                     )
                                     Text(
-                                        text = item?.name ?: "Vuoto",
+                                        text = item?.name ?: stringResource(R.string.common_empty),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (item != null) rarityAccent else TextSecondary,
                                         textAlign = TextAlign.Center,
@@ -693,7 +728,7 @@ fun ForgeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Inventario",
+                            text = stringResource(R.string.forge_inventory_title),
                             style = MaterialTheme.typography.titleLarge,
                             color = ArcaneCyan
                         )
@@ -704,7 +739,7 @@ fun ForgeScreen(
                             modifier = Modifier.testTag("inventory_capacity_badge")
                         ) {
                             Text(
-                                text = "$inventorySize / ${RpgGameCatalog.MAX_INVENTORY_SIZE}" + if (isInventoryFull) " PIENO" else "",
+                                text = "$inventorySize / ${RpgGameCatalog.MAX_INVENTORY_SIZE}" + if (isInventoryFull) stringResource(R.string.forge_inventory_full_tag) else "",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isInventoryFull) CrimsonBoss else BrightGold,
@@ -724,7 +759,12 @@ fun ForgeScreen(
                             FilterChip(
                                 selected = sortMode == mode,
                                 onClick = { sortMode = mode },
-                                label = { Text("Ordina: ${mode.label}", style = MaterialTheme.typography.labelMedium) },
+                                label = {
+                                    Text(
+                                        stringResource(R.string.forge_sort_prefix, stringResource(mode.labelRes)),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                },
                                 border = FilterChipDefaults.filterChipBorder(
                                     enabled = true,
                                     selected = sortMode == mode,
@@ -738,7 +778,7 @@ fun ForgeScreen(
                                     selectedLabelColor = ObsidianVoid
                                 ),
                                 modifier = Modifier
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("sort_inventory_${mode.name.lowercase()}")
                             )
                         }
@@ -754,7 +794,7 @@ fun ForgeScreen(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("salvage_all_common_button")
                     ) {
                         Icon(
@@ -766,9 +806,9 @@ fun ForgeScreen(
                         Spacer(modifier = Modifier.size(6.dp))
                         Text(
                             text = if (commonUnequipped.isNotEmpty()) {
-                                "Ricicla tutti i comuni non equipaggiati (${commonUnequipped.size} • +$commonSalvageGems Gemme)"
+                                stringResource(R.string.forge_salvage_all_common_btn, commonUnequipped.size, commonSalvageGems)
                             } else {
-                                "Nessun comune non equipaggiato"
+                                stringResource(R.string.forge_no_common_btn)
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = if (commonUnequipped.isNotEmpty()) TextPrimary else TextSecondary,
@@ -802,7 +842,7 @@ fun ForgeScreen(
                                 modifier = Modifier.size(36.dp)
                             )
                             Text(
-                                text = "Nessuna reliquia nell'inventario. Usa la Forgia qui sopra!",
+                                text = stringResource(R.string.forge_empty_inventory),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = TextSecondary,
                                 textAlign = TextAlign.Center
@@ -814,6 +854,8 @@ fun ForgeScreen(
                 items(sortedEquipment, key = { it.id.ifBlank { it.name + it.atkBonus } }) { item ->
                     val rarity = Rarity.fromRaw(item.rarity)
                     val slot = EquipSlot.fromRaw(item.slot)
+                    val rarityLabel = stringResource(rarity.nameRes)
+                    val slotLabel = stringResource(slot.nameRes)
                     val accent = GothicArtwork.rarityColor(rarity)
                     val upgradeCost = RpgGameCatalog.equipmentUpgradeCost(item)
                     val currentlyEquippedInSlot = equippedBySlot[slot]
@@ -849,7 +891,7 @@ fun ForgeScreen(
                                 ) {
                                     Image(
                                         painter = painterResource(id = GothicArtwork.equipSlotDrawable(slot)),
-                                        contentDescription = "${item.name} (${slot.displayName})",
+                                        contentDescription = "${item.name} ($slotLabel)",
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
@@ -865,7 +907,7 @@ fun ForgeScreen(
                                             color = accent.copy(alpha = 0.16f)
                                         ) {
                                             Text(
-                                                text = "${rarity.displayName} • ${slot.displayName}",
+                                                text = "$rarityLabel • $slotLabel",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = accent,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -874,7 +916,7 @@ fun ForgeScreen(
                                         if (item.equipped) {
                                             Icon(
                                                 imageVector = Icons.Filled.CheckCircle,
-                                                contentDescription = "Equipaggiato",
+                                                contentDescription = stringResource(R.string.cd_equipped),
                                                 tint = EmeraldReady,
                                                 modifier = Modifier.size(16.dp)
                                             )
@@ -904,7 +946,11 @@ fun ForgeScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = if (currentlyEquippedInSlot == null) "Slot libero:" else "vs ${slot.displayName}:",
+                                        text = if (currentlyEquippedInSlot == null) {
+                                            stringResource(R.string.forge_free_slot)
+                                        } else {
+                                            stringResource(R.string.forge_vs_slot, slotLabel)
+                                        },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = TextSecondary
                                     )
@@ -931,7 +977,7 @@ fun ForgeScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                if (!item.equipped) {
+                                val equipBtn: @Composable (Modifier) -> Unit = { m ->
                                     GothicButton(
                                         onClick = {
                                             if (currentlyEquippedInSlot != null) {
@@ -943,45 +989,42 @@ fun ForgeScreen(
                                         containerColor = EmeraldReady,
                                         contentColor = ObsidianVoid,
                                         shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("equip_item_${item.id}")
+                                        modifier = m.testTag("equip_item_${item.id}")
                                     ) {
-                                        Text("Equipaggia", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.forge_equip_button), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                                     }
                                 }
-
-                                OutlinedButton(
-                                    onClick = { onUpgradeItem(item) },
-                                    enabled = profile.gold >= upgradeCost && item.upgradeLevel < 999L,
-                                    shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(1.dp, BurnishedGold.copy(alpha = if (profile.gold >= upgradeCost) 0.7f else 0.3f)),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("upgrade_item_${item.id}")
-                                ) {
-                                    Icon(Icons.Filled.Upgrade, contentDescription = null, modifier = Modifier.size(16.dp), tint = BurnishedGold)
-                                    Spacer(modifier = Modifier.size(4.dp))
-                                    Text(
-                                        text = "${RpgGameCatalog.formatCompactNumber(upgradeCost)} Oro",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = BurnishedGold
-                                    )
+                                val upgradeBtn: @Composable (Modifier) -> Unit = { m ->
+                                    OutlinedButton(
+                                        onClick = { onUpgradeItem(item) },
+                                        enabled = profile.gold >= upgradeCost && item.upgradeLevel < 999L,
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, BurnishedGold.copy(alpha = if (profile.gold >= upgradeCost) 0.7f else 0.3f)),
+                                        modifier = m
+                                            .heightIn(min = 48.dp)
+                                            .testTag("upgrade_item_${item.id}")
+                                    ) {
+                                        Icon(Icons.Filled.Upgrade, contentDescription = null, modifier = Modifier.size(16.dp), tint = BurnishedGold)
+                                        Spacer(modifier = Modifier.size(4.dp))
+                                        Text(
+                                            text = stringResource(R.string.heroes_gold_cost, RpgGameCatalog.formatCompactNumber(upgradeCost)),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = BurnishedGold
+                                        )
+                                    }
                                 }
-
-                                if (!item.equipped) {
+                                val salvageBtn: @Composable () -> Unit = {
                                     OutlinedButton(
                                         onClick = { onSalvageItem(item) },
                                         shape = RoundedCornerShape(10.dp),
                                         border = BorderStroke(1.dp, CrimsonBoss.copy(alpha = 0.55f)),
                                         modifier = Modifier
-                                            .height(48.dp)
+                                            .heightIn(min = 48.dp)
                                             .testTag("salvage_item_${item.id}")
                                     ) {
                                         Icon(
                                             Icons.Filled.DeleteOutline,
-                                            contentDescription = "Ricicla in ${rarity.gemSalvage} Gemme",
+                                            contentDescription = stringResource(R.string.forge_salvage_cd, rarity.gemSalvage),
                                             tint = CrimsonBoss,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -992,6 +1035,16 @@ fun ForgeScreen(
                                             color = ArcaneCyan
                                         )
                                     }
+                                }
+
+                                if (leftHandedMode) {
+                                    if (!item.equipped) equipBtn(Modifier.weight(1f))
+                                    upgradeBtn(Modifier.weight(1f))
+                                    if (!item.equipped) salvageBtn()
+                                } else {
+                                    if (!item.equipped) salvageBtn()
+                                    upgradeBtn(Modifier.weight(1f))
+                                    if (!item.equipped) equipBtn(Modifier.weight(1f))
                                 }
                             }
                         }
@@ -1005,20 +1058,29 @@ fun ForgeScreen(
             ForgeRevealOverlay(
                 item = forged,
                 reduceEffects = reduceEffects,
+                reduceFlashes = reduceFlashes,
                 onDismiss = { revealedItem = null }
             )
         }
     }
 }
 
-private fun formatItemStatsLine(item: EquipmentItem): String = buildList {
-    if (item.atkBonus > 0.0) add("+${RpgGameCatalog.formatCompactNumber(item.atkBonus)} Tocco")
-    if (item.dpsMultiplierPct > 0.0) add("+${RpgGameCatalog.formatCompactNumber(item.dpsMultiplierPct)}% DPS")
-    if (item.critBonusPct > 0L) add("+${item.critBonusPct}% Crit")
-    if (item.goldBonusPct > 0L) add("+${item.goldBonusPct}% Oro")
-}.joinToString("  •  ")
+@Composable
+private fun formatItemStatsLine(item: EquipmentItem): String {
+    val tapLabel = stringResource(R.string.stat_tap)
+    val dpsLabel = stringResource(R.string.stat_dps)
+    val critLabel = stringResource(R.string.stat_crit)
+    val goldLabel = stringResource(R.string.stat_gold)
+    return buildList {
+        if (item.atkBonus > 0.0) add("+${RpgGameCatalog.formatCompactNumber(item.atkBonus)} $tapLabel")
+        if (item.dpsMultiplierPct > 0.0) add("+${RpgGameCatalog.formatCompactNumber(item.dpsMultiplierPct)}% $dpsLabel")
+        if (item.critBonusPct > 0L) add("+${item.critBonusPct}% $critLabel")
+        if (item.goldBonusPct > 0L) add("+${item.goldBonusPct}% $goldLabel")
+    }.joinToString("  •  ")
+}
 
+@Composable
 private fun primaryBonusShort(item: EquipmentItem, slot: EquipSlot): String = when (slot) {
-    EquipSlot.WEAPON, EquipSlot.RING -> "+${RpgGameCatalog.formatCompactNumber(item.atkBonus)} Atk"
-    EquipSlot.ARMOR, EquipSlot.AMULET -> "+${RpgGameCatalog.formatCompactNumber(item.dpsMultiplierPct)}% DPS"
+    EquipSlot.WEAPON, EquipSlot.RING -> "+${RpgGameCatalog.formatCompactNumber(item.atkBonus)} ${stringResource(R.string.stat_atk)}"
+    EquipSlot.ARMOR, EquipSlot.AMULET -> "+${RpgGameCatalog.formatCompactNumber(item.dpsMultiplierPct)}% ${stringResource(R.string.stat_dps)}"
 }

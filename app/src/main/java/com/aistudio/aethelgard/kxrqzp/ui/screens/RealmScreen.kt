@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -44,8 +45,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.aistudio.aethelgard.kxrqzp.R
+import com.aistudio.aethelgard.kxrqzp.data.model.AchievementDef
 import com.aistudio.aethelgard.kxrqzp.data.model.GeneratedMission
 import com.aistudio.aethelgard.kxrqzp.data.model.HeroClass
 import com.aistudio.aethelgard.kxrqzp.data.model.PvpLeague
@@ -53,6 +57,7 @@ import com.aistudio.aethelgard.kxrqzp.data.model.QuestDef
 import com.aistudio.aethelgard.kxrqzp.data.model.RpgGameCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.StreakMilestone
 import com.aistudio.aethelgard.kxrqzp.data.model.TalentDef
+import com.aistudio.aethelgard.kxrqzp.data.model.WeeklyEventType
 import com.aistudio.aethelgard.kxrqzp.ui.theme.AmethystEpic
 import com.aistudio.aethelgard.kxrqzp.ui.theme.AntiqueBrass
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ArcaneCyan
@@ -79,6 +84,8 @@ fun RealmScreen(
     data: RpgDashboardData,
     currentUserId: String,
     reduceEffects: Boolean,
+    reduceFlashes: Boolean = false,
+    leftHandedMode: Boolean = false,
     openMissionsSignal: Long = 0L,
     onPerformPrestige: () -> Unit,
     onUpgradeTalent: (TalentDef) -> Unit,
@@ -86,6 +93,8 @@ fun RealmScreen(
     onClaimGeneratedMission: (GeneratedMission) -> Unit,
     onClaimDailyAllClear: () -> Unit,
     onClaimStreakMilestone: (StreakMilestone) -> Unit,
+    onClaimAchievement: (AchievementDef) -> Unit = {},
+    onRequestLinkGoogle: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedSubTab by remember { mutableIntStateOf(0) }
@@ -93,9 +102,18 @@ fun RealmScreen(
     var ascensionReward by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     val profile = data.profile
 
+    var promptedLeaderboardGuest by remember { mutableStateOf(false) }
+
     LaunchedEffect(openMissionsSignal) {
         if (openMissionsSignal > 0L) {
             selectedSubTab = 0
+        }
+    }
+
+    LaunchedEffect(selectedSubTab, data.isGuest) {
+        if (selectedSubTab == 4 && data.isGuest && !promptedLeaderboardGuest) {
+            promptedLeaderboardGuest = true
+            onRequestLinkGoogle()
         }
     }
 
@@ -117,12 +135,16 @@ fun RealmScreen(
                         tint = AmethystEpic,
                         modifier = Modifier.size(22.dp)
                     )
-                    Text("Conferma Rinascita Astrale", color = BrightGold)
+                    Text(stringResource(R.string.prestige_confirm_title), color = BrightGold)
                 }
             },
             text = {
                 Text(
-                    "Riporterai Stage, Oro e Compagni allo Stage 1, ma guadagnerai ${RpgGameCatalog.formatCompactNumber(data.stats.prestigeShardsEarned)} Frammenti Astrali permanenti (+${RpgGameCatalog.formatCompactNumber(data.stats.prestigeShardsEarned * 35.0)}% DPS/Tocco). Equipaggiamento, Gemme e Talenti restano intatti!",
+                    stringResource(
+                        R.string.prestige_confirm_body,
+                        RpgGameCatalog.formatCompactNumber(data.stats.prestigeShardsEarned),
+                        RpgGameCatalog.formatCompactNumber(data.stats.prestigeShardsEarned * 35.0)
+                    ),
                     color = TextPrimary
                 )
             },
@@ -147,12 +169,12 @@ fun RealmScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.size(6.dp))
-                    Text("Ascendi Ora", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.prestige_confirm_button), style = MaterialTheme.typography.labelLarge)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showPrestigeConfirm = false }) {
-                    Text("Annulla", color = TextSecondary)
+                    Text(stringResource(R.string.common_cancel), color = TextSecondary)
                 }
             }
         )
@@ -172,8 +194,15 @@ fun RealmScreen(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf("Missioni", "Imprese", "Ascensione", "Classifica").forEachIndexed { index, label ->
-                    val showReadyDot = index == 0 && data.claimableMissionCount > 0
+                listOf(
+                    R.string.realm_tab_missions,
+                    R.string.realm_tab_quests,
+                    R.string.realm_tab_ascension,
+                    R.string.realm_tab_collection,
+                    R.string.realm_tab_leaderboard
+                ).forEachIndexed { index, labelRes ->
+                    val showReadyDot = (index == 0 && data.claimableMissionCount > 0) ||
+                        (index == 3 && data.claimableAchievementCount > 0)
                     FilterChip(
                         selected = selectedSubTab == index,
                         onClick = { selectedSubTab = index },
@@ -183,7 +212,7 @@ fun RealmScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = label,
+                                    text = stringResource(labelRes),
                                     style = MaterialTheme.typography.labelLarge,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -210,7 +239,7 @@ fun RealmScreen(
                             selectedLabelColor = ObsidianVoid
                         ),
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("realm_subtab_$index")
                     )
                 }
@@ -221,22 +250,31 @@ fun RealmScreen(
             when (selectedSubTab) {
                 0 -> DailyWeeklyMissionsList(
                     data = data,
+                    leftHandedMode = leftHandedMode,
                     onClaimMission = onClaimGeneratedMission,
                     onClaimDailyAllClear = onClaimDailyAllClear,
                     onClaimStreakMilestone = onClaimStreakMilestone
                 )
                 1 -> QuestsList(
                     data = data,
+                    leftHandedMode = leftHandedMode,
                     onClaimQuest = onClaimQuest
                 )
                 2 -> PrestigeAndTalentsList(
                     data = data,
+                    leftHandedMode = leftHandedMode,
                     onRequestPrestige = { showPrestigeConfirm = true },
                     onUpgradeTalent = onUpgradeTalent
                 )
+                3 -> CollectionList(
+                    data = data,
+                    leftHandedMode = leftHandedMode,
+                    onClaimAchievement = onClaimAchievement
+                )
                 else -> LeaderboardList(
                     data = data,
-                    currentUserId = currentUserId
+                    currentUserId = currentUserId,
+                    onRequestLinkGoogle = onRequestLinkGoogle
                 )
             }
         }
@@ -246,6 +284,7 @@ fun RealmScreen(
                 shardsGained = gained,
                 totalShardsAfter = totalAfter,
                 reduceEffects = reduceEffects,
+                reduceFlashes = reduceFlashes,
                 onDismiss = { ascensionReward = null }
             )
         }
@@ -255,6 +294,7 @@ fun RealmScreen(
 @Composable
 private fun PrestigeAndTalentsList(
     data: RpgDashboardData,
+    leftHandedMode: Boolean,
     onRequestPrestige: () -> Unit,
     onUpgradeTalent: (TalentDef) -> Unit
 ) {
@@ -298,7 +338,7 @@ private fun PrestigeAndTalentsList(
                         ) {
                             Image(
                                 painter = painterResource(id = GothicArtwork.heroDrawable(activeHeroClass)),
-                                contentDescription = activeHeroClass.displayName,
+                                contentDescription = stringResource(activeHeroClass.nameRes),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -315,22 +355,44 @@ private fun PrestigeAndTalentsList(
                                 modifier = Modifier.size(22.dp)
                             )
                             Text(
-                                text = "Rinascita Astrale (Ascensioni: ${profile.prestigeCount})",
+                                text = stringResource(R.string.prestige_card_title, profile.prestigeCount),
                                 style = MaterialTheme.typography.titleLarge,
                                 color = TextPrimary
                             )
                         }
                     }
                     Text(
-                        text = "Bonus attivo attuale: +${RpgGameCatalog.formatCompactNumber(profile.astralShards * 35.0)}% a tutto il Danno (${RpgGameCatalog.formatCompactNumber(profile.astralShards)} Frammenti Astrali)",
+                        text = stringResource(
+                            R.string.prestige_card_bonus,
+                            RpgGameCatalog.formatCompactNumber(profile.astralShards * 35.0),
+                            RpgGameCatalog.formatCompactNumber(profile.astralShards)
+                        ),
                         style = MaterialTheme.typography.bodyLarge,
                         color = BrightGold
                     )
+                    if (data.activeWeeklyEvent.type == WeeklyEventType.ASTRAL_RIFT) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = AmethystEpic.copy(alpha = 0.20f),
+                            border = BorderStroke(1.dp, AmethystEpic),
+                            modifier = Modifier.testTag("prestige_event_bonus_badge")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.prestige_event_bonus_badge),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = AmethystEpic,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                     Text(
                         text = if (canPrestige) {
-                            "Pronto! Ascendendo ora otterrai +${RpgGameCatalog.formatCompactNumber(data.stats.prestigeShardsEarned)} Frammenti Astrali."
+                            stringResource(
+                                R.string.prestige_card_ready,
+                                RpgGameCatalog.formatCompactNumber(data.stats.prestigeShardsEarned)
+                            )
                         } else {
-                            "Raggiungi almeno lo Stage 15 per sbloccare la Rinascita Astrale (attuale: Stage ${profile.stage})."
+                            stringResource(R.string.prestige_card_locked, profile.stage)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
@@ -344,7 +406,7 @@ private fun PrestigeAndTalentsList(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .heightIn(min = 52.dp)
                             .testTag("prestige_button")
                     ) {
                         Icon(
@@ -355,9 +417,12 @@ private fun PrestigeAndTalentsList(
                         Spacer(modifier = Modifier.size(8.dp))
                         Text(
                             text = if (canPrestige) {
-                                "Ascendi (+${RpgGameCatalog.formatCompactNumber(data.stats.prestigeShardsEarned)} Frammenti)"
+                                stringResource(
+                                    R.string.prestige_btn_ready,
+                                    RpgGameCatalog.formatCompactNumber(data.stats.prestigeShardsEarned)
+                                )
                             } else {
-                                "Sbloccato allo Stage 15"
+                                stringResource(R.string.prestige_btn_locked)
                             },
                             style = MaterialTheme.typography.titleMedium
                         )
@@ -381,7 +446,7 @@ private fun PrestigeAndTalentsList(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "Talenti Astrali",
+                    text = stringResource(R.string.talents_section_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = ArcaneCyan
                 )
@@ -393,6 +458,8 @@ private fun PrestigeAndTalentsList(
             val cost = RpgGameCatalog.talentCost(talent, lv)
             val isMax = lv >= talent.maxLevel
             val canAfford = !isMax && profile.astralShards >= cost
+            val talentName = if (talent.nameRes != 0) stringResource(talent.nameRes) else talent.name
+            val talentDesc = if (talent.descRes != 0) stringResource(talent.descRes) else talent.description
 
             GothicPanel(
                 accentColor = if (canAfford) AmethystEpic else AntiqueBrass.copy(alpha = 0.55f),
@@ -410,50 +477,53 @@ private fun PrestigeAndTalentsList(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    val upgradeBtn: @Composable () -> Unit = {
+                        GothicButton(
+                            onClick = { onUpgradeTalent(talent) },
+                            enabled = canAfford,
+                            containerColor = AmethystEpic,
+                            contentColor = TextPrimary,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("upgrade_talent_${talent.id}")
+                        ) {
+                            if (!isMax) {
+                                Icon(
+                                    imageVector = GothicIcons.AstralShard,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.size(4.dp))
+                            }
+                            Text(
+                                text = if (isMax) stringResource(R.string.common_max) else RpgGameCatalog.formatCompactNumber(cost),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
+                    if (leftHandedMode) upgradeBtn()
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = "${talent.name} (Lv.$lv/${talent.maxLevel})",
+                            text = "$talentName (Lv.$lv/${talent.maxLevel})",
                             style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = talent.description,
+                            text = talentDesc,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "Bonus attivo: +${lv * talent.bonusPerLevelPct}%",
+                            text = stringResource(R.string.talent_bonus_active, lv * talent.bonusPerLevelPct),
                             style = MaterialTheme.typography.labelMedium,
                             color = AmethystEpic
                         )
                     }
-
-                    GothicButton(
-                        onClick = { onUpgradeTalent(talent) },
-                        enabled = canAfford,
-                        containerColor = AmethystEpic,
-                        contentColor = TextPrimary,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("upgrade_talent_${talent.id}")
-                    ) {
-                        if (!isMax) {
-                            Icon(
-                                imageVector = GothicIcons.AstralShard,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.size(4.dp))
-                        }
-                        Text(
-                            text = if (isMax) "MAX" else RpgGameCatalog.formatCompactNumber(cost),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
+                    if (!leftHandedMode) upgradeBtn()
                 }
             }
         }
@@ -463,6 +533,7 @@ private fun PrestigeAndTalentsList(
 @Composable
 private fun QuestsList(
     data: RpgDashboardData,
+    leftHandedMode: Boolean,
     onClaimQuest: (QuestDef) -> Unit
 ) {
     val profile = data.profile
@@ -499,19 +570,51 @@ private fun QuestsList(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    val claimBtn: @Composable () -> Unit = {
+                        GothicButton(
+                            onClick = { onClaimQuest(quest) },
+                            enabled = isReady,
+                            containerColor = EmeraldReady,
+                            contentColor = ObsidianVoid,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("claim_quest_${quest.id}")
+                        ) {
+                            if (isClaimed) {
+                                Icon(
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = stringResource(R.string.cd_claimed),
+                                    tint = EmeraldReady,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = GothicIcons.AstralGem,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.size(4.dp))
+                                Text("+${quest.gemReward}", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                    if (leftHandedMode) claimBtn()
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        val questTitle = if (quest.titleRes != 0) stringResource(quest.titleRes) else quest.title
+                        val questDesc = if (quest.descRes != 0) stringResource(quest.descRes) else quest.description
                         Text(
-                            text = quest.title,
+                            text = questTitle,
                             style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = quest.description,
+                            text = questDesc,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         GothicProgressBar(
                             progress = progressFraction,
@@ -521,37 +624,10 @@ private fun QuestsList(
                         Text(
                             text = "${RpgGameCatalog.formatCompactNumber(current)} / ${RpgGameCatalog.formatCompactNumber(quest.target)}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-
-                    GothicButton(
-                        onClick = { onClaimQuest(quest) },
-                        enabled = isReady,
-                        containerColor = EmeraldReady,
-                        contentColor = ObsidianVoid,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("claim_quest_${quest.id}")
-                    ) {
-                        if (isClaimed) {
-                            Icon(
-                                imageVector = Icons.Filled.CheckCircle,
-                                contentDescription = "Riscattata",
-                                tint = EmeraldReady,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        } else {
-                            Icon(
-                                imageVector = GothicIcons.AstralGem,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.size(4.dp))
-                            Text("+${quest.gemReward}", style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
+                    if (!leftHandedMode) claimBtn()
                 }
             }
         }
@@ -561,7 +637,8 @@ private fun QuestsList(
 @Composable
 private fun LeaderboardList(
     data: RpgDashboardData,
-    currentUserId: String
+    currentUserId: String,
+    onRequestLinkGoogle: () -> Unit
 ) {
     var showPvpRanking by remember { mutableStateOf(false) }
     val sortedEntries = remember(data.leaderboard, showPvpRanking) {
@@ -594,7 +671,7 @@ private fun LeaderboardList(
                     onClick = { showPvpRanking = false },
                     label = {
                         Text(
-                            text = "Hall of Fame (Stage)",
+                            text = stringResource(R.string.leaderboard_stage_tab),
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -614,7 +691,7 @@ private fun LeaderboardList(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("leaderboard_mode_stage")
                 )
                 FilterChip(
@@ -622,7 +699,7 @@ private fun LeaderboardList(
                     onClick = { showPvpRanking = true },
                     label = {
                         Text(
-                            text = "Arena PvP (Leghe)",
+                            text = stringResource(R.string.leaderboard_pvp_tab),
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -642,13 +719,59 @@ private fun LeaderboardList(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("leaderboard_mode_pvp")
                 )
             }
         }
 
-        if (sortedEntries.isEmpty()) {
+        if (data.isGuest) {
+            item {
+                GothicPanel(
+                    accentColor = ArcaneCyan,
+                    borderWidth = 1.5.dp,
+                    modifier = Modifier
+                        .widthIn(max = 840.dp)
+                        .fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = GothicIcons.CrownHall,
+                            contentDescription = null,
+                            tint = BrightGold,
+                            modifier = Modifier.size(36.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.leaderboard_guest_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = BrightGold
+                        )
+                        Text(
+                            text = stringResource(R.string.leaderboard_guest_desc),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextSecondary
+                        )
+                        GothicButton(
+                            onClick = onRequestLinkGoogle,
+                            containerColor = BurnishedGold,
+                            contentColor = ObsidianVoid,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("leaderboard_link_google_button")
+                        ) {
+                            Text(stringResource(R.string.settings_link_google), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+        } else if (sortedEntries.isEmpty()) {
             item {
                 GothicPanel(
                     accentColor = if (showPvpRanking) ArcaneCyan else AntiqueBrass,
@@ -670,11 +793,9 @@ private fun LeaderboardList(
                             modifier = Modifier.size(36.dp)
                         )
                         Text(
-                            text = if (showPvpRanking) {
-                                "La classifica dell'Arena si sta popolando..."
-                            } else {
-                                "La Hall of Fame si sta popolando..."
-                            },
+                            text = stringResource(
+                                if (showPvpRanking) R.string.leaderboard_empty_pvp else R.string.leaderboard_empty_stage
+                            ),
                             style = MaterialTheme.typography.bodyLarge,
                             color = TextSecondary
                         )
@@ -691,7 +812,9 @@ private fun LeaderboardList(
                     else -> TextSecondary
                 }
                 val heroClass = HeroClass.fromRaw(entry.heroClass)
+                val className = stringResource(heroClass.nameRes)
                 val league = PvpLeague.fromPoints(entry.arenaPoints)
+                val leagueName = stringResource(league.nameRes)
                 val leagueColor = Color(league.colorHex)
 
                 GothicPanel(
@@ -751,7 +874,7 @@ private fun LeaderboardList(
                         ) {
                             Image(
                                 painter = painterResource(id = GothicArtwork.heroDrawable(heroClass)),
-                                contentDescription = "${entry.heroName} — ${heroClass.displayName}",
+                                contentDescription = "${entry.heroName} — $className",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -759,7 +882,7 @@ private fun LeaderboardList(
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (isSelf) "${entry.heroName} (Tu)" else entry.heroName,
+                                text = if (isSelf) stringResource(R.string.leaderboard_you_suffix, entry.heroName) else entry.heroName,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = if (isSelf) BrightGold else TextPrimary,
                                 maxLines = 1,
@@ -767,9 +890,9 @@ private fun LeaderboardList(
                             )
                             Text(
                                 text = if (showPvpRanking) {
-                                    "${heroClass.displayName} • ${entry.pvpWins}V / ${entry.pvpLosses}S"
+                                    stringResource(R.string.leaderboard_pvp_record, className, entry.pvpWins, entry.pvpLosses)
                                 } else {
-                                    "${heroClass.displayName} • Ascensioni: ${entry.prestigeCount}"
+                                    stringResource(R.string.leaderboard_ascensions_line, className, entry.prestigeCount)
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary,
@@ -792,12 +915,12 @@ private fun LeaderboardList(
                                     ) {
                                         Icon(
                                             imageVector = GothicIcons.ShieldGlyph,
-                                            contentDescription = league.displayName,
+                                            contentDescription = leagueName,
                                             tint = leagueColor,
                                             modifier = Modifier.size(12.dp)
                                         )
                                         Text(
-                                            text = league.displayName,
+                                            text = leagueName,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = leagueColor
                                         )
@@ -805,7 +928,7 @@ private fun LeaderboardList(
                                 }
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "${entry.arenaPoints} pt",
+                                    text = stringResource(R.string.leaderboard_pts_fmt, entry.arenaPoints),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = BrightGold
                                 )
@@ -827,7 +950,10 @@ private fun LeaderboardList(
                                     )
                                 }
                                 Text(
-                                    text = "Potenza ${RpgGameCatalog.formatCompactNumber(entry.totalPower)}",
+                                    text = stringResource(
+                                        R.string.leaderboard_power_fmt,
+                                        RpgGameCatalog.formatCompactNumber(entry.totalPower)
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = ArcaneCyan
                                 )
