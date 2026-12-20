@@ -4,8 +4,8 @@ import android.content.Context
 import android.os.Bundle
 import com.aistudio.aethelgard.kxrqzp.BuildConfig
 import com.aistudio.aethelgard.kxrqzp.data.local.GameSettingsStore
+import com.google.firebase.FirebaseApp
 import com.google.firebase.analytics.FirebaseAnalytics
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 
 object TelemetryEvents {
     const val FIRST_LAUNCH = "first_launch"
@@ -41,19 +41,41 @@ object TelemetryPolicy {
 class GameTelemetry(
     private val context: Context,
     private val settingsStore: GameSettingsStore,
-    private val isDebugBuild: Boolean = BuildConfig.DEBUG
+    private val isDebugBuild: Boolean = BuildConfig.DEBUG,
+    private val firebaseAvailable: Boolean = runCatching {
+        FirebaseApp.getApps(context.applicationContext).isNotEmpty()
+    }.getOrDefault(false)
 ) {
     private val appContext = context.applicationContext
+    private var analyticsEverEnabledInSession = false
+
+    private fun isFirebaseReady(): Boolean {
+        if (!firebaseAvailable) return false
+        return try {
+            FirebaseApp.getApps(appContext).isNotEmpty()
+        } catch (_: Throwable) {
+            false
+        }
+    }
 
     fun applyConsentState(consentGranted: Boolean) {
         val analyticsEnabled = TelemetryPolicy.shouldEnableAnalytics(consentGranted)
+        // Crashlytics SDK is disabled in this build (no Crashlytics Gradle plugin configured);
+        // keep evaluating policy cleanly as a no-op so telemetry never blocks startup.
+        @Suppress("UNUSED_VARIABLE")
         val crashlyticsEnabled = TelemetryPolicy.shouldEnableCrashlytics(isDebugBuild, consentGranted)
 
-        runCatching {
-            FirebaseAnalytics.getInstance(appContext).setAnalyticsCollectionEnabled(analyticsEnabled)
-        }
-        runCatching {
-            FirebaseCrashlytics.getInstance().isCrashlyticsCollectionEnabled = crashlyticsEnabled
+        // Manifest already defaults firebase_analytics_collection_enabled=false; only wake up
+        // FirebaseAnalytics when Firebase is initialized and consent is enabled (or revoking an active session).
+        if (isFirebaseReady() && (analyticsEnabled || analyticsEverEnabledInSession)) {
+            try {
+                FirebaseAnalytics.getInstance(appContext).setAnalyticsCollectionEnabled(analyticsEnabled)
+                if (analyticsEnabled) {
+                    analyticsEverEnabledInSession = true
+                }
+            } catch (_: Throwable) {
+                // Ignore Play Services / Measurement initialization issues gracefully
+            }
         }
 
         if (analyticsEnabled) {
@@ -120,8 +142,11 @@ class GameTelemetry(
     private fun logOnce(eventName: String, params: Bundle? = null) {
         if (!settingsStore.settings.value.analyticsConsentGranted) return
         if (!settingsStore.markEventRecordedOnce(eventName)) return
-        runCatching {
+        if (!isFirebaseReady()) return
+        try {
             FirebaseAnalytics.getInstance(appContext).logEvent(eventName, params)
+        } catch (_: Throwable) {
+            // Never crash on telemetry event logging
         }
     }
 }

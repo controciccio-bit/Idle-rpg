@@ -67,7 +67,7 @@ import kotlin.math.floor
 import kotlin.random.Random
 
 class RpgViewModel(
-    private val repository: RpgRepository,
+    private val repository: RpgRepository?,
     private val localSaveStore: LocalSaveStore,
     private val currentUserId: String,
     private val defaultDisplayName: String,
@@ -380,9 +380,14 @@ class RpgViewModel(
             startCombatLoop()
         }
 
-        if (isGuest) {
+        if (isGuest || repository == null) {
             if (_workingProfile.value == null) {
-                createStarterProfileLocally(syncStatus = SyncStatus.GUEST, markDirty = false)
+                createStarterProfileLocally(
+                    syncStatus = if (isGuest) SyncStatus.GUEST else SyncStatus.OFFLINE,
+                    markDirty = !isGuest
+                )
+            } else if (repository == null && !isGuest) {
+                _syncStatus.value = SyncStatus.OFFLINE
             }
             return
         }
@@ -464,8 +469,9 @@ class RpgViewModel(
     }
 
     private fun observeCloudStreams() {
+        val repo = repository ?: return
         viewModelScope.launch {
-            repository.observePlayerProfile(currentUserId)
+            repo.observePlayerProfile(currentUserId)
                 .map<PlayerProfile?, Result<PlayerProfile?>> { Result.success(it) }
                 .catch { error ->
                     val firestoreError = generateSequence(error) { it.cause }
@@ -493,7 +499,7 @@ class RpgViewModel(
         }
 
         viewModelScope.launch {
-            repository.observeEquipment(currentUserId)
+            repo.observeEquipment(currentUserId)
                 .catch { error ->
                     val firestoreError = generateSequence(error) { it.cause }
                         .filterIsInstance<FirebaseFirestoreException>()
@@ -509,7 +515,7 @@ class RpgViewModel(
         }
 
         viewModelScope.launch {
-            repository.observeLeaderboard()
+            repo.observeLeaderboard()
                 .catch { error ->
                     val firestoreError = generateSequence(error) { it.cause }
                         .filterIsInstance<FirebaseFirestoreException>()
@@ -1178,7 +1184,7 @@ class RpgViewModel(
             if (persistLocal) {
                 persistLocalSnapshot(markDirty = true)
             }
-            if (syncDuplicatesToCloud && !isGuest) {
+            if (syncDuplicatesToCloud && !isGuest && repository != null) {
                 val remoteDuplicates = duplicates.filter {
                     it.id.isNotBlank() && !it.id.startsWith("local_") && normalizingEquipmentIds.add(it.id)
                 }
@@ -1293,7 +1299,8 @@ class RpgViewModel(
             )
         } else ""
 
-        if (isGuest) {
+        if (isGuest || repository == null) {
+            if (!isGuest) _syncStatus.value = SyncStatus.OFFLINE
             _toastEvents.tryEmit(
                 vmString(
                     R.string.toast_forged_item,
@@ -1357,7 +1364,7 @@ class RpgViewModel(
         _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE))
         persistLocalSnapshot(markDirty = true)
 
-        if (!isGuest && !item.id.startsWith("local_")) {
+        if (!isGuest && repository != null && !item.id.startsWith("local_")) {
             viewModelScope.launch {
                 val result = repository.equipItem(currentUserId, item, previousEquipment)
                 result.onSuccess {
@@ -1391,7 +1398,7 @@ class RpgViewModel(
         _feedbackEvents.tryEmit(FeedbackEvent(SfxType.FORGE))
         persistLocalSnapshot(markDirty = true)
 
-        if (!isGuest && !item.id.startsWith("local_")) {
+        if (!isGuest && repository != null && !item.id.startsWith("local_")) {
             viewModelScope.launch {
                 val result = repository.upgradeEquipment(currentUserId, item, nextGold)
                 result.onSuccess {
@@ -1415,7 +1422,7 @@ class RpgViewModel(
         hasPendingCloudChanges = true
         persistLocalSnapshot(markDirty = true)
 
-        if (!isGuest && !item.id.startsWith("local_")) {
+        if (!isGuest && repository != null && !item.id.startsWith("local_")) {
             viewModelScope.launch {
                 val result = repository.salvageEquipment(currentUserId, item, nextGems)
                 result.onSuccess {
@@ -1445,7 +1452,7 @@ class RpgViewModel(
         persistLocalSnapshot(markDirty = true)
 
         val remoteTargets = targets.filter { it.id.isNotBlank() && !it.id.startsWith("local_") }
-        if (!isGuest && remoteTargets.isNotEmpty()) {
+        if (!isGuest && repository != null && remoteTargets.isNotEmpty()) {
             viewModelScope.launch {
                 val result = repository.salvageEquipmentBatch(currentUserId, remoteTargets, nextGems)
                 result.onSuccess {
@@ -2066,6 +2073,11 @@ class RpgViewModel(
             .joinToString(", ") { it.name }
             .take(120)
 
+        if (repository == null) {
+            _syncStatus.value = SyncStatus.OFFLINE
+            persistLocalSnapshot(markDirty = true)
+            return
+        }
         viewModelScope.launch {
             _isSaving.value = true
             _syncStatus.value = SyncStatus.SYNCING

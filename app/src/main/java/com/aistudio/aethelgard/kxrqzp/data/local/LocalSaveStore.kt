@@ -270,64 +270,66 @@ class LocalSaveStore(private val storageDir: File) {
         }
 
         fun fromJsonString(raw: String, fallbackUserId: String = ""): LocalSaveSnapshot? {
-            val root = JSONObject(raw)
-            val profObj = root.optJSONObject("profile") ?: return null
-            fun jsonToMap(obj: JSONObject): MutableMap<String, Any?> {
-                val res = mutableMapOf<String, Any?>()
-                val ks = obj.keys()
-                while (ks.hasNext()) {
-                    val key = ks.next()
-                    val value = obj.opt(key)
-                    res[key] = when (value) {
-                        is JSONObject -> jsonToMap(value)
-                        is JSONArray -> List(value.length()) { idx -> value.opt(idx) }
-                        else -> value
+            if (raw.isBlank()) return null
+            return try {
+                val root = JSONObject(raw)
+                val profObj = root.optJSONObject("profile") ?: return null
+                fun jsonToMap(obj: JSONObject): MutableMap<String, Any?> {
+                    val res = mutableMapOf<String, Any?>()
+                    val ks = obj.keys()
+                    while (ks.hasNext()) {
+                        val key = ks.next()
+                        val value = obj.opt(key)
+                        res[key] = when (value) {
+                            is JSONObject -> jsonToMap(value)
+                            is JSONArray -> List(value.length()) { idx -> value.opt(idx) }
+                            JSONObject.NULL -> null
+                            else -> value
+                        }
+                    }
+                    return res
+                }
+                val profileMap = jsonToMap(profObj)
+                val profile = PlayerProfile.fromMap(profileMap, fallbackUserId = fallbackUserId)
+
+                val eqList = mutableListOf<EquipmentItem>()
+                val eqArr = root.optJSONArray("equipment")
+                if (eqArr != null) {
+                    for (i in 0 until eqArr.length()) {
+                        val obj = eqArr.optJSONObject(i) ?: continue
+                        val eqMap = jsonToMap(obj)
+                        eqList.add(EquipmentItem.fromMap(obj.optString("id"), eqMap, fallbackUserId = profile.userId))
                     }
                 }
-                return res
-            }
-            val profileMap = jsonToMap(profObj)
-            val profile = PlayerProfile.fromMap(profileMap, fallbackUserId = fallbackUserId)
 
-            val eqList = mutableListOf<EquipmentItem>()
-            val eqArr = root.optJSONArray("equipment")
-            if (eqArr != null) {
-                for (i in 0 until eqArr.length()) {
-                    val obj = eqArr.optJSONObject(i) ?: continue
-                    val eqMap = mutableMapOf<String, Any?>()
-                    val ek = obj.keys()
-                    while (ek.hasNext()) {
-                        val k = ek.next()
-                        eqMap[k] = obj.opt(k)
+                val objSet = mutableSetOf<String>()
+                val objArr = root.optJSONArray("claimedObjectiveIds")
+                if (objArr != null) {
+                    for (i in 0 until objArr.length()) {
+                        val s = objArr.optString(i)
+                        if (s.isNotBlank() && s != "null") objSet.add(s)
                     }
-                    eqList.add(EquipmentItem.fromMap(obj.optString("id"), eqMap, fallbackUserId = profile.userId))
                 }
-            }
 
-            val objSet = mutableSetOf<String>()
-            val objArr = root.optJSONArray("claimedObjectiveIds")
-            if (objArr != null) {
-                for (i in 0 until objArr.length()) {
-                    val s = objArr.optString(i)
-                    if (s.isNotBlank()) objSet.add(s)
-                }
+                LocalSaveSnapshot(
+                    profile = profile,
+                    equipment = eqList,
+                    tutorialCompleted = root.optBoolean("tutorialCompleted", false),
+                    tutorialTapCount = root.optInt("tutorialTapCount", 0).coerceAtLeast(0),
+                    visitedForgeInTutorial = root.optBoolean("visitedForgeInTutorial", false),
+                    claimedObjectiveIds = objSet,
+                    lastDailyEventDay = root.optInt("lastDailyEventDay", 0).coerceAtLeast(0),
+                    dailyEventEndsAtEpochMs = root.optLong("dailyEventEndsAtEpochMs", 0L).coerceAtLeast(0L),
+                    pendingCloudSync = root.optBoolean("pendingCloudSync", false),
+                    lastCloudSyncEpochMs = root.optLong("lastCloudSyncEpochMs", 0L).coerceAtLeast(0L),
+                    localSavedAtEpochMs = root.optLong("localSavedAtEpochMs", 0L).coerceAtLeast(0L),
+                    guestPlaySeconds = root.optLong("guestPlaySeconds", 0L).coerceAtLeast(0L),
+                    guestLinkPromptDismissed = root.optBoolean("guestLinkPromptDismissed", false)
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to parse local save JSON", e)
+                null
             }
-
-            return LocalSaveSnapshot(
-                profile = profile,
-                equipment = eqList,
-                tutorialCompleted = root.optBoolean("tutorialCompleted", false),
-                tutorialTapCount = root.optInt("tutorialTapCount", 0),
-                visitedForgeInTutorial = root.optBoolean("visitedForgeInTutorial", false),
-                claimedObjectiveIds = objSet,
-                lastDailyEventDay = root.optInt("lastDailyEventDay", 0),
-                dailyEventEndsAtEpochMs = root.optLong("dailyEventEndsAtEpochMs", 0L),
-                pendingCloudSync = root.optBoolean("pendingCloudSync", false),
-                lastCloudSyncEpochMs = root.optLong("lastCloudSyncEpochMs", 0L),
-                localSavedAtEpochMs = root.optLong("localSavedAtEpochMs", 0L),
-                guestPlaySeconds = root.optLong("guestPlaySeconds", 0L).coerceAtLeast(0L),
-                guestLinkPromptDismissed = root.optBoolean("guestLinkPromptDismissed", false)
-            )
         }
     }
 }

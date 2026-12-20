@@ -168,6 +168,10 @@ private val navTabs = listOf(
 fun AethelgardApp(
     currentUserId: String,
     defaultDisplayName: String,
+    firebaseAvailable: Boolean = true,
+    repository: RpgRepository? = null,
+    externalTelemetry: GameTelemetry? = null,
+    externalSettingsStore: GameSettingsStore? = null,
     isGuestLinkingInProgress: Boolean = false,
     externalStatusMessage: String? = null,
     onConsumeExternalStatusMessage: () -> Unit = {},
@@ -178,10 +182,14 @@ fun AethelgardApp(
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember { CredentialManager.create(context) }
-    val settingsStore = remember(context) { GameSettingsStore(context) }
+    val credentialManager = remember(context) {
+        runCatching { CredentialManager.create(context) }.getOrNull()
+    }
+    val settingsStore = externalSettingsStore ?: remember(context) { GameSettingsStore(context) }
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
-    val telemetry = remember(context, settingsStore) { GameTelemetry(context, settingsStore) }
+    val telemetry = externalTelemetry ?: remember(context, settingsStore, firebaseAvailable) {
+        GameTelemetry(context, settingsStore, firebaseAvailable = firebaseAvailable)
+    }
 
     val viewModel: RpgViewModel = viewModel(
         key = currentUserId,
@@ -190,10 +198,16 @@ fun AethelgardApp(
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY mancante in CreationExtras"
                 }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
+                val resolvedRepository = repository ?: if (firebaseAvailable) {
+                    runCatching {
+                        val databaseId = app.getString(R.string.firestore_database_id)
+                        RpgRepository(FirebaseFirestore.getInstance(databaseId))
+                    }.getOrNull()
+                } else {
+                    null
+                }
                 RpgViewModel(
-                    repository = RpgRepository(db),
+                    repository = resolvedRepository,
                     localSaveStore = LocalSaveStore(app),
                     currentUserId = currentUserId,
                     defaultDisplayName = defaultDisplayName,

@@ -20,64 +20,66 @@ import com.aistudio.aethelgard.kxrqzp.ui.i18n.LocaleHelper
 class ReturnNotificationReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val typeName = intent.getStringExtra(EXTRA_NOTIFICATION_TYPE) ?: return
-        val type = ReturnNotificationType.entries.firstOrNull { it.name == typeName } ?: return
+        runCatching {
+            val typeName = intent.getStringExtra(EXTRA_NOTIFICATION_TYPE) ?: return
+            val type = ReturnNotificationType.entries.firstOrNull { it.name == typeName } ?: return
 
-        val settingsStore = GameSettingsStore(context)
-        val settings = settingsStore.settings.value
-        if (!settings.notificationsEnabled) return
+            val settingsStore = GameSettingsStore(context)
+            val settings = settingsStore.settings.value
+            if (!settings.notificationsEnabled) return
 
-        val now = System.currentTimeMillis()
-        if (!NotificationPolicy.canSendNotificationOnDay(settings.lastNotificationSentEpochMs, now)) {
-            return
-        }
+            val now = System.currentTimeMillis()
+            if (!NotificationPolicy.canSendNotificationOnDay(settings.lastNotificationSentEpochMs, now)) {
+                return
+            }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val granted = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+                if (!granted) return
+            }
+
+            val localizedCtx = LocaleHelper.localizedContext(context, settings.language)
+            ensureChannel(localizedCtx)
+
+            val (title, body) = when (type) {
+                ReturnNotificationType.DAILY_MISSIONS_READY ->
+                    localizedCtx.getString(R.string.notif_daily_title) to localizedCtx.getString(R.string.notif_daily_body)
+                ReturnNotificationType.OFFLINE_CHEST_FULL ->
+                    localizedCtx.getString(R.string.notif_chest_title) to localizedCtx.getString(R.string.notif_chest_body)
+                ReturnNotificationType.PVP_CHARGES_FULL ->
+                    localizedCtx.getString(R.string.notif_pvp_title) to localizedCtx.getString(R.string.notif_pvp_body)
+                ReturnNotificationType.WEEKLY_EVENT_STARTED ->
+                    localizedCtx.getString(R.string.notif_weekly_title) to localizedCtx.getString(R.string.notif_weekly_body)
+            }
+
+            val tapIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_TARGET_ROUTE, type.targetRoute)
+                putExtra(EXTRA_OPEN_MISSIONS, type.opensMissionsTab)
+            }
+            val tapPendingIntent = PendingIntent.getActivity(
                 context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) return
+                type.notificationId,
+                tapIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_launcher_foreground)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true)
+                .setContentIntent(tapPendingIntent)
+                .build()
+
+            NotificationManagerCompat.from(context).notify(type.notificationId, notification)
+            settingsStore.recordNotificationSent(now)
         }
-
-        val localizedCtx = LocaleHelper.localizedContext(context, settings.language)
-        ensureChannel(localizedCtx)
-
-        val (title, body) = when (type) {
-            ReturnNotificationType.DAILY_MISSIONS_READY ->
-                localizedCtx.getString(R.string.notif_daily_title) to localizedCtx.getString(R.string.notif_daily_body)
-            ReturnNotificationType.OFFLINE_CHEST_FULL ->
-                localizedCtx.getString(R.string.notif_chest_title) to localizedCtx.getString(R.string.notif_chest_body)
-            ReturnNotificationType.PVP_CHARGES_FULL ->
-                localizedCtx.getString(R.string.notif_pvp_title) to localizedCtx.getString(R.string.notif_pvp_body)
-            ReturnNotificationType.WEEKLY_EVENT_STARTED ->
-                localizedCtx.getString(R.string.notif_weekly_title) to localizedCtx.getString(R.string.notif_weekly_body)
-        }
-
-        val tapIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(EXTRA_TARGET_ROUTE, type.targetRoute)
-            putExtra(EXTRA_OPEN_MISSIONS, type.opensMissionsTab)
-        }
-        val tapPendingIntent = PendingIntent.getActivity(
-            context,
-            type.notificationId,
-            tapIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
-            .setContentIntent(tapPendingIntent)
-            .build()
-
-        NotificationManagerCompat.from(context).notify(type.notificationId, notification)
-        settingsStore.recordNotificationSent(now)
     }
 
     companion object {

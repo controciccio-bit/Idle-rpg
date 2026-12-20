@@ -25,8 +25,10 @@ enum class AppLanguage(val tag: String) {
 object LocaleHelper {
 
     fun systemLocale(): Locale {
-        val locales = Resources.getSystem().configuration.locales
-        return if (!locales.isEmpty) locales[0] else Locale.getDefault()
+        return runCatching {
+            val locales = Resources.getSystem().configuration.locales
+            if (!locales.isEmpty) locales[0] else Locale.getDefault()
+        }.getOrElse { Locale.getDefault() }
     }
 
     fun resolveLocale(language: AppLanguage, system: Locale = systemLocale()): Locale {
@@ -40,14 +42,16 @@ object LocaleHelper {
     }
 
     fun localizedContext(base: Context, language: AppLanguage): Context {
-        val locale = resolveLocale(language)
-        val config = Configuration(base.resources.configuration)
-        config.setLocale(locale)
-        config.setLocales(LocaleList(locale))
-        val resContext = base.createConfigurationContext(config)
-        return object : ContextWrapper(base) {
-            override fun getResources(): Resources = resContext.resources
-        }
+        return runCatching {
+            val locale = resolveLocale(language)
+            val config = Configuration(base.resources.configuration)
+            config.setLocale(locale)
+            config.setLocales(LocaleList(locale))
+            val resContext = base.createConfigurationContext(config)
+            object : ContextWrapper(base) {
+                override fun getResources(): Resources = resContext.resources
+            }
+        }.getOrElse { base }
     }
 
     fun formatCountdown(context: Context, millis: Long): String {
@@ -57,7 +61,9 @@ object LocaleHelper {
         val minutes = (totalSec % 3_600L) / 60L
         val seconds = totalSec % 60L
         return if (days > 0L) {
-            context.getString(R.string.countdown_days_hours_mins, days, hours, minutes)
+            runCatching {
+                context.getString(R.string.countdown_days_hours_mins, days, hours, minutes)
+            }.getOrElse { "${days}d ${hours}h ${minutes}m" }
         } else {
             String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
         }

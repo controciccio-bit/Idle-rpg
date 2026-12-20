@@ -37,69 +37,128 @@ data class GameSettings(
 
 class GameSettingsStore(context: Context) {
 
-    private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences? = runCatching {
+        (context.applicationContext ?: context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }.getOrNull()
 
     private val _settings = MutableStateFlow(readSettings())
     val settings: StateFlow<GameSettings> = _settings.asStateFlow()
 
-    private fun readSettings(): GameSettings = GameSettings(
-        soundEnabled = prefs.getBoolean(KEY_SOUND, true),
-        hapticsEnabled = prefs.getBoolean(KEY_HAPTICS, true),
-        reduceEffects = prefs.getBoolean(KEY_REDUCE_EFFECTS, false),
-        batterySaver = prefs.getBoolean(KEY_BATTERY_SAVER, false),
-        notificationsEnabled = prefs.getBoolean(KEY_NOTIFICATIONS_ENABLED, true),
-        notificationPermissionPrompted = prefs.getBoolean(KEY_NOTIF_PERMISSION_PROMPTED, false),
-        lastNotificationSentEpochMs = prefs.getLong(KEY_LAST_NOTIF_SENT_MS, 0L),
-        analyticsConsentGranted = prefs.getBoolean(KEY_ANALYTICS_CONSENT, false),
-        analyticsConsentPrompted = prefs.getBoolean(KEY_ANALYTICS_PROMPTED, false),
-        language = AppLanguage.fromRaw(prefs.getString(KEY_LANGUAGE, AppLanguage.AUTO.name)),
-        textSize = TextSizePreference.fromRaw(prefs.getString(KEY_TEXT_SIZE, TextSizePreference.NORMAL.name)),
-        leftHandedMode = prefs.getBoolean(KEY_LEFT_HANDED, false),
-        reduceFlashes = prefs.getBoolean(KEY_REDUCE_FLASHES, false),
-        highContrast = prefs.getBoolean(KEY_HIGH_CONTRAST, false)
-    )
+    private fun safeBoolean(key: String, default: Boolean): Boolean {
+        val p = prefs ?: return default
+        return try {
+            p.getBoolean(key, default)
+        } catch (_: ClassCastException) {
+            when (val raw = runCatching { p.all[key] }.getOrNull()) {
+                is Boolean -> raw
+                is String -> raw.toBooleanStrictOrNull() ?: default
+                is Number -> raw.toInt() != 0
+                else -> default
+            }
+        } catch (_: Exception) {
+            default
+        }
+    }
+
+    private fun safeLong(key: String, default: Long): Long {
+        val p = prefs ?: return default
+        return try {
+            p.getLong(key, default)
+        } catch (_: ClassCastException) {
+            when (val raw = runCatching { p.all[key] }.getOrNull()) {
+                is Number -> raw.toLong()
+                is String -> raw.toLongOrNull() ?: default
+                else -> default
+            }
+        } catch (_: Exception) {
+            default
+        }
+    }
+
+    private fun safeString(key: String, default: String): String {
+        val p = prefs ?: return default
+        return try {
+            p.getString(key, default) ?: default
+        } catch (_: ClassCastException) {
+            runCatching { p.all[key]?.toString() }.getOrNull() ?: default
+        } catch (_: Exception) {
+            default
+        }
+    }
+
+    private fun safeStringSet(key: String): Set<String> {
+        val p = prefs ?: return emptySet()
+        return try {
+            p.getStringSet(key, emptySet())?.toSet() ?: emptySet()
+        } catch (_: ClassCastException) {
+            (runCatching { p.all[key] }.getOrNull() as? Collection<*>)
+                ?.mapNotNull { it?.toString() }
+                ?.toSet()
+                ?: emptySet()
+        } catch (_: Exception) {
+            emptySet()
+        }
+    }
+
+    private fun readSettings(): GameSettings = runCatching {
+        GameSettings(
+            soundEnabled = safeBoolean(KEY_SOUND, true),
+            hapticsEnabled = safeBoolean(KEY_HAPTICS, true),
+            reduceEffects = safeBoolean(KEY_REDUCE_EFFECTS, false),
+            batterySaver = safeBoolean(KEY_BATTERY_SAVER, false),
+            notificationsEnabled = safeBoolean(KEY_NOTIFICATIONS_ENABLED, true),
+            notificationPermissionPrompted = safeBoolean(KEY_NOTIF_PERMISSION_PROMPTED, false),
+            lastNotificationSentEpochMs = safeLong(KEY_LAST_NOTIF_SENT_MS, 0L).coerceAtLeast(0L),
+            analyticsConsentGranted = safeBoolean(KEY_ANALYTICS_CONSENT, false),
+            analyticsConsentPrompted = safeBoolean(KEY_ANALYTICS_PROMPTED, false),
+            language = AppLanguage.fromRaw(safeString(KEY_LANGUAGE, AppLanguage.AUTO.name)),
+            textSize = TextSizePreference.fromRaw(safeString(KEY_TEXT_SIZE, TextSizePreference.NORMAL.name)),
+            leftHandedMode = safeBoolean(KEY_LEFT_HANDED, false),
+            reduceFlashes = safeBoolean(KEY_REDUCE_FLASHES, false),
+            highContrast = safeBoolean(KEY_HIGH_CONTRAST, false)
+        )
+    }.getOrDefault(GameSettings())
 
     fun setSoundEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_SOUND, enabled).apply()
+        prefs?.edit()?.putBoolean(KEY_SOUND, enabled)?.apply()
         _settings.value = _settings.value.copy(soundEnabled = enabled)
     }
 
     fun setHapticsEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_HAPTICS, enabled).apply()
+        prefs?.edit()?.putBoolean(KEY_HAPTICS, enabled)?.apply()
         _settings.value = _settings.value.copy(hapticsEnabled = enabled)
     }
 
     fun setReduceEffects(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_REDUCE_EFFECTS, enabled).apply()
+        prefs?.edit()?.putBoolean(KEY_REDUCE_EFFECTS, enabled)?.apply()
         _settings.value = _settings.value.copy(reduceEffects = enabled)
     }
 
     fun setBatterySaver(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_BATTERY_SAVER, enabled).apply()
+        prefs?.edit()?.putBoolean(KEY_BATTERY_SAVER, enabled)?.apply()
         _settings.value = _settings.value.copy(batterySaver = enabled)
     }
 
     fun setNotificationsEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_NOTIFICATIONS_ENABLED, enabled).apply()
+        prefs?.edit()?.putBoolean(KEY_NOTIFICATIONS_ENABLED, enabled)?.apply()
         _settings.value = _settings.value.copy(notificationsEnabled = enabled)
     }
 
     fun setNotificationPermissionPrompted(prompted: Boolean) {
-        prefs.edit().putBoolean(KEY_NOTIF_PERMISSION_PROMPTED, prompted).apply()
+        prefs?.edit()?.putBoolean(KEY_NOTIF_PERMISSION_PROMPTED, prompted)?.apply()
         _settings.value = _settings.value.copy(notificationPermissionPrompted = prompted)
     }
 
     fun recordNotificationSent(epochMs: Long) {
-        prefs.edit().putLong(KEY_LAST_NOTIF_SENT_MS, epochMs).apply()
+        prefs?.edit()?.putLong(KEY_LAST_NOTIF_SENT_MS, epochMs)?.apply()
         _settings.value = _settings.value.copy(lastNotificationSentEpochMs = epochMs)
     }
 
     fun setAnalyticsConsent(granted: Boolean, prompted: Boolean = true) {
-        prefs.edit()
-            .putBoolean(KEY_ANALYTICS_CONSENT, granted)
-            .putBoolean(KEY_ANALYTICS_PROMPTED, prompted)
-            .apply()
+        prefs?.edit()
+            ?.putBoolean(KEY_ANALYTICS_CONSENT, granted)
+            ?.putBoolean(KEY_ANALYTICS_PROMPTED, prompted)
+            ?.apply()
         _settings.value = _settings.value.copy(
             analyticsConsentGranted = granted,
             analyticsConsentPrompted = prompted
@@ -107,46 +166,46 @@ class GameSettingsStore(context: Context) {
     }
 
     fun setLanguage(language: AppLanguage) {
-        prefs.edit().putString(KEY_LANGUAGE, language.name).apply()
+        prefs?.edit()?.putString(KEY_LANGUAGE, language.name)?.apply()
         _settings.value = _settings.value.copy(language = language)
     }
 
     fun setTextSize(textSize: TextSizePreference) {
-        prefs.edit().putString(KEY_TEXT_SIZE, textSize.name).apply()
+        prefs?.edit()?.putString(KEY_TEXT_SIZE, textSize.name)?.apply()
         _settings.value = _settings.value.copy(textSize = textSize)
     }
 
     fun setLeftHandedMode(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_LEFT_HANDED, enabled).apply()
+        prefs?.edit()?.putBoolean(KEY_LEFT_HANDED, enabled)?.apply()
         _settings.value = _settings.value.copy(leftHandedMode = enabled)
     }
 
     fun setReduceFlashes(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_REDUCE_FLASHES, enabled).apply()
+        prefs?.edit()?.putBoolean(KEY_REDUCE_FLASHES, enabled)?.apply()
         _settings.value = _settings.value.copy(reduceFlashes = enabled)
     }
 
     fun setHighContrast(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_HIGH_CONTRAST, enabled).apply()
+        prefs?.edit()?.putBoolean(KEY_HIGH_CONTRAST, enabled)?.apply()
         _settings.value = _settings.value.copy(highContrast = enabled)
     }
 
     fun getOrInitFirstLaunchEpochMs(nowMs: Long = System.currentTimeMillis()): Long {
-        val existing = prefs.getLong(KEY_FIRST_LAUNCH_MS, 0L)
+        val existing = safeLong(KEY_FIRST_LAUNCH_MS, 0L)
         if (existing > 0L) return existing
-        prefs.edit().putLong(KEY_FIRST_LAUNCH_MS, nowMs).apply()
+        prefs?.edit()?.putLong(KEY_FIRST_LAUNCH_MS, nowMs)?.apply()
         return nowMs
     }
 
     fun hasRecordedEvent(eventKey: String): Boolean {
-        val set = prefs.getStringSet(KEY_RECORDED_EVENTS, emptySet()) ?: emptySet()
+        val set = safeStringSet(KEY_RECORDED_EVENTS)
         return eventKey in set
     }
 
     fun markEventRecordedOnce(eventKey: String): Boolean {
-        val current = (prefs.getStringSet(KEY_RECORDED_EVENTS, emptySet()) ?: emptySet()).toMutableSet()
+        val current = safeStringSet(KEY_RECORDED_EVENTS).toMutableSet()
         if (!current.add(eventKey)) return false
-        prefs.edit().putStringSet(KEY_RECORDED_EVENTS, current).apply()
+        prefs?.edit()?.putStringSet(KEY_RECORDED_EVENTS, current)?.apply()
         return true
     }
 

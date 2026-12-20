@@ -111,7 +111,8 @@ dependencies {
   implementation(libs.firebase.firestore)
   implementation(libs.firebase.auth)
   implementation(libs.firebase.analytics)
-  implementation(libs.firebase.crashlytics)
+  // Crashlytics Gradle plugin is not configured in this build; keep SDK disabled to avoid startup CrashlyticsCore build ID crash.
+  // implementation(libs.firebase.crashlytics)
   implementation(libs.androidx.credentials)
   implementation(libs.androidx.credentials.play.services)
   implementation(libs.googleid)
