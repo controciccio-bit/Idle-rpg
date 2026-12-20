@@ -3,7 +3,9 @@ package com.aistudio.aethelgard.kxrqzp.ui.viewmodel
 import androidx.annotation.StringRes
 import com.aistudio.aethelgard.kxrqzp.R
 import com.aistudio.aethelgard.kxrqzp.data.model.ActiveWeeklyEvent
+import com.aistudio.aethelgard.kxrqzp.data.model.BossPhase
 import com.aistudio.aethelgard.kxrqzp.data.model.ComputedStats
+import com.aistudio.aethelgard.kxrqzp.data.model.EnemyBehavior
 import com.aistudio.aethelgard.kxrqzp.data.model.EnemyTemplate
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipBestChange
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipmentItem
@@ -29,12 +31,23 @@ enum class ActiveSkill(
     val description: String,
     val durationSec: Int,
     val cooldownSec: Int,
+    val unlockStage: Long,
     @StringRes val titleRes: Int,
-    @StringRes val descRes: Int
+    @StringRes val descRes: Int,
+    @StringRes val pvpDescRes: Int
 ) {
-    SOLAR_SLASH("Fendente Solare", "Infligge 15x Danno Tocco immediato", 0, 12, R.string.skill_solar_slash_title, R.string.skill_solar_slash_desc),
-    CRIMSON_FURY("Furia Cremisi", "+35% Prob. Critica e 2x DPS per 10s", 10, 25, R.string.skill_crimson_fury_title, R.string.skill_crimson_fury_desc),
-    GOLD_RAIN("Pioggia d'Oro", "+150% Oro ottenuto per 15s", 15, 35, R.string.skill_gold_rain_title, R.string.skill_gold_rain_desc)
+    SOLAR_SLASH("Fendente Solare", "Infligge 15x Danno Tocco immediato", 0, 12, 1L, R.string.skill_solar_slash_title, R.string.skill_solar_slash_desc, R.string.skill_pvp_solar_desc),
+    CRIMSON_FURY("Furia Cremisi", "+35% Prob. Critica e 2x DPS per 10s", 10, 25, 1L, R.string.skill_crimson_fury_title, R.string.skill_crimson_fury_desc, R.string.skill_pvp_crimson_desc),
+    GOLD_RAIN("Pioggia d'Oro", "+150% Oro ottenuto per 15s", 15, 35, 1L, R.string.skill_gold_rain_title, R.string.skill_gold_rain_desc, R.string.skill_pvp_gold_desc),
+    AEGIS_WARD("Egida Solare", "Blocca frenesia e dimezza rigenerazione/corazza per 8s", 8, 28, 10L, R.string.skill_aegis_ward_title, R.string.skill_aegis_ward_desc, R.string.skill_pvp_aegis_desc),
+    RALLY_HYMN("Inno di Guerra", "+65% DPS compagni per 10s e -3s ricariche", 10, 30, 20L, R.string.skill_rally_hymn_title, R.string.skill_rally_hymn_desc, R.string.skill_pvp_rally_desc),
+    SOUL_EXECUTE("Esecuzione dell'Anima", "14x Tocco (28x se HP nemico < 35%)", 0, 22, 35L, R.string.skill_soul_execute_title, R.string.skill_soul_execute_desc, R.string.skill_pvp_execute_desc),
+    CHRONO_FROST("Gelo Temporale", "Rallenta timer boss e ricarica scudi del 50% per 8s", 8, 32, 50L, R.string.skill_chrono_frost_title, R.string.skill_chrono_frost_desc, R.string.skill_pvp_chrono_desc);
+
+    companion object {
+        fun fromRaw(raw: String?): ActiveSkill =
+            entries.firstOrNull { it.name == raw } ?: SOLAR_SLASH
+    }
 }
 
 data class FeedbackEvent(
@@ -113,6 +126,7 @@ data class PvpBattleState(
     val ghostSkillCooldownSec: Float = 8f,
     val ghostTelegraphActive: Boolean = false,
     val playerShieldRemainingSec: Float = 0f,
+    val enemySlowRemainingSec: Float = 0f,
     val hitPulseToken: Long = 0L,
     val heavyHitToken: Long = 0L,
     val lastSlashAngleDeg: Float = 35f,
@@ -140,6 +154,10 @@ data class CombatState(
     val bossTelegraphActive: Boolean = false,
     val bossTelegraphProgress: Float = 0f,
     val bossTelegraphCooldownSec: Float = 6f,
+    val enemyBehavior: EnemyBehavior = EnemyBehavior.NORMAL,
+    val bossPhase: BossPhase = BossPhase.PHASE_1,
+    val phaseBanner: BossPhase? = null,
+    val phaseBannerUntilMs: Long = 0L,
     val floatingDamages: List<FloatingDamage> = emptyList(),
     val skillRemainingSec: Map<ActiveSkill, Float> = emptyMap(),
     val skillCooldownSec: Map<ActiveSkill, Float> = emptyMap(),

@@ -12,6 +12,7 @@ import com.aistudio.aethelgard.kxrqzp.data.model.SafeMath
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.floor
+import kotlin.random.Random
 
 /**
  * Full 5-horizon economy rebalance simulation:
@@ -56,16 +57,20 @@ class BalanceSimulationTest {
         totalDays: Int,
         activeMinPerDay: Int,
         includeIdle: Boolean,
-        useMasteryTree: Boolean
+        useMasteryTree: Boolean,
+        initialProfile: PlayerProfile? = null,
+        initialEquipment: List<EquipmentItem>? = null,
+        seed: Long = 2026L
     ): SimSummary {
-        var profile = PlayerProfile(
+        val simRandom = Random(seed)
+        var profile = initialProfile ?: PlayerProfile(
             userId = "sim_player",
             heroName = "Simulato",
             heroClass = HeroClass.VANGUARD.name,
             gold = 40.0,
             gems = 50L
         )
-        var equipment = listOf(
+        var equipment = initialEquipment ?: listOf(
             EquipmentItem(
                 id = "starter",
                 userId = "sim_player",
@@ -114,16 +119,17 @@ class BalanceSimulationTest {
                 } else {
                     1.0
                 }
+                val bossSkillMult = if (enemy.isBoss) 1.38 else 1.0
                 val tapContrib = stats.tapDamage * 4.0 * (1.0 + critChance * (stats.critMultiplier - 1.0)) * armorMitigation
                 val partyBossBonus = if (enemy.isBoss) MasteryCatalog.companionBossDamageMultiplier(profile.talents) else 1.0
                 val partyMitigation = if (enemy.isBoss && enemy.bossModifier == BossModifier.ARMORED) 0.65 else 1.0
-                var effectiveDps = (stats.partyDps * partyBossBonus * partyMitigation + tapContrib) * bossMult
+                var effectiveDps = (stats.partyDps * partyBossBonus * partyMitigation + tapContrib) * bossMult * bossSkillMult
                 if (enemy.isBoss && enemy.bossModifier == BossModifier.REGENERATING) {
-                    effectiveDps -= enemy.maxHp * 0.032
+                    effectiveDps -= enemy.maxHp * enemy.bossModifier.regenFractionPerSec
                 }
 
                 val bossTimer = if (enemy.isBoss) enemy.bossModifier.timerSeconds.toDouble() else 60.0
-                val shieldDelay = if (enemy.isBoss && enemy.bossModifier == BossModifier.SHIELDED) 4.5 else 0.0
+                val shieldDelay = if (enemy.isBoss && enemy.bossModifier == BossModifier.SHIELDED) enemy.bossModifier.shieldDurationSec.toDouble() else 0.0
                 val canBeatBoss = !enemy.isBoss || (effectiveDps > 0.0 && (enemy.maxHp / effectiveDps) + shieldDelay <= bossTimer)
 
                 val timeToKill = if (effectiveDps > 0.0 && canBeatBoss) {
@@ -268,7 +274,8 @@ class BalanceSimulationTest {
                             userId = "sim_player",
                             maxStage = profile.maxStage,
                             mythicForge = true,
-                            talents = profile.talents
+                            talents = profile.talents,
+                            random = simRandom
                         ).copy(id = "eq_${profile.itemsForged}")
                         val existing = equipment.firstOrNull { it.slot == rolled.slot && it.equipped }
                         if (existing == null || RpgGameCatalog.equipmentPowerScore(rolled) > RpgGameCatalog.equipmentPowerScore(existing)) {
@@ -396,7 +403,72 @@ class BalanceSimulationTest {
         val sim90dActive = runSimulation("SIM_90D_ACTIVE", totalDays = 90, activeMinPerDay = 45, includeIdle = true, useMasteryTree = true)
         val sim90dIdle = runSimulation("SIM_90D_IDLE", totalDays = 90, activeMinPerDay = 5, includeIdle = true, useMasteryTree = true)
 
-        listOf(sim30m, sim1d, sim7d, sim30dWith, sim30dWithout, sim90dActive, sim90dIdle).forEach { summary ->
+        // Migrated existing player profile (Stage 55, Prestige 1, legacy Lv.999 relics -> v3 migration + refund)
+        val legacyGear = listOf(
+            EquipmentItem(
+                id = "mig_w",
+                userId = "sim_migrated",
+                name = "Spada Legacy",
+                slot = EquipSlot.WEAPON.name,
+                rarity = Rarity.LEGENDARY.name,
+                upgradeLevel = 999L,
+                atkBonus = 1e40,
+                dpsMultiplierPct = 1e18,
+                critBonusPct = 80L,
+                equipped = true
+            ),
+            EquipmentItem(
+                id = "mig_a",
+                userId = "sim_migrated",
+                name = "Armatura Legacy",
+                slot = EquipSlot.ARMOR.name,
+                rarity = Rarity.EPIC.name,
+                upgradeLevel = 999L,
+                atkBonus = 1e35,
+                dpsMultiplierPct = 1e15,
+                goldBonusPct = 90L,
+                equipped = true
+            )
+        )
+        val rawMigProfile = PlayerProfile(
+            userId = "sim_migrated",
+            heroName = "Migrato",
+            heroClass = HeroClass.VANGUARD.name,
+            stage = 55L,
+            maxStage = 55L,
+            prestigeCount = 1L,
+            tapDamageLevel = 45L,
+            critChanceLevel = 6L,
+            goldBonusLevel = 8L,
+            gold = 50_000.0,
+            gems = 80L,
+            astralShards = 5.0,
+            companions = mapOf("kaelen" to 40L, "lyra" to 22L, "vorn" to 10L)
+        )
+        val migResult = RpgGameCatalog.migrateEquipmentEconomy(legacyGear, maxStage = 55L, forceLegacyCheck = true)
+        val afterEquipMig = rawMigProfile.copy(
+            gems = rawMigProfile.gems + migResult.gemsGranted,
+            astralShards = SafeMath.sanitize(rawMigProfile.astralShards + migResult.shardsGranted)
+        )
+        val floorShards = RpgGameCatalog.computeV3PowerFloorShardCompensation(afterEquipMig, migResult.migratedItems)
+        val migratedProfile = afterEquipMig.copy(
+            astralShards = SafeMath.sanitize(afterEquipMig.astralShards + floorShards)
+        )
+        val simMigrated = runSimulation(
+            label = "SIM_MIGRATED_STAGE55_30M",
+            totalDays = 1,
+            activeMinPerDay = 30,
+            includeIdle = false,
+            useMasteryTree = true,
+            initialProfile = migratedProfile,
+            initialEquipment = migResult.migratedItems
+        )
+        assertTrue(
+            "Migrated stage 55 player must advance past stage 55 in 30m (got ${simMigrated.maxStage})",
+            simMigrated.maxStage > 55L
+        )
+
+        listOf(sim30m, sim1d, sim7d, sim30dWith, sim30dWithout, sim90dActive, sim90dIdle, simMigrated).forEach { summary ->
             println(summary.formattedLine())
             assertTrue("${summary.label} finite power", summary.finalPower.isFinite() && summary.finalPower > 0.0)
             assertTrue("${summary.label} finite gold", summary.finalGold.isFinite() && summary.finalGold >= 0.0)

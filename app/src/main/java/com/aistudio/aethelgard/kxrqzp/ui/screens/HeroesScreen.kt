@@ -80,6 +80,7 @@ fun HeroesScreen(
     onUpgradeCrit: (BuyQuantity, BulkPurchaseQuote, Long) -> Unit,
     onUpgradeGold: (BuyQuantity, BulkPurchaseQuote, Long) -> Unit,
     onUpgradeCompanion: (CompanionDef, BuyQuantity, BulkPurchaseQuote, Long) -> Unit,
+    onSetCompanionRow: (String, com.aistudio.aethelgard.kxrqzp.data.model.CompanionRow) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var pendingMaxConfirm by remember { mutableStateOf<PendingMaxPurchase?>(null) }
@@ -300,6 +301,14 @@ fun HeroesScreen(
                     testTagPrefix = "companion_mult"
                 )
             }
+        }
+
+        item {
+            CompanionFormationPanel(
+                profile = profile,
+                onSetRow = onSetCompanionRow,
+                modifier = Modifier.widthIn(max = 840.dp)
+            )
         }
 
         items(RpgGameCatalog.companions, key = { it.id }) { companion ->

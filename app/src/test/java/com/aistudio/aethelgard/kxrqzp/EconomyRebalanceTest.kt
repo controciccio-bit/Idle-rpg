@@ -131,8 +131,8 @@ class EconomyRebalanceTest {
 
     @Test
     fun `boss modifier mechanics values match rebalanced difficulty`() {
-        assertTrue(BossModifier.ARMORED.hpMultiplier > 1.5)
-        assertEquals(18.0, BossModifier.FRENZIED.timerSeconds.toDouble(), 0.01)
+        assertTrue(BossModifier.ARMORED.hpMultiplier >= 1.40)
+        assertEquals(26.0, BossModifier.FRENZIED.timerSeconds.toDouble(), 0.01)
         assertTrue(BossModifier.REGENERATING.hpMultiplier > 1.0)
         assertTrue(BossModifier.SHIELDED.timerSeconds > 0)
         // Stage 5 first run stays vanilla boss (no modifier) so first boss <= 5m

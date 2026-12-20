@@ -12,9 +12,16 @@ import com.aistudio.aethelgard.kxrqzp.data.local.LocalSaveSnapshot
 import com.aistudio.aethelgard.kxrqzp.data.local.LocalSaveStore
 import com.aistudio.aethelgard.kxrqzp.data.model.AchievementCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.AchievementDef
+import com.aistudio.aethelgard.kxrqzp.data.model.BlessingCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.BossModifier
+import com.aistudio.aethelgard.kxrqzp.data.model.BossPhase
 import com.aistudio.aethelgard.kxrqzp.data.model.CompanionDef
+import com.aistudio.aethelgard.kxrqzp.data.model.CompanionRow
 import com.aistudio.aethelgard.kxrqzp.data.model.ComputedStats
+import com.aistudio.aethelgard.kxrqzp.data.model.EndlessTowerCatalog
+import com.aistudio.aethelgard.kxrqzp.data.model.EnemyBehavior
+import com.aistudio.aethelgard.kxrqzp.data.model.LoginCalendarCatalog
+import com.aistudio.aethelgard.kxrqzp.data.model.LoreCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipSlot
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipmentItem
 import com.aistudio.aethelgard.kxrqzp.data.model.GeneratedMission
@@ -33,6 +40,7 @@ import com.aistudio.aethelgard.kxrqzp.data.model.QuestDef
 import com.aistudio.aethelgard.kxrqzp.data.model.Rarity
 import com.aistudio.aethelgard.kxrqzp.data.model.RpgGameCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.SafeMath
+import com.aistudio.aethelgard.kxrqzp.data.model.SkillLoadoutRules
 import com.aistudio.aethelgard.kxrqzp.data.model.StreakMilestone
 import com.aistudio.aethelgard.kxrqzp.data.model.SyncStatus
 import com.aistudio.aethelgard.kxrqzp.data.model.TalentDef
@@ -400,17 +408,39 @@ class RpgViewModel(
                 forceLegacyCheck = forceEquipEcon
             )
             localEconomyVersion = RpgGameCatalog.CURRENT_ECONOMY_VERSION
-            val profileAfterEquipMig = if (equipMig.itemsAdjusted > 0) {
+            val equipmentAfterMig = if (equipMig.itemsAdjusted > 0) {
                 _equipment.value = equipMig.migratedItems
                 pendingLocalMigratedItems = equipMig.changedItems
                 migratedEquipmentIds.addAll(equipMig.changedItems.map { it.id }.filter { it.isNotBlank() })
-                val compensated = migratedLocal.copy(
+                equipMig.migratedItems
+            } else {
+                _equipment.value
+            }
+            val baseCompensated = if (equipMig.itemsAdjusted > 0) {
+                migratedLocal.copy(
                     gems = migratedLocal.gems + equipMig.gemsGranted,
                     astralShards = SafeMath.sanitize(migratedLocal.astralShards + equipMig.shardsGranted)
                 )
+            } else {
+                migratedLocal
+            }
+            val floorShards = if (forceEquipEcon) {
+                RpgGameCatalog.computeV3PowerFloorShardCompensation(
+                    baseCompensated,
+                    equipmentAfterMig,
+                    currentWeeklyEventType()
+                )
+            } else {
+                0.0
+            }
+            val totalShardsGranted = SafeMath.sanitize(equipMig.shardsGranted + floorShards)
+            val profileAfterEquipMig = if (equipMig.itemsAdjusted > 0 || floorShards > 0.0) {
+                val compensated = baseCompensated.copy(
+                    astralShards = SafeMath.sanitize(baseCompensated.astralShards + floorShards)
+                )
                 val powerAfterEquipMig = RpgGameCatalog.computeStats(
                     compensated,
-                    equipMig.migratedItems,
+                    equipmentAfterMig,
                     currentWeeklyEventType()
                 ).totalPower
                 _equipmentMigrationReport.value = EquipmentMigrationReport(
@@ -418,13 +448,13 @@ class RpgViewModel(
                     maxOldLevel = equipMig.maxOldLevel,
                     maxNewLevel = equipMig.maxNewLevel,
                     gemsGranted = equipMig.gemsGranted,
-                    shardsGranted = equipMig.shardsGranted,
+                    shardsGranted = totalShardsGranted,
                     powerBefore = powerBeforeEquipMig,
                     powerAfter = powerAfterEquipMig
                 )
                 compensated
             } else {
-                migratedLocal
+                baseCompensated
             }
 
             val withOffline = applyOfflineEarningsIfEligible(profileAfterEquipMig)
@@ -698,10 +728,23 @@ class RpgViewModel(
     }
 
     private fun spawnEnemyForStage(stage: Long, prestigeCount: Long, farmingMode: Boolean) {
+        val profile = _workingProfile.value
+        val extraTimer = if (profile != null) {
+            RpgGameCatalog.computeStats(profile, _equipment.value, currentWeeklyEventType()).extraBossTimerSec
+        } else 0f
         val enemy = RpgGameCatalog.enemyForStage(stage, prestigeCount)
-        val bossTimer = if (enemy.isBoss) enemy.bossModifier.timerSeconds else 30f
-        val shieldSec = if (enemy.isBoss) enemy.bossModifier.shieldDurationSec else 0f
-        val shieldCd = if (enemy.isBoss && enemy.bossModifier == BossModifier.SHIELDED) 11f else 0f
+        val behavior = EnemyBehavior.forEncounter(stage, enemy.isBoss, enemy.bossModifier)
+        val bossTimer = if (enemy.isBoss) enemy.bossModifier.timerSeconds + extraTimer else 30f
+        val shieldSec = when {
+            enemy.isBoss -> enemy.bossModifier.shieldDurationSec
+            behavior == EnemyBehavior.SHIELDED -> behavior.normalShieldDurationSec
+            else -> 0f
+        }
+        val shieldCd = when {
+            enemy.isBoss && enemy.bossModifier == BossModifier.SHIELDED -> 11f
+            !enemy.isBoss && behavior == EnemyBehavior.SHIELDED -> 14f
+            else -> 0f
+        }
         _combatState.update { current ->
             current.copy(
                 enemy = enemy,
@@ -714,7 +757,11 @@ class RpgViewModel(
                 lastBossDefeatStage = null,
                 bossTelegraphActive = false,
                 bossTelegraphProgress = 0f,
-                bossTelegraphCooldownSec = 5.5f
+                bossTelegraphCooldownSec = if (behavior == EnemyBehavior.SWIFT) 4.4f else 5.5f,
+                enemyBehavior = behavior,
+                bossPhase = BossPhase.PHASE_1,
+                phaseBanner = null,
+                phaseBannerUntilMs = 0L
             )
         }
     }
@@ -789,13 +836,19 @@ class RpgViewModel(
         val dailyRemSec = ((dailyEventEndsAtEpochMs - now) / 1000L).coerceAtLeast(0L)
         val dailyAvailable = lastDailyEventDay < currentCalendarDay() && dailyRemSec <= 0L
 
+        val aegisActive = (updatedDurations[ActiveSkill.AEGIS_WARD] ?: 0f) > 0f
+        val rallyActive = (updatedDurations[ActiveSkill.RALLY_HYMN] ?: 0f) > 0f
+        val chronoActive = (updatedDurations[ActiveSkill.CHRONO_FROST] ?: 0f) > 0f
+        val behavior = combat.enemyBehavior
+
+        val shieldTick = if (chronoActive) 0.05f else 0.1f
         var nextShieldSec = (combat.bossShieldRemainingSec - 0.1f).coerceAtLeast(0f)
         var nextShieldCooldown = combat.bossShieldCooldownSec
         var nextFloating = combat.floatingDamages.filter { now - it.createdAtMs < 850L }
         if (combat.enemy.isBoss && combat.enemy.bossModifier == BossModifier.SHIELDED && nextShieldSec <= 0f) {
-            nextShieldCooldown = (nextShieldCooldown - 0.1f)
+            nextShieldCooldown -= shieldTick
             if (nextShieldCooldown <= 0f) {
-                nextShieldSec = 2.5f
+                nextShieldSec = if (chronoActive) 1.5f else 2.5f
                 nextShieldCooldown = 11.0f
                 nextFloating = nextFloating.takeLast(6) + FloatingDamage(
                     id = damageIdGen.getAndIncrement(),
@@ -807,27 +860,57 @@ class RpgViewModel(
                     customLabel = vmString(R.string.boss_shield_recharged_callout, fallback = "SCUDO RIGENERATO!")
                 )
             }
+        } else if (!combat.enemy.isBoss && behavior == EnemyBehavior.SHIELDED && nextShieldSec <= 0f) {
+            nextShieldCooldown -= shieldTick
+            if (nextShieldCooldown <= 0f) {
+                nextShieldSec = behavior.normalShieldDurationSec
+                nextShieldCooldown = 14.0f
+            }
         }
-        val isShielded = combat.enemy.isBoss && nextShieldSec > 0f
+        val isShielded = nextShieldSec > 0f
 
         val furyActive = (updatedDurations[ActiveSkill.CRIMSON_FURY] ?: 0f) > 0f
-        val dpsScale = if (furyActive) 2.0 else 1.0
+        val dpsScale = (if (furyActive) 2.0 else 1.0) * (if (rallyActive) 1.65 else 1.0)
         val bossScale = if (combat.enemy.isBoss) {
             stats.bossDamageMultiplier * stats.companionBossDamageMultiplier
         } else {
             1.0
         }
-        val armorMult = if (combat.enemy.isBoss) {
-            (1.0 - combat.enemy.bossModifier.armorDamageReductionFraction).coerceIn(0.25, 1.0)
-        } else {
-            1.0
+        val rawArmor = when {
+            combat.enemy.isBoss -> (combat.enemy.bossModifier.armorDamageReductionFraction + combat.bossPhase.extraArmorFraction).coerceAtMost(0.60)
+            behavior == EnemyBehavior.ARMORED -> behavior.armorReductionFraction
+            else -> 0.0
         }
-        val tickDamage = if (isShielded) 0.0 else SafeMath.sanitize(stats.partyDps * 0.1 * dpsScale * bossScale * armorMult, min = 0.0)
+        val effectiveArmor = if (aegisActive) rawArmor * 0.5 else rawArmor
+        val armorMult = (1.0 - effectiveArmor).coerceIn(0.25, 1.0)
+        val hpFracBefore = (combat.currentHp / combat.enemy.maxHp.coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
+        val executeScale = if (hpFracBefore < 0.35) 1.0 + stats.executeDamageBonusFraction else 1.0
+        val tickDamage = if (isShielded) 0.0 else SafeMath.sanitize(stats.partyDps * 0.1 * dpsScale * bossScale * armorMult * executeScale, min = 0.0)
 
         var newHp = SafeMath.sanitize(combat.currentHp - tickDamage, min = -1.0, max = combat.enemy.maxHp)
-        if (combat.enemy.isBoss && combat.enemy.bossModifier == BossModifier.REGENERATING && newHp > 0.0) {
-            val regen = combat.enemy.maxHp * combat.enemy.bossModifier.regenFractionPerSec * 0.1
-            newHp = (newHp + regen).coerceAtMost(combat.enemy.maxHp)
+        if (newHp > 0.0) {
+            val baseRegen = when {
+                combat.enemy.isBoss && combat.enemy.bossModifier == BossModifier.REGENERATING -> combat.enemy.bossModifier.regenFractionPerSec
+                !combat.enemy.isBoss && behavior == EnemyBehavior.REGENERATING -> behavior.regenFractionPerSec
+                else -> 0.0
+            }
+            if (baseRegen > 0.0) {
+                val regenScale = (if (aegisActive) 0.5 else 1.0) * (if (chronoActive) 0.5 else 1.0)
+                val regen = combat.enemy.maxHp * baseRegen * 0.1 * regenScale
+                newHp = (newHp + regen).coerceAtMost(combat.enemy.maxHp)
+            }
+        }
+
+        val newHpFrac = (newHp / combat.enemy.maxHp.coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
+        val nextPhase = if (combat.enemy.isBoss) BossPhase.forHpFraction(newHpFrac) else BossPhase.PHASE_1
+        var nextPhaseBanner = combat.phaseBanner
+        var nextPhaseBannerUntil = combat.phaseBannerUntilMs
+        if (combat.enemy.isBoss && nextPhase.index > combat.bossPhase.index && newHp > 0.0) {
+            nextPhaseBanner = nextPhase
+            nextPhaseBannerUntil = now + 2600L
+            _feedbackEvents.tryEmit(FeedbackEvent(SfxType.BOSS_DEFEATED, haptic = true, heavyHaptic = nextPhase == BossPhase.PHASE_3))
+        } else if (now >= nextPhaseBannerUntil) {
+            nextPhaseBanner = null
         }
 
         var newBossTimer = combat.bossTimerRemainingSec
@@ -836,29 +919,43 @@ class RpgViewModel(
         var nextTelegraphCooldown = combat.bossTelegraphCooldownSec
 
         if (combat.enemy.isBoss) {
-            newBossTimer = (newBossTimer - 0.1f).coerceAtLeast(0f)
+            val timerDrain = if (chronoActive) 0.05f else 0.1f
+            newBossTimer = (newBossTimer - timerDrain).coerceAtLeast(0f)
             if (nextTelegraphActive) {
-                nextTelegraphProgress += 0.1f / 2.6f
+                nextTelegraphProgress += (if (chronoActive) 0.06f else 0.1f) / 2.6f
                 if (nextTelegraphProgress >= 1f) {
                     nextTelegraphActive = false
                     nextTelegraphProgress = 0f
-                    nextTelegraphCooldown = 6.5f
+                    val baseCd = if (behavior == EnemyBehavior.SWIFT) 5.2f else 6.5f
+                    nextTelegraphCooldown = baseCd * nextPhase.telegraphCooldownScale
                     if (combat.enemy.bossModifier == BossModifier.FRENZIED && newHp > 0.0) {
-                        val frenzyHeal = combat.enemy.maxHp * 0.06
-                        newHp = (newHp + frenzyHeal).coerceAtMost(combat.enemy.maxHp)
-                        nextFloating = nextFloating.takeLast(6) + FloatingDamage(
-                            id = damageIdGen.getAndIncrement(),
-                            amount = 0.0,
-                            isCrit = false,
-                            offsetXFraction = 0.45f,
-                            offsetYFraction = 0.25f,
-                            createdAtMs = now,
-                            customLabel = vmString(R.string.boss_frenzy_heal_callout, fallback = "FRENESIA! +6% HP")
-                        )
+                        if (aegisActive) {
+                            nextFloating = nextFloating.takeLast(6) + FloatingDamage(
+                                id = damageIdGen.getAndIncrement(),
+                                amount = 0.0,
+                                isCrit = false,
+                                offsetXFraction = 0.45f,
+                                offsetYFraction = 0.25f,
+                                createdAtMs = now,
+                                customLabel = vmString(R.string.skill_aegis_block_callout, fallback = "BLOCCATO!")
+                            )
+                        } else {
+                            val frenzyHeal = combat.enemy.maxHp * 0.06
+                            newHp = (newHp + frenzyHeal).coerceAtMost(combat.enemy.maxHp)
+                            nextFloating = nextFloating.takeLast(6) + FloatingDamage(
+                                id = damageIdGen.getAndIncrement(),
+                                amount = 0.0,
+                                isCrit = false,
+                                offsetXFraction = 0.45f,
+                                offsetYFraction = 0.25f,
+                                createdAtMs = now,
+                                customLabel = vmString(R.string.boss_frenzy_heal_callout, fallback = "FRENESIA! +6% HP")
+                            )
+                        }
                     }
                 }
             } else {
-                nextTelegraphCooldown -= 0.1f
+                nextTelegraphCooldown -= (if (chronoActive) 0.06f else 0.1f)
                 if (nextTelegraphCooldown <= 0f) {
                     nextTelegraphActive = true
                     nextTelegraphProgress = 0f
@@ -879,6 +976,9 @@ class RpgViewModel(
                     comboCount = nextComboCount,
                     bossShieldRemainingSec = nextShieldSec,
                     bossShieldCooldownSec = nextShieldCooldown,
+                    bossPhase = nextPhase,
+                    phaseBanner = nextPhaseBanner,
+                    phaseBannerUntilMs = nextPhaseBannerUntil,
                     dailyGoldEventRemainingSec = dailyRemSec,
                     dailyGoldEventAvailableToday = dailyAvailable
                 )
@@ -889,6 +989,7 @@ class RpgViewModel(
             hasPendingCloudChanges = true
             persistLocalSnapshot(markDirty = true)
             val farmEnemy = RpgGameCatalog.enemyForStage(safeFarmStage, profile.prestigeCount)
+            val farmBehavior = EnemyBehavior.forEncounter(safeFarmStage, isBoss = false, bossModifier = BossModifier.NONE)
             _combatState.value = combat.copy(
                 enemy = farmEnemy,
                 currentHp = farmEnemy.maxHp,
@@ -901,6 +1002,10 @@ class RpgViewModel(
                 bossTelegraphActive = false,
                 bossTelegraphProgress = 0f,
                 bossTelegraphCooldownSec = 6f,
+                enemyBehavior = farmBehavior,
+                bossPhase = BossPhase.PHASE_1,
+                phaseBanner = null,
+                phaseBannerUntilMs = 0L,
                 comboCount = nextComboCount,
                 floatingDamages = nextFloating,
                 skillRemainingSec = updatedDurations,
@@ -920,6 +1025,9 @@ class RpgViewModel(
                 bossTelegraphActive = nextTelegraphActive,
                 bossTelegraphProgress = nextTelegraphProgress,
                 bossTelegraphCooldownSec = nextTelegraphCooldown,
+                bossPhase = nextPhase,
+                phaseBanner = nextPhaseBanner,
+                phaseBannerUntilMs = nextPhaseBannerUntil,
                 comboCount = nextComboCount,
                 floatingDamages = nextFloating,
                 skillRemainingSec = updatedDurations,
@@ -939,7 +1047,9 @@ class RpgViewModel(
         val goldRainActive = (combat.skillRemainingSec[ActiveSkill.GOLD_RAIN] ?: 0f) > 0f
         val dailyGoldActive = combat.dailyGoldEventRemainingSec > 0L
         val skillGoldScale = (if (goldRainActive) 2.5 else 1.0) * (if (dailyGoldActive) 2.0 else 1.0)
-        val goldDrop = SafeMath.sanitize(combat.enemy.goldReward * stats.goldMultiplier * skillGoldScale, min = 1.0)
+        val bossGoldMult = if (combat.enemy.isBoss) 1.0 + stats.bossGoldBonusFraction else 1.0
+        val behaviorGoldMult = combat.enemyBehavior.goldMultiplier
+        val goldDrop = SafeMath.sanitize(combat.enemy.goldReward * stats.goldMultiplier * skillGoldScale * bossGoldMult * behaviorGoldMult, min = 1.0)
 
         val gemDrop = if (combat.enemy.isBoss) 8L + combat.enemy.bossModifier.bonusGems else 0L
         val nextStage = if (combat.isFarmingMode) profile.stage else profile.stage + 1L
@@ -972,9 +1082,18 @@ class RpgViewModel(
         checkAndFinishTutorialIfReady()
 
         val nextEnemy = RpgGameCatalog.enemyForStage(nextStage, updatedProfile.prestigeCount)
-        val nextTimer = if (nextEnemy.isBoss) nextEnemy.bossModifier.timerSeconds else 30f
-        val nextShield = if (nextEnemy.isBoss) nextEnemy.bossModifier.shieldDurationSec else 0f
-        val nextShieldCd = if (nextEnemy.isBoss && nextEnemy.bossModifier == BossModifier.SHIELDED) 11f else 0f
+        val nextBehavior = EnemyBehavior.forEncounter(nextStage, nextEnemy.isBoss, nextEnemy.bossModifier)
+        val nextTimer = if (nextEnemy.isBoss) nextEnemy.bossModifier.timerSeconds + stats.extraBossTimerSec else 30f
+        val nextShield = when {
+            nextEnemy.isBoss -> nextEnemy.bossModifier.shieldDurationSec
+            nextBehavior == EnemyBehavior.SHIELDED -> nextBehavior.normalShieldDurationSec
+            else -> 0f
+        }
+        val nextShieldCd = when {
+            nextEnemy.isBoss && nextEnemy.bossModifier == BossModifier.SHIELDED -> 11f
+            !nextEnemy.isBoss && nextBehavior == EnemyBehavior.SHIELDED -> 14f
+            else -> 0f
+        }
 
         _combatState.value = combat.copy(
             enemy = nextEnemy,
@@ -983,6 +1102,10 @@ class RpgViewModel(
             bossTimerMaxSec = nextTimer,
             bossShieldRemainingSec = nextShield,
             bossShieldCooldownSec = nextShieldCd,
+            enemyBehavior = nextBehavior,
+            bossPhase = BossPhase.PHASE_1,
+            phaseBanner = null,
+            phaseBannerUntilMs = 0L,
             isFarmingMode = combat.isFarmingMode,
             enemySlainToken = combat.enemySlainToken + 1L,
             heavyHitToken = if (combat.enemy.isBoss) combat.heavyHitToken + 1L else combat.heavyHitToken,
@@ -1063,6 +1186,7 @@ class RpgViewModel(
             return
         }
 
+        val aegisActive = (combat.skillRemainingSec[ActiveSkill.AEGIS_WARD] ?: 0f) > 0f
         val furyActive = (combat.skillRemainingSec[ActiveSkill.CRIMSON_FURY] ?: 0f) > 0f
         val effectiveCrit = (stats.critChancePct + if (furyActive) 35.0 else 0.0).coerceAtMost(95.0)
         val isCounter = isSwipe && combat.enemy.isBoss && combat.bossTelegraphActive
@@ -1075,15 +1199,28 @@ class RpgViewModel(
         }
         val nextCombo = (combat.comboCount + if (isSwipe) 2 else 1).coerceAtMost(30)
         val comboMult = 1.0 + (nextCombo.coerceAtMost(24) * 0.05)
-        // Armored bosses reduce non-crit, non-counter strike damage; crits & swipe counters pierce armor cleanly
-        val armorMult = if (combat.enemy.isBoss && !isCrit && !isCounter) {
-            (1.0 - combat.enemy.bossModifier.armorDamageReductionFraction).coerceIn(0.25, 1.0)
+        // Armored enemies/bosses reduce non-crit, non-counter strike damage; crits & swipe counters pierce cleanly
+        val rawArmor = when {
+            combat.enemy.isBoss -> (combat.enemy.bossModifier.armorDamageReductionFraction + combat.bossPhase.extraArmorFraction).coerceAtMost(0.60)
+            combat.enemyBehavior == EnemyBehavior.ARMORED -> combat.enemyBehavior.armorReductionFraction
+            else -> 0.0
+        }
+        val effectiveArmor = if (aegisActive) rawArmor * 0.5 else rawArmor
+        val armorMult = if (!isCrit && !isCounter) {
+            (1.0 - effectiveArmor).coerceIn(0.25, 1.0)
         } else {
             1.0
         }
+        val hpFrac = (combat.currentHp / combat.enemy.maxHp.coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
+        val executeScale = if (hpFrac < 0.35) 1.0 + stats.executeDamageBonusFraction else 1.0
+        val critMultApplied = if (isCrit) {
+            val phaseBonus = if (combat.enemy.isBoss) combat.bossPhase.critDamageTakenMultiplier else 1.0
+            val cursedBonus = if (combat.enemyBehavior == EnemyBehavior.CURSED && isCounter) combat.enemyBehavior.cursedCritBonusAdditive else 0.0
+            (stats.critMultiplier + cursedBonus) * phaseBonus
+        } else 1.0
 
         val damage = SafeMath.sanitize(
-            stats.tapDamage * bossScale * swipeScale * comboMult * armorMult * (if (isCrit) stats.critMultiplier else 1.0),
+            stats.tapDamage * bossScale * swipeScale * comboMult * armorMult * executeScale * critMultApplied,
             min = 1.0
         )
 
@@ -1153,9 +1290,17 @@ class RpgViewModel(
         if (cooldown > 0f) return
 
         val profile = _workingProfile.value ?: return
+        if (!SkillLoadoutRules.isUnlocked(skill.name, profile.maxStage, profile.prestigeCount)) return
         val stats = RpgGameCatalog.computeStats(profile, _equipment.value, currentWeeklyEventType())
 
         val nextCooldowns = combat.skillCooldownSec.toMutableMap().apply {
+            if (skill == ActiveSkill.RALLY_HYMN) {
+                for (entry in entries.toList()) {
+                    if (entry.key != ActiveSkill.RALLY_HYMN) {
+                        this[entry.key] = (entry.value - 3f).coerceAtLeast(0f)
+                    }
+                }
+            }
             this[skill] = (skill.cooldownSec * stats.skillCooldownScale).toFloat().coerceAtLeast(2f)
         }
         val nextDurations = combat.skillRemainingSec.toMutableMap().apply {
@@ -1166,43 +1311,140 @@ class RpgViewModel(
         _workingProfile.value = updatedProfileWithSkill
         hasPendingCloudChanges = true
 
-        if (skill == ActiveSkill.SOLAR_SLASH) {
-            val isShielded = combat.enemy.isBoss && combat.bossShieldRemainingSec > 0f
-            val burstDamage = if (isShielded) 0.0 else SafeMath.sanitize(
-                stats.tapDamage * stats.solarSlashMultiplier * if (combat.enemy.isBoss) stats.bossDamageMultiplier else 1.0,
-                min = 15.0
-            )
-            val popup = FloatingDamage(
-                id = damageIdGen.getAndIncrement(),
-                amount = burstDamage,
-                isCrit = true,
-                offsetXFraction = 0.5f,
-                offsetYFraction = 0.25f,
-                createdAtMs = System.currentTimeMillis(),
-                customLabel = if (isShielded) vmString(R.string.combat_shield_bang, fallback = "SCUDO!") else null
-            )
-            val newHp = combat.currentHp - burstDamage
-            _feedbackEvents.tryEmit(FeedbackEvent(SfxType.CRIT_HIT, haptic = true, heavyHaptic = true, hitStop = true))
-            val updatedCombat = combat.copy(
-                currentHp = newHp,
-                hitPulseToken = combat.hitPulseToken + 1L,
-                heavyHitToken = combat.heavyHitToken + 1L,
-                floatingDamages = combat.floatingDamages.takeLast(6) + popup,
-                skillCooldownSec = nextCooldowns,
-                skillRemainingSec = nextDurations
-            )
-            if (newHp <= 0.0) {
-                handleEnemyDefeated(updatedProfileWithSkill, stats, updatedCombat)
-            } else {
-                _combatState.value = updatedCombat
+        when (skill) {
+            ActiveSkill.SOLAR_SLASH -> {
+                val isShielded = combat.bossShieldRemainingSec > 0f
+                val burstDamage = if (isShielded) 0.0 else SafeMath.sanitize(
+                    stats.tapDamage * stats.solarSlashMultiplier * if (combat.enemy.isBoss) stats.bossDamageMultiplier else 1.0,
+                    min = 15.0
+                )
+                val popup = FloatingDamage(
+                    id = damageIdGen.getAndIncrement(),
+                    amount = burstDamage,
+                    isCrit = true,
+                    offsetXFraction = 0.5f,
+                    offsetYFraction = 0.25f,
+                    createdAtMs = System.currentTimeMillis(),
+                    customLabel = if (isShielded) vmString(R.string.combat_shield_bang, fallback = "SCUDO!") else null
+                )
+                val newHp = combat.currentHp - burstDamage
+                _feedbackEvents.tryEmit(FeedbackEvent(SfxType.CRIT_HIT, haptic = true, heavyHaptic = true, hitStop = true))
+                val updatedCombat = combat.copy(
+                    currentHp = newHp,
+                    hitPulseToken = combat.hitPulseToken + 1L,
+                    heavyHitToken = combat.heavyHitToken + 1L,
+                    floatingDamages = combat.floatingDamages.takeLast(6) + popup,
+                    skillCooldownSec = nextCooldowns,
+                    skillRemainingSec = nextDurations
+                )
+                if (newHp <= 0.0) {
+                    handleEnemyDefeated(updatedProfileWithSkill, stats, updatedCombat)
+                } else {
+                    _combatState.value = updatedCombat
+                }
             }
-        } else {
-            _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE, haptic = true))
-            _combatState.value = combat.copy(
-                skillCooldownSec = nextCooldowns,
-                skillRemainingSec = nextDurations
-            )
+            ActiveSkill.SOUL_EXECUTE -> {
+                val crackedShield = (combat.bossShieldRemainingSec - 1.2f).coerceAtLeast(0f)
+                val hpFrac = (combat.currentHp / combat.enemy.maxHp.coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
+                val mult = SkillLoadoutRules.executeMultiplier(hpFrac, isPvp = false, extraExecuteBonus = stats.executeDamageBonusFraction)
+                val burstDamage = SafeMath.sanitize(
+                    stats.tapDamage * mult * if (combat.enemy.isBoss) stats.bossDamageMultiplier else 1.0,
+                    min = 15.0
+                )
+                val label = if (hpFrac < 0.35) {
+                    vmString(R.string.skill_execute_callout, RpgGameCatalog.formatCompactNumber(burstDamage), fallback = "ESECUZIONE!")
+                } else null
+                val popup = FloatingDamage(
+                    id = damageIdGen.getAndIncrement(),
+                    amount = burstDamage,
+                    isCrit = true,
+                    offsetXFraction = 0.5f,
+                    offsetYFraction = 0.22f,
+                    createdAtMs = System.currentTimeMillis(),
+                    customLabel = label
+                )
+                val newHp = combat.currentHp - burstDamage
+                _feedbackEvents.tryEmit(FeedbackEvent(SfxType.CRIT_HIT, haptic = true, heavyHaptic = true, hitStop = true))
+                val updatedCombat = combat.copy(
+                    currentHp = newHp,
+                    bossShieldRemainingSec = crackedShield,
+                    hitPulseToken = combat.hitPulseToken + 1L,
+                    heavyHitToken = combat.heavyHitToken + 1L,
+                    floatingDamages = combat.floatingDamages.takeLast(6) + popup,
+                    skillCooldownSec = nextCooldowns,
+                    skillRemainingSec = nextDurations
+                )
+                if (newHp <= 0.0) {
+                    handleEnemyDefeated(updatedProfileWithSkill, stats, updatedCombat)
+                } else {
+                    _combatState.value = updatedCombat
+                }
+            }
+            else -> {
+                _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE, haptic = true))
+                _combatState.value = combat.copy(
+                    skillCooldownSec = nextCooldowns,
+                    skillRemainingSec = nextDurations
+                )
+            }
         }
+    }
+
+    fun equipSkillInSlot(slotIndex: Int, skill: ActiveSkill) {
+        val profile = _workingProfile.value ?: return
+        if (!SkillLoadoutRules.isUnlocked(skill.name, profile.maxStage, profile.prestigeCount)) return
+        val nextLoadout = SkillLoadoutRules.equipInSlot(
+            current = profile.equippedSkills,
+            slotIndex = slotIndex,
+            skillId = skill.name,
+            maxStage = profile.maxStage,
+            prestigeCount = profile.prestigeCount
+        )
+        _workingProfile.value = profile.copy(
+            equippedSkills = nextLoadout,
+            lastActiveEpochMs = System.currentTimeMillis()
+        )
+        hasPendingCloudChanges = true
+        persistLocalSnapshot(markDirty = true)
+        _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE, haptic = true))
+    }
+
+    fun setCompanionRow(companionId: String, row: CompanionRow) {
+        val profile = _workingProfile.value ?: return
+        if ((profile.companions[companionId] ?: 0L) <= 0L) return
+        val nextFormation = profile.companionFormation.toMutableMap().apply {
+            this[companionId] = row.name
+        }
+        _workingProfile.value = profile.copy(
+            companionFormation = nextFormation,
+            lastActiveEpochMs = System.currentTimeMillis()
+        )
+        hasPendingCloudChanges = true
+        persistLocalSnapshot(markDirty = true)
+        _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE, haptic = true))
+    }
+
+    fun chooseAscensionBlessing(blessingId: String) {
+        val profile = _workingProfile.value ?: return
+        val def = BlessingCatalog.findById(blessingId) ?: return
+        if (blessingId !in profile.pendingBlessingDraft) return
+        val currentRank = profile.blessingRanks[blessingId] ?: 0L
+        if (currentRank >= def.maxRank) return
+        val nextRanks = profile.blessingRanks.toMutableMap().apply {
+            this[blessingId] = (currentRank + 1L).coerceAtMost(def.maxRank)
+        }
+        _workingProfile.value = profile.copy(
+            blessingRanks = nextRanks,
+            pendingBlessingDraft = emptyList(),
+            lastActiveEpochMs = System.currentTimeMillis()
+        )
+        hasPendingCloudChanges = true
+        persistLocalSnapshot(markDirty = true)
+        _feedbackEvents.tryEmit(FeedbackEvent(SfxType.ASCENSION, haptic = true))
+        val name = vmString(def.nameRes, fallback = def.id)
+        _toastEvents.tryEmit(
+            vmString(R.string.toast_blessing_chosen, name, currentRank + 1L, def.maxRank, fallback = "$name Lv.${currentRank + 1}/${def.maxRank}")
+        )
     }
 
     fun challengeNextStageBoss() {
@@ -2018,6 +2260,11 @@ class RpgViewModel(
         val stats = RpgGameCatalog.computeStats(profile, _equipment.value, currentWeeklyEventType())
         if (stats.prestigeShardsEarned <= 0.0) return
 
+        val nextPrestige = profile.prestigeCount + 1L
+        val draftOptions = BlessingCatalog.rollDraftOptions(
+            currentRanks = profile.blessingRanks,
+            seed = SkillLoadoutRules.stableDraftSeed(profile.userId, nextPrestige, profile.maxStage)
+        )
         val updatedProfile = withMissionUpdate(
             profile.copy(
                 stage = 1L,
@@ -2027,7 +2274,8 @@ class RpgViewModel(
                 goldBonusLevel = 0L,
                 companions = mapOf("kaelen" to 1L),
                 astralShards = SafeMath.sanitize(profile.astralShards + stats.prestigeShardsEarned),
-                prestigeCount = profile.prestigeCount + 1L,
+                prestigeCount = nextPrestige,
+                pendingBlessingDraft = draftOptions,
                 lastActiveEpochMs = System.currentTimeMillis()
             ),
             MissionMetric.ASCEND,
@@ -2292,13 +2540,16 @@ class RpgViewModel(
         val updatedDurations = battle.skillRemainingSec.mapValues { (_, v) -> (v - 0.1f).coerceAtLeast(0f) }
         val updatedCooldowns = battle.skillCooldownSec.mapValues { (_, v) -> (v - 0.1f).coerceAtLeast(0f) }
         val nextShield = (battle.playerShieldRemainingSec - 0.1f).coerceAtLeast(0f)
+        val nextSlow = (battle.enemySlowRemainingSec - 0.1f).coerceAtLeast(0f)
 
         val furyActive = (updatedDurations[ActiveSkill.CRIMSON_FURY] ?: 0f) > 0f
-        val playerAutoDmg = SafeMath.sanitize(stats.partyDps * 0.1 * (if (furyActive) 2.0 else 1.0))
+        val rallyActive = (updatedDurations[ActiveSkill.RALLY_HYMN] ?: 0f) > 0f
+        val playerAutoDmg = SafeMath.sanitize(stats.partyDps * 0.1 * (if (furyActive) 2.0 else 1.0) * (if (rallyActive) 1.55 else 1.0))
         val newOppHp = (battle.opponentHp - playerAutoDmg).coerceAtLeast(0.0)
 
-        var ghostDmgThisTick = SafeMath.sanitize(opponent.dps * 0.1)
-        var nextGhostCd = battle.ghostSkillCooldownSec - 0.1f
+        val slowMult = if (nextSlow > 0f) 0.55 else 1.0
+        var ghostDmgThisTick = SafeMath.sanitize(opponent.dps * 0.1 * slowMult)
+        var nextGhostCd = battle.ghostSkillCooldownSec - (if (nextSlow > 0f) 0.055f else 0.1f)
         var nextTelegraph = battle.ghostTelegraphActive
         var floating = battle.floatingDamages.filter { now - it.createdAtMs < 850L }
 
@@ -2356,6 +2607,7 @@ class RpgViewModel(
                 ghostSkillCooldownSec = nextGhostCd,
                 ghostTelegraphActive = nextTelegraph,
                 playerShieldRemainingSec = nextShield,
+                enemySlowRemainingSec = nextSlow,
                 floatingDamages = floating,
                 skillRemainingSec = updatedDurations,
                 skillCooldownSec = updatedCooldowns
@@ -2423,6 +2675,7 @@ class RpgViewModel(
         if (!battle.isActive || battle.opponent == null) return
         if ((battle.skillCooldownSec[skill] ?: 0f) > 0f) return
         val profile = _workingProfile.value ?: return
+        if (!SkillLoadoutRules.isUnlocked(skill.name, profile.maxStage, profile.prestigeCount)) return
         val stats = RpgGameCatalog.computeStats(profile, _equipment.value, currentWeeklyEventType())
 
         _workingProfile.value = withMissionUpdate(profile, MissionMetric.USE_SKILLS, delta = 1.0)
@@ -2463,10 +2716,61 @@ class RpgViewModel(
                 _pvpBattleState.value = battle.copy(skillCooldownSec = nextCd, skillRemainingSec = nextDur)
             }
             ActiveSkill.GOLD_RAIN -> {
-                // Repurposed in PvP as protective Astral Shield (-65% incoming damage for 6s)
                 _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE, haptic = true))
                 _pvpBattleState.value = battle.copy(
                     playerShieldRemainingSec = maxOf(battle.playerShieldRemainingSec, 6.0f),
+                    skillCooldownSec = nextCd,
+                    skillRemainingSec = nextDur
+                )
+            }
+            ActiveSkill.AEGIS_WARD -> {
+                _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE, haptic = true))
+                _pvpBattleState.value = battle.copy(
+                    playerShieldRemainingSec = maxOf(battle.playerShieldRemainingSec, 7.0f),
+                    skillCooldownSec = nextCd,
+                    skillRemainingSec = nextDur
+                )
+            }
+            ActiveSkill.RALLY_HYMN -> {
+                val heal = battle.playerMaxHp * 0.10
+                val nextHp = (battle.playerHp + heal).coerceAtMost(battle.playerMaxHp)
+                _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE, haptic = true))
+                _pvpBattleState.value = battle.copy(
+                    playerHp = nextHp,
+                    skillCooldownSec = nextCd,
+                    skillRemainingSec = nextDur
+                )
+            }
+            ActiveSkill.SOUL_EXECUTE -> {
+                val hpFrac = (battle.opponentHp / battle.opponentMaxHp.coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
+                val mult = SkillLoadoutRules.executeMultiplier(hpFrac, isPvp = true, extraExecuteBonus = stats.executeDamageBonusFraction)
+                val burst = SafeMath.sanitize(stats.tapDamage * mult, min = 20.0)
+                val newOppHp = (battle.opponentHp - burst).coerceAtLeast(0.0)
+                val popup = FloatingDamage(
+                    id = damageIdGen.getAndIncrement(),
+                    amount = burst,
+                    isCrit = true,
+                    offsetXFraction = 0.5f,
+                    offsetYFraction = 0.22f,
+                    createdAtMs = System.currentTimeMillis(),
+                    customLabel = if (hpFrac < 0.35) vmString(R.string.skill_execute_callout, RpgGameCatalog.formatCompactNumber(burst), fallback = "ESECUZIONE!") else null
+                )
+                _feedbackEvents.tryEmit(FeedbackEvent(SfxType.CRIT_HIT, haptic = true, heavyHaptic = true, hitStop = true))
+                val updated = battle.copy(
+                    opponentHp = newOppHp,
+                    hitPulseToken = battle.hitPulseToken + 1L,
+                    heavyHitToken = battle.heavyHitToken + 1L,
+                    floatingDamages = battle.floatingDamages.takeLast(6) + popup,
+                    skillCooldownSec = nextCd,
+                    skillRemainingSec = nextDur
+                )
+                if (newOppHp <= 0.0) finishPvpBattle(updated, victory = true, reason = vmString(R.string.pvp_reason_ko, fallback = "KO dell'avversario!"))
+                else _pvpBattleState.value = updated
+            }
+            ActiveSkill.CHRONO_FROST -> {
+                _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE, haptic = true))
+                _pvpBattleState.value = battle.copy(
+                    enemySlowRemainingSec = maxOf(battle.enemySlowRemainingSec, 7.0f),
                     skillCooldownSec = nextCd,
                     skillRemainingSec = nextDur
                 )
@@ -2681,6 +2985,128 @@ class RpgViewModel(
                 _syncStatus.value = SyncStatus.OFFLINE
             }
         }
+    }
+
+    fun claimLoginReward() {
+        val profile = _workingProfile.value ?: return
+        val todayKey = LoginCalendarCatalog.todayDateKey()
+        if (profile.lastLoginDateKey == todayKey) {
+            _toastEvents.tryEmit(vmString(R.string.toast_login_already_claimed, fallback = "Hai già riscosso il premio di oggi!"))
+            return
+        }
+        val nextStreak = if (profile.lastLoginDateKey.isNotBlank()) {
+            profile.loginStreakCount + 1L
+        } else {
+            1L
+        }
+        val dayIndex = ((nextStreak - 1L) % 7L).toInt() + 1
+        val reward = LoginCalendarCatalog.rewards.firstOrNull { it.dayIndex == dayIndex } ?: LoginCalendarCatalog.rewards.first()
+
+        val nextGems = profile.gems + reward.gems
+        val nextShards = SafeMath.sanitize(profile.astralShards + reward.astralShards)
+        val nextGold = SafeMath.sanitize(profile.gold + reward.gold)
+        val newLore = LoreCatalog.checkUnlocks(profile.maxStage, profile.prestigeCount, profile.unlockedLoreIds)
+
+        _workingProfile.value = profile.copy(
+            gems = nextGems,
+            astralShards = nextShards,
+            gold = nextGold,
+            lastLoginDateKey = todayKey,
+            loginStreakCount = nextStreak,
+            lastClaimedLoginDay = dayIndex.toLong(),
+            unlockedLoreIds = newLore,
+            lastActiveEpochMs = System.currentTimeMillis()
+        )
+        if (reward.rewardRarity != null) {
+            val rolled = RpgGameCatalog.rollEquipment(
+                userId = currentUserId,
+                maxStage = profile.maxStage,
+                mythicForge = false,
+                useEnglish = isEnglishUi()
+            ).copy(id = "login_${UUID.randomUUID()}", rarity = reward.rewardRarity.name)
+            _equipment.value = listOf(rolled) + _equipment.value
+        }
+        persistLocalSnapshot(markDirty = true)
+        _toastEvents.tryEmit(vmString(R.string.toast_login_claimed, fallback = "Premio del Giorno riscosso con successo!"))
+    }
+
+    fun fuseEquipmentItems(itemIds: List<String>) {
+        if (itemIds.size != 3) return
+        val items = _equipment.value
+        val targets = items.filter { it.id in itemIds && !it.equipped }
+        if (targets.size != 3) return
+        val firstRarity = targets[0].rarity
+        if (targets.any { it.rarity != firstRarity }) return
+        val rarityEnum = Rarity.fromRaw(firstRarity)
+        if (rarityEnum == Rarity.LEGENDARY) return
+
+        val nextRarity = when (rarityEnum) {
+            Rarity.COMMON -> Rarity.RARE
+            Rarity.RARE -> Rarity.EPIC
+            Rarity.EPIC -> Rarity.LEGENDARY
+            Rarity.LEGENDARY -> Rarity.LEGENDARY
+        }
+
+        val profile = _workingProfile.value ?: return
+        val fused = RpgGameCatalog.rollEquipment(
+            userId = currentUserId,
+            maxStage = profile.maxStage,
+            mythicForge = false,
+            useEnglish = isEnglishUi()
+        ).copy(
+            id = "fused_${UUID.randomUUID()}",
+            rarity = nextRarity.name,
+            equipped = false
+        )
+
+        val remaining = items.filterNot { it.id in itemIds }
+        _equipment.value = listOf(fused) + remaining
+        persistLocalSnapshot(markDirty = true)
+        _toastEvents.tryEmit(vmString(R.string.toast_fusion_success, fallback = "Fusione riuscita! Ottenuto oggetto superiore."))
+    }
+
+    fun challengeEndlessTowerFloor(floor: Long) {
+        val profile = _workingProfile.value ?: return
+        if (profile.endlessTowerFloor >= floor) {
+            _toastEvents.tryEmit(vmString(R.string.toast_tower_already_cleared, fallback = "Piano già completato!"))
+            return
+        }
+        val goldReward = EndlessTowerCatalog.floorGoldReward(floor)
+        val gemReward = EndlessTowerCatalog.floorGemReward(floor)
+        val shardReward = EndlessTowerCatalog.floorShardReward(floor)
+
+        val nextGold = SafeMath.sanitize(profile.gold + goldReward)
+        val nextGems = profile.gems + gemReward
+        val nextShards = SafeMath.sanitize(profile.astralShards + shardReward)
+        val newUnlockedLore = LoreCatalog.checkUnlocks(profile.maxStage, profile.prestigeCount, profile.unlockedLoreIds)
+
+        _workingProfile.value = profile.copy(
+            gold = nextGold,
+            gems = nextGems,
+            astralShards = nextShards,
+            endlessTowerFloor = floor,
+            unlockedLoreIds = newUnlockedLore,
+            lastActiveEpochMs = System.currentTimeMillis()
+        )
+        persistLocalSnapshot(markDirty = true)
+        _toastEvents.tryEmit(vmString(R.string.toast_tower_victory, fallback = "Vittoria nella Torre Infinita!"))
+    }
+
+    fun exportSaveJson(): String? {
+        return localSaveStore.exportSnapshotJson(currentUserId)
+    }
+
+    fun importSaveJson(json: String): Boolean {
+        val success = localSaveStore.importSnapshotJson(json, currentUserId)
+        if (success) {
+            val loaded = localSaveStore.load(currentUserId)
+            if (loaded != null) {
+                _workingProfile.value = loaded.profile
+                _equipment.value = loaded.equipment
+                _toastEvents.tryEmit(vmString(R.string.toast_backup_imported, fallback = "Salvataggio importato con successo!"))
+            }
+        }
+        return success
     }
 
     override fun onCleared() {

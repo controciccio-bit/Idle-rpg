@@ -418,6 +418,14 @@ private fun PrestigeAndMasteriesList(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        if (profile.blessingRanks.isNotEmpty()) {
+            item {
+                ActiveBlessingsSummaryPanel(
+                    ranks = profile.blessingRanks,
+                    modifier = Modifier.widthIn(max = 840.dp)
+                )
+            }
+        }
         // Ascension Card + Ascension Advisor
         item {
             GothicPanel(

@@ -62,19 +62,19 @@
     <!-- Hero Classes -->
     <string name="class_vanguard_name">Avanguardia</string>
     <string name="class_vanguard_title">Cavaliere della Lama Solare</string>
-    <string name="class_vanguard_perk">+20% Danno Tocco e +10% DPS Squadra</string>
+    <string name="class_vanguard_perk" formatted="false">+20% Danno Tocco e +10% DPS Squadra</string>
     <string name="class_arcanist_name">Arcanista</string>
     <string name="class_arcanist_title">Tessitore delle Stelle</string>
-    <string name="class_arcanist_perk">+30% DPS Squadra Astrale</string>
+    <string name="class_arcanist_perk" formatted="false">+30% DPS Squadra Astrale</string>
     <string name="class_berserker_name">Berserker</string>
-    <string name="class_berserker_title">Furia d\'Ossidiana</string>
-    <string name="class_berserker_perk">+35% Danno Tocco e +6% Prob. Critica</string>
+    <string name="class_berserker_title">Furia dOssidiana</string>
+    <string name="class_berserker_perk" formatted="false">+35% Danno Tocco e +6% Prob. Critica</string>
     <string name="class_shadow_name">Ombra</string>
     <string name="class_shadow_title">Cacciatore del Crepuscolo</string>
-    <string name="class_shadow_perk">+8% Prob. Critica e +20% Oro</string>
+    <string name="class_shadow_perk" formatted="false">+8% Prob. Critica e +20% Oro</string>
     <string name="class_paladin_name">Paladino</string>
-    <string name="class_paladin_title">Custode dell\'Alba</string>
-    <string name="class_paladin_perk">+15% DPS, +15% Oro e +15% Tocco</string>
+    <string name="class_paladin_title">Custode dellAlba</string>
+    <string name="class_paladin_perk" formatted="false">+15% DPS, +15% Oro e +15% Tocco</string>
 
     <!-- Equip Slots & Rarities -->
     <string name="slot_weapon">Arma</string>
@@ -90,11 +90,11 @@
     <string name="mod_none_name">Guardiano</string>
     <string name="mod_none_desc">Nessun modificatore speciale</string>
     <string name="mod_armored_name">Corazzato</string>
-    <string name="mod_armored_desc" formatted="false">+80% Vita • danno non-crit -35% • +35% Oro</string>
+    <string name="mod_armored_desc" formatted="false">+45% Vita • danno non-crit -35% • +35% Oro</string>
     <string name="mod_frenzied_name">Frenetico</string>
-    <string name="mod_frenzied_desc" formatted="false">Timer 18s • +6% HP su frenesia • +80% Oro e +5 Gemme</string>
+    <string name="mod_frenzied_desc" formatted="false">Timer 26s • +6% HP su frenesia • +80% Oro e +6 Gemme</string>
     <string name="mod_regenerating_name">Rigenerante</string>
-    <string name="mod_regenerating_desc" formatted="false">Rigenera 3.2% vita/s • +50% Oro</string>
+    <string name="mod_regenerating_desc" formatted="false">Rigenera 1.2% vita/s • +50% Oro</string>
     <string name="mod_shielded_name">Scudato</string>
     <string name="mod_shielded_desc">Scudo 4.5s + ricarica ogni 11s • +60% Oro</string>
 
@@ -839,4 +839,184 @@
     <string name="migration_equip_comp_fmt">Rimborso: +%1$d Gemme • +%2$s Frammenti Astrali</string>
     <string name="migration_equip_power_fmt">Potenza ricalcolata: %1$s → %2$s</string>
     <string name="migration_equip_cta">Capito</string>
+
+    <!-- FASE A: Active Skills (7 skills, 3 equippable slots) -->
+    <string name="skill_aegis_ward_title">Egida Solare</string>
+    <string name="skill_aegis_ward_desc" formatted="false">Blocca frenesia e dimezza rigenerazione/corazza per 8s</string>
+    <string name="skill_rally_hymn_title">Inno di Guerra</string>
+    <string name="skill_rally_hymn_desc" formatted="false">+65% DPS compagni per 10s e -3s ricariche</string>
+    <string name="skill_soul_execute_title">Esecuzione</string>
+    <string name="skill_soul_execute_desc" formatted="false">14x Tocco (28x se HP nemico &lt; 35%) • incrina scudo</string>
+    <string name="skill_chrono_frost_title">Gelo Temporale</string>
+    <string name="skill_chrono_frost_desc" formatted="false">Rallenta timer boss e ricarica scudi del 50% (8s)</string>
+    <string name="skill_pvp_solar_desc">PvP: 12x Danno Tocco immediato</string>
+    <string name="skill_pvp_crimson_desc" formatted="false">PvP: +35% Critico e 2x DPS per 10s</string>
+    <string name="skill_pvp_gold_desc" formatted="false">PvP: Scudo Astrale (-65% ai danni subiti per 6s)</string>
+    <string name="skill_pvp_aegis_desc" formatted="false">PvP: Scudo Egida (-65% ai danni subiti per 7s)</string>
+    <string name="skill_pvp_rally_desc" formatted="false">PvP: +55% DPS compagni (10s) e cura 10% HP</string>
+    <string name="skill_pvp_execute_desc" formatted="false">PvP: 10x Tocco (20x se HP nemico &lt; 35%)</string>
+    <string name="skill_pvp_chrono_desc" formatted="false">PvP: Rallenta DPS e skill nemiche del 45% (7s)</string>
+    <string name="skill_aegis_block_callout">BLOCCATO!</string>
+    <string name="skill_execute_callout">ESECUZIONE! -%1$s</string>
+    <string name="skill_loadout_title">Equipaggia Abilità (3 slot)</string>
+    <string name="skill_loadout_btn_cd">Configura abilità attive</string>
+    <string name="skill_loadout_slot_fmt">Slot %1$d</string>
+    <string name="skill_loadout_unlock_fmt">Sblocco: Stage %1$d o Ascensione 1</string>
+    <string name="skill_loadout_cd_fmt">CD %1$ds</string>
+    <string name="skill_loadout_equipped">EQUIPAGGIATA</string>
+    <string name="skill_loadout_select">USA</string>
+    <string name="skill_loadout_locked">BLOCCATA</string>
+
+    <!-- FASE A: Enemy Behaviors (6) & Boss Phases (3) -->
+    <string name="behavior_normal_name">Standard</string>
+    <string name="behavior_normal_desc">Comportamento classico senza resistenze speciali</string>
+    <string name="behavior_armored_name">Corazzato</string>
+    <string name="behavior_armored_desc" formatted="false">-20% ai danni non critici (i critici perforano)</string>
+    <string name="behavior_swift_name">Rapido</string>
+    <string name="behavior_swift_desc" formatted="false">Attacchi più veloci • +12% Oro</string>
+    <string name="behavior_regenerating_name">Rigenerante</string>
+    <string name="behavior_regenerating_desc" formatted="false">Rigenera 0.8% HP/s • +10% Oro</string>
+    <string name="behavior_shielded_name">Scudato</string>
+    <string name="behavior_shielded_desc" formatted="false">Barriera temporanea periodica • +12% Oro</string>
+    <string name="behavior_cursed_name">Maledetto</string>
+    <string name="behavior_cursed_desc" formatted="false">Subisce +0.25x dai contrattacchi critici • +15% Oro</string>
+    <string name="boss_phase_1_label">Fase I</string>
+    <string name="boss_phase_1_telegraph">Fase I — Guardia saldo</string>
+    <string name="boss_phase_2_label">Fase II</string>
+    <string name="boss_phase_2_telegraph" formatted="false">Fase II — Difesa rinforzata (+10% corazza)</string>
+    <string name="boss_phase_3_label">Fase III</string>
+    <string name="boss_phase_3_telegraph" formatted="false">Fase III — Esposto! (+25% ai danni critici subiti)</string>
+
+    <!-- FASE A: Gear Sets (4) & Item Affixes (6) -->
+    <string name="set_solar_name">Avanguardia Solare</string>
+    <string name="set_solar_2pc" formatted="false">2pz: +12% Danno Tocco</string>
+    <string name="set_solar_4pc" formatted="false">4pz: +20% Danno Boss</string>
+    <string name="set_arcane_name">Eco Arcano</string>
+    <string name="set_arcane_2pc" formatted="false">2pz: +14% DPS Compagni</string>
+    <string name="set_arcane_4pc" formatted="false">4pz: -10% Ricarica Abilità</string>
+    <string name="set_blood_name">Mietitore Cremisi</string>
+    <string name="set_blood_2pc" formatted="false">2pz: +4% Prob. Critica</string>
+    <string name="set_blood_4pc" formatted="false">4pz: +0.35x Danno Critico</string>
+    <string name="set_golden_name">Sentinella Aurea</string>
+    <string name="set_golden_2pc" formatted="false">2pz: +15% Oro</string>
+    <string name="set_golden_4pc" formatted="false">4pz: +10% Boss e +10% Oro</string>
+    <string name="affix_boss_slayer_name">Cacciatore di Boss</string>
+    <string name="affix_boss_slayer_fmt">+%1$.1f%% Danno Boss</string>
+    <string name="affix_execute_edge_name">Filo del Boia</string>
+    <string name="affix_execute_edge_fmt">+%1$.1f%% Danni &lt;35%% HP</string>
+    <string name="affix_crit_overload_name">Sovraccarico Critico</string>
+    <string name="affix_crit_overload_fmt">+%1$.2fx Molt. Critico</string>
+    <string name="affix_haste_cast_name">Celerità</string>
+    <string name="affix_haste_cast_fmt">-%1$.1f%% Ricarica Abilità</string>
+    <string name="affix_gold_siphon_name">Sifone Aureo</string>
+    <string name="affix_gold_siphon_fmt">+%1$.1f%% Oro</string>
+    <string name="affix_squad_command_name">Comando Squadra</string>
+    <string name="affix_squad_command_fmt">+%1$.1f%% DPS Compagni</string>
+    <string name="forge_sets_affixes_odds_title">Probabilità Set &amp; Affissi (dichiarate)</string>
+    <string name="forge_set_odds_line" formatted="false">Set: Comune 0% • Raro 25% • Epico 55% • Leggendario 90%</string>
+    <string name="forge_affix_odds_line" formatted="false">Affissi: Comune 0% • Raro 0% • Epico 45% • Leggendario 100%</string>
+    <string name="forge_affix_weights_line" formatted="false">Pesi: Boss 20% • Crit 20% • Esec. 15% • CD 15% • Oro 15% • DPS 15%</string>
+    <string name="forge_active_sets_title">Set equipaggiati</string>
+    <string name="forge_set_count_fmt">%1$s (%2$d/4)</string>
+
+    <!-- FASE A: Ascension Blessings (12) -->
+    <string name="blessing_cat_offense">Offesa</string>
+    <string name="blessing_cat_squad">Squadra</string>
+    <string name="blessing_cat_economy">Economia</string>
+    <string name="blessing_cat_tactical">Tattica</string>
+    <string name="blessing_sunforged_name">Lama Solarizzata</string>
+    <string name="blessing_sunforged_desc" formatted="false">+8% Danno Tocco per grado (max +24%)</string>
+    <string name="blessing_execute_name">Giuramento del Boia</string>
+    <string name="blessing_execute_desc" formatted="false">+10% danni sotto 35% HP per grado (max +30%)</string>
+    <string name="blessing_insight_name">Sguardo Acuto</string>
+    <string name="blessing_insight_desc" formatted="false">+2% Prob. Critica per grado (max +6%)</string>
+    <string name="blessing_banner_name">Vessillo d\'Avanguardia</string>
+    <string name="blessing_banner_desc" formatted="false">+8% DPS Compagni per grado (max +24%)</string>
+    <string name="blessing_phalanx_name">Falange di Ferro</string>
+    <string name="blessing_phalanx_desc" formatted="false">+6% bonus Prima Fila per grado (max +18%)</string>
+    <string name="blessing_chorus_name">Coro Stellare</string>
+    <string name="blessing_chorus_desc" formatted="false">+6% aura Retrovia per grado (max +18%)</string>
+    <string name="blessing_merchant_name">Favore del Mercante</string>
+    <string name="blessing_merchant_desc" formatted="false">+10% Oro per grado (max +30%)</string>
+    <string name="blessing_prospector_name">Fortuna del Cercatore</string>
+    <string name="blessing_prospector_desc" formatted="false">+5% Oro Boss per grado (max +15%)</string>
+    <string name="blessing_tithe_name">Decima Astrale</string>
+    <string name="blessing_tithe_desc" formatted="false">+4% Frammenti Ascensione per grado (max +12%)</string>
+    <string name="blessing_titan_name">Spezzatitani</string>
+    <string name="blessing_titan_desc" formatted="false">+8% Danno Boss per grado (max +24%)</string>
+    <string name="blessing_chrono_name">Impulso Crono</string>
+    <string name="blessing_chrono_desc" formatted="false">-3% Ricarica Abilità per grado (max -9%)</string>
+    <string name="blessing_aegis_name">Grazia dell\'Egida</string>
+    <string name="blessing_aegis_desc">+1.5s Timer Boss per grado (max +4.5s)</string>
+    <string name="blessing_draft_title">Scegli una Benedizione</string>
+    <string name="blessing_draft_subtitle">Scegli 1 benedizione tra 3 (tetto max 3 gradi ciascuna).</string>
+    <string name="blessing_rank_fmt">Grado %1$d/%2$d</string>
+    <string name="blessing_active_title">Benedizioni attive</string>
+    <string name="toast_blessing_chosen">Benedizione: %1$s (%2$d/%3$d)</string>
+
+    <!-- FASE A: Companion Formation & Pair Synergies -->
+    <string name="formation_title">Formazione &amp; Sinergie</string>
+    <string name="formation_front">Prima Fila</string>
+    <string name="formation_back">Retrovia</string>
+    <string name="formation_front_hint" formatted="false">Prima Fila: +12% DPS proprio, +4% Danno Boss/alleato (max 3)</string>
+    <string name="formation_back_hint" formatted="false">Retrovia: +6% Oro, +0.08x Crit, -3% CD/alleato (max 3)</string>
+    <string name="formation_synergies_title">Sinergie di Coppia</string>
+    <string name="synergy_wall_blade_name">Muro e Lama</string>
+    <string name="synergy_wall_blade_desc" formatted="false">Kaelen + Vorn: +8% Danno Boss</string>
+    <string name="synergy_starlight_name">Alba Stellare</string>
+    <string name="synergy_starlight_desc" formatted="false">Lyra + Aurelius: +10% DPS Compagni</string>
+    <string name="synergy_twilight_name">Duello del Crepuscolo</string>
+    <string name="synergy_twilight_desc" formatted="false">Sera + Kaelen: +3% Prob. Critica</string>
+    <string name="synergy_bastion_name">Bastione Solare</string>
+    <string name="synergy_bastion_desc">Vorn + Aurelius: +2.0s Timer Boss</string>
+    <string name="synergy_arcane_assassin_name">Lama Arcana</string>
+    <string name="synergy_arcane_assassin_desc" formatted="false">Lyra + Sera: -5% Ricarica Abilità</string>
+
+    <!-- FASE B: Retention (Login, Fusion, Tower, Lore) -->
+    <string name="login_calendar_title">Calendario Accessi</string>
+    <string name="login_streak_fmt" formatted="false">Serie attiva: %1$d giorni</string>
+    <string name="login_day_header_fmt" formatted="false">Giorno %1$d</string>
+    <string name="login_claim_btn">Riscatta</string>
+    <string name="login_day_1">Giorno 1: 25 Gemme</string>
+    <string name="login_day_2">Giorno 2: 15 Frammenti Astrali</string>
+    <string name="login_day_3">Giorno 3: 40 Gemme</string>
+    <string name="login_day_4">Giorno 4: Equip. Raro &amp; Frammenti</string>
+    <string name="login_day_5">Giorno 5: 60 Gemme</string>
+    <string name="login_day_6">Giorno 6: Equip. Epico &amp; Shards</string>
+    <string name="login_day_7">Giorno 7: Equip. Leggendario &amp; Gemme</string>
+    <string name="forge_fusion_title">Fusione Reliquie</string>
+    <string name="forge_fusion_subtitle">Unisci 3 oggetti della stessa rarità per ottenerne uno superiore.</string>
+    <string name="forge_fusion_action">Fondi Oggetti</string>
+    <string name="tower_title">Torre Infinita</string>
+    <string name="tower_highest_fmt" formatted="false">Massimo piano completato: %1$d</string>
+    <string name="tower_floor_header_fmt" formatted="false">Piano %1$d</string>
+    <string name="tower_challenge_btn">Affronta Piano</string>
+    <string name="lore_codex_title">Codex di Aethelgard</string>
+    <string name="lore_unlock_req_fmt" formatted="false">Sblocca a Stage %1$d</string>
+    <string name="lore_awakening_title">Il Risveglio</string>
+    <string name="lore_awakening_body">Nel crepuscolo di Aethelgard, la lama del viandante si accese per la prima volta contro le tenebre.</string>
+    <string name="lore_sun_blade_title">La Lama Solare</string>
+    <string name="lore_sun_blade_body">Forgiata nel nucleo di un sole morente, la lama solare irradia una luce eterna che trafigge le corazze oscure.</string>
+    <string name="lore_astral_rift_title">La Faglia Astrale</string>
+    <string name="lore_astral_rift_body">Il tessuto dello spazio-tempo si lacerò, riversando frammenti astrali capaci di potenziare ogni eroe.</string>
+    <string name="lore_companions_title">I Compagni dArme</string>
+    <string name="lore_companions_body">Kaelen, Lyra, Vorn, Sera e Aurelius unirono i loro destini per difendere il regno.</string>
+    <string name="lore_ascension_title">Grande Ascensione</string>
+    <string name="lore_ascension_body">Trascendere il piano mortale richiede sacrificio e determinazione, ma premia con benedizioni celesti.</string>
+    <string name="lore_titan_fall_title">La Caduta dei Titani</string>
+    <string name="lore_titan_fall_body">Antichi giganti di pietra e tempesta caddero sotto i colpi combinati dei campioni di Aethelgard.</string>
+    <string name="lore_chrono_frost_title">Il Gelo Temporale</string>
+    <string name="lore_chrono_frost_body">Unarte dimenticata capace di rallentare il flusso del tempo per guadagnare secondi preziosi contro i boss.</string>
+    <string name="lore_golden_spire_title">La Guglia Dorata</string>
+    <string name="lore_golden_spire_body">La vetta più alta e misteriosa della torre, dove la ricchezza e la gloria eterna attendono i più audaci.</string>
+    <string name="toast_login_already_claimed">Hai già riscosso il premio di oggi!</string>
+    <string name="toast_login_claimed">Premio del Giorno riscosso con successo!</string>
+    <string name="toast_fusion_success">Fusione riuscita! Ottenuto oggetto superiore.</string>
+    <string name="toast_tower_already_cleared">Piano già completato!</string>
+    <string name="toast_tower_victory">Vittoria nella Torre Infinita!</string>
+    <string name="settings_backup_header">Backup e Ripristino</string>
+    <string name="settings_export_backup">Esporta Salvataggio (Copia JSON)</string>
+    <string name="settings_import_backup">Importa Salvataggio (Incolla JSON)</string>
+    <string name="toast_backup_exported">Salvataggio copiato negli appunti con successo!</string>
+    <string name="toast_backup_imported">Salvataggio importato con successo!</string>
 </resources>

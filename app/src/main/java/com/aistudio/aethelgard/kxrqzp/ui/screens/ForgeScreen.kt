@@ -713,6 +713,8 @@ fun ForgeScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = AmethystEpic
                                 )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                ForgeSetAndAffixOddsPanel()
                             }
                         }
                     }
@@ -727,6 +729,7 @@ fun ForgeScreen(
                         .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    ActiveSetsSummaryPanel(activeSets = data.stats.setAndAffixBonuses.activeSets)
                     Text(
                         text = stringResource(R.string.forge_active_equip_title),
                         style = MaterialTheme.typography.titleLarge,
@@ -1241,6 +1244,7 @@ fun ForgeScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = BurnishedGold
                             )
+                            ItemSetAffixBadges(item = item)
 
                             val isItemMaxLevel = RpgGameCatalog.isItemAtMaxLevel(item)
                             val upgradeQuote = RpgGameCatalog.quoteEquipmentUpgrade(item, profile.gold, buyQuantity.fixedLevels)

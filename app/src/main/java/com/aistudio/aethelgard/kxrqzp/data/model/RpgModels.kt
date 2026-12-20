@@ -139,7 +139,7 @@ enum class BossModifier(
         displayName = "Guardiano",
         description = "Nessun modificatore speciale",
         hpMultiplier = 1.0,
-        timerSeconds = 30f,
+        timerSeconds = 45f,
         goldBonusMultiplier = 1.0,
         bonusGems = 0L,
         regenFractionPerSec = 0.0,
@@ -151,9 +151,9 @@ enum class BossModifier(
     ),
     ARMORED(
         displayName = "Corazzato",
-        description = "+80% Vita • -35% Danno non critico • +35% Oro",
-        hpMultiplier = 1.80,
-        timerSeconds = 30f,
+        description = "+45% Vita • -35% Danno non critico • +35% Oro",
+        hpMultiplier = 1.45,
+        timerSeconds = 45f,
         goldBonusMultiplier = 1.35,
         bonusGems = 3L,
         regenFractionPerSec = 0.0,
@@ -165,9 +165,9 @@ enum class BossModifier(
     ),
     FRENZIED(
         displayName = "Frenetico",
-        description = "Timer 18s • Cura +6% se non parato • +80% Oro",
-        hpMultiplier = 1.15,
-        timerSeconds = 18f,
+        description = "Timer 26s • Cura +6% se non parato • +80% Oro",
+        hpMultiplier = 1.10,
+        timerSeconds = 26f,
         goldBonusMultiplier = 1.80,
         bonusGems = 6L,
         regenFractionPerSec = 0.0,
@@ -179,12 +179,12 @@ enum class BossModifier(
     ),
     REGENERATING(
         displayName = "Rigenerante",
-        description = "Rigenera 3.2% vita/s • +50% Oro",
-        hpMultiplier = 1.15,
-        timerSeconds = 30f,
+        description = "Rigenera 1.2% vita/s • +50% Oro",
+        hpMultiplier = 1.10,
+        timerSeconds = 45f,
         goldBonusMultiplier = 1.50,
         bonusGems = 4L,
-        regenFractionPerSec = 0.032,
+        regenFractionPerSec = 0.012,
         shieldDurationSec = 0f,
         armorDamageReductionFraction = 0.0,
         badgeColorHex = 0xFF10B981,
@@ -194,8 +194,8 @@ enum class BossModifier(
     SHIELDED(
         displayName = "Scudato",
         description = "Immune 4.5s iniziali + ricarica scudo • +60% Oro",
-        hpMultiplier = 1.10,
-        timerSeconds = 32f,
+        hpMultiplier = 1.05,
+        timerSeconds = 45f,
         goldBonusMultiplier = 1.60,
         bonusGems = 5L,
         regenFractionPerSec = 0.0,
@@ -302,6 +302,16 @@ data class PlayerProfile(
     val lastActiveEpochMs: Long = 0L,
     val missionState: MissionState = MissionState(),
     val pvpState: PvpState = PvpState(),
+    val equippedSkills: List<String> = SkillLoadoutRules.DEFAULT_SKILL_IDS,
+    val companionFormation: Map<String, String> = emptyMap(),
+    val blessingRanks: Map<String, Long> = emptyMap(),
+    val pendingBlessingDraft: List<String> = emptyList(),
+    val lastLoginDateKey: String = "",
+    val loginStreakCount: Long = 0L,
+    val lastClaimedLoginDay: Long = 0L,
+    val forgePityCounter: Long = 0L,
+    val endlessTowerFloor: Long = 0L,
+    val unlockedLoreIds: List<String> = emptyList(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -335,8 +345,43 @@ data class PlayerProfile(
                 ?.take(AchievementCatalog.MAX_CLAIMED_CAP)
                 ?: emptyList()
 
+            val rawLore = (data["unlockedLoreIds"] as? List<*>)
+                ?.filterIsInstance<String>()
+                ?.distinct()
+                ?.take(50)
+                ?: emptyList()
+
             val rawMissionMap = data["missionState"] as? Map<String, Any?>
             val rawPvpMap = data["pvpState"] as? Map<String, Any?>
+            val maxStageSafe = SafeMath.toSafeLong(data["maxStage"], default = 1L, min = 1L)
+            val prestigeSafe = SafeMath.toSafeLong(data["prestigeCount"], default = 0L, min = 0L)
+
+            val rawEquippedSkills = (data["equippedSkills"] as? List<*>)
+                ?.filterIsInstance<String>()
+                ?.take(3)
+                ?: SkillLoadoutRules.DEFAULT_SKILL_IDS
+            val normalizedSkills = SkillLoadoutRules.normalize(rawEquippedSkills, maxStageSafe, prestigeSafe)
+
+            val rawFormation = (data["companionFormation"] as? Map<*, *>)?.entries
+                ?.mapNotNull { (k, v) ->
+                    val key = k as? String ?: return@mapNotNull null
+                    val rowStr = v as? String ?: return@mapNotNull null
+                    key to CompanionRow.fromRaw(rowStr, key).name
+                }?.toMap() ?: emptyMap()
+
+            val rawBlessings = (data["blessingRanks"] as? Map<*, *>)?.entries
+                ?.mapNotNull { (k, v) ->
+                    val key = k as? String ?: return@mapNotNull null
+                    val def = BlessingCatalog.findById(key) ?: return@mapNotNull null
+                    key to SafeMath.toSafeLong(v, default = 0L, min = 0L).coerceAtMost(def.maxRank)
+                }?.toMap() ?: emptyMap()
+
+            val rawDraft = (data["pendingBlessingDraft"] as? List<*>)
+                ?.filterIsInstance<String>()
+                ?.filter { BlessingCatalog.isValidId(it) }
+                ?.distinct()
+                ?.take(3)
+                ?: emptyList()
 
             return PlayerProfile(
                 userId = (data["userId"] as? String).orEmpty().ifBlank { fallbackUserId },
@@ -344,11 +389,11 @@ data class PlayerProfile(
                 heroClass = HeroClass.fromRaw(data["heroClass"] as? String).name,
                 level = SafeMath.toSafeLong(data["level"], default = 1L, min = 1L),
                 stage = SafeMath.toSafeLong(data["stage"], default = 1L, min = 1L),
-                maxStage = SafeMath.toSafeLong(data["maxStage"], default = 1L, min = 1L),
+                maxStage = maxStageSafe,
                 gold = SafeMath.toSafeDouble(data["gold"], default = 0.0, min = 0.0),
                 gems = SafeMath.toSafeLong(data["gems"], default = 50L, min = 0L),
                 astralShards = SafeMath.toSafeDouble(data["astralShards"], default = 0.0, min = 0.0),
-                prestigeCount = SafeMath.toSafeLong(data["prestigeCount"], default = 0L, min = 0L),
+                prestigeCount = prestigeSafe,
                 tapDamageLevel = SafeMath.toSafeLong(data["tapDamageLevel"], default = 1L, min = 1L),
                 critChanceLevel = SafeMath.toSafeLong(data["critChanceLevel"], default = 0L, min = 0L),
                 goldBonusLevel = SafeMath.toSafeLong(data["goldBonusLevel"], default = 0L, min = 0L),
@@ -363,6 +408,16 @@ data class PlayerProfile(
                 lastActiveEpochMs = SafeMath.toSafeLong(data["lastActiveEpochMs"], default = 0L, min = 0L),
                 missionState = MissionState.fromMap(rawMissionMap),
                 pvpState = PvpState.fromMap(rawPvpMap),
+                equippedSkills = normalizedSkills,
+                companionFormation = rawFormation,
+                blessingRanks = rawBlessings,
+                pendingBlessingDraft = rawDraft,
+                lastLoginDateKey = (data["lastLoginDateKey"] as? String).orEmpty(),
+                loginStreakCount = SafeMath.toSafeLong(data["loginStreakCount"], default = 0L, min = 0L),
+                lastClaimedLoginDay = SafeMath.toSafeLong(data["lastClaimedLoginDay"], default = 0L, min = 0L),
+                forgePityCounter = SafeMath.toSafeLong(data["forgePityCounter"], default = 0L, min = 0L),
+                endlessTowerFloor = SafeMath.toSafeLong(data["endlessTowerFloor"], default = 0L, min = 0L),
+                unlockedLoreIds = rawLore,
                 createdAt = data["createdAt"] as? Timestamp,
                 updatedAt = data["updatedAt"] as? Timestamp
             )
@@ -384,11 +439,23 @@ data class EquipmentItem(
     val critBonusPct: Long = 0L,
     val goldBonusPct: Long = 0L,
     val equipped: Boolean = false,
+    val setId: String = "",
+    val affixId: String = "",
+    val affixValue: Double = 0.0,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     companion object {
         fun fromMap(id: String, data: Map<String, Any?>, fallbackUserId: String = ""): EquipmentItem {
+            val rawSet = (data["setId"] as? String).orEmpty()
+            val cleanSet = GearSet.fromRaw(rawSet)?.name.orEmpty()
+            val rawAffix = (data["affixId"] as? String).orEmpty()
+            val cleanAffix = ItemAffix.fromRaw(rawAffix)?.name.orEmpty()
+            val cleanAffixValue = if (cleanAffix.isNotEmpty()) {
+                SafeMath.toSafeDouble(data["affixValue"], default = 0.0, min = 0.0).coerceAtMost(30.0)
+            } else {
+                0.0
+            }
             return EquipmentItem(
                 id = id,
                 userId = (data["userId"] as? String).orEmpty().ifBlank { fallbackUserId },
@@ -401,6 +468,9 @@ data class EquipmentItem(
                 critBonusPct = SafeMath.toSafeLong(data["critBonusPct"], default = 0L, min = 0L),
                 goldBonusPct = SafeMath.toSafeLong(data["goldBonusPct"], default = 0L, min = 0L),
                 equipped = data["equipped"] as? Boolean ?: false,
+                setId = cleanSet,
+                affixId = cleanAffix,
+                affixValue = cleanAffixValue,
                 createdAt = data["createdAt"] as? Timestamp,
                 updatedAt = data["updatedAt"] as? Timestamp
             )

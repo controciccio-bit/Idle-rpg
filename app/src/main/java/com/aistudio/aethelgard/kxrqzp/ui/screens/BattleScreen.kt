@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.School
@@ -108,11 +109,28 @@ fun BattleScreen(
     onSkipTutorial: () -> Unit,
     onActivateDailyGoldHour: () -> Unit,
     onOpenMissions: () -> Unit,
+    onEquipSkillInSlot: (Int, ActiveSkill) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val hpFraction = (combat.currentHp / combat.enemy.maxHp.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
     var resetCamSignal by remember { mutableLongStateOf(0L) }
     var showBossIntro by remember { mutableStateOf(false) }
+    var showSkillLoadout by remember { mutableStateOf(false) }
+    val equippedSkills = remember(data.profile.equippedSkills, data.profile.maxStage, data.profile.prestigeCount) {
+        com.aistudio.aethelgard.kxrqzp.data.model.SkillLoadoutRules.normalize(
+            data.profile.equippedSkills,
+            data.profile.maxStage,
+            data.profile.prestigeCount
+        ).map { ActiveSkill.fromRaw(it) }
+    }
+
+    if (showSkillLoadout) {
+        SkillLoadoutDialog(
+            profile = data.profile,
+            onEquipSkillInSlot = onEquipSkillInSlot,
+            onDismiss = { showSkillLoadout = false }
+        )
+    }
 
     // Trigger dramatic boss presentation banner when entering a new boss stage
     LaunchedEffect(data.profile.stage, combat.enemy.isBoss, combat.isFarmingMode) {
@@ -582,6 +600,16 @@ fun BattleScreen(
                     }
                 }
             }
+
+            AnimatedVisibility(
+                visible = combat.enemy.isBoss && combat.phaseBanner != null,
+                enter = fadeIn(tween(140)),
+                exit = fadeOut(tween(180))
+            ) {
+                combat.phaseBanner?.let { bannerPhase ->
+                    BossPhaseBannerCard(phase = bannerPhase)
+                }
+            }
         }
 
         // Bottom Ornate Combat HUD
@@ -613,14 +641,24 @@ fun BattleScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = localizedEnemyName,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = if (combat.enemy.isBoss) BrightGold else TextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = localizedEnemyName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = if (combat.enemy.isBoss) BrightGold else TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                EnemyBehaviorChip(behavior = combat.enemyBehavior)
+                                if (combat.enemy.isBoss) {
+                                    BossPhaseChip(phase = combat.bossPhase)
+                                }
+                            }
                             Text(
                                 text = localizedEnemySubtitle,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -647,9 +685,10 @@ fun BattleScreen(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                ActiveSkill.entries.forEach { skill ->
+                equippedSkills.forEach { skill ->
                     val cooldown = combat.skillCooldownSec[skill] ?: 0f
                     val remaining = combat.skillRemainingSec[skill] ?: 0f
                     SkillActionCard(
@@ -661,6 +700,24 @@ fun BattleScreen(
                             .weight(1f)
                             .testTag("skill_button_${skill.name.lowercase()}")
                     )
+                }
+                Surface(
+                    onClick = { showSkillLoadout = true },
+                    shape = RoundedCornerShape(14.dp),
+                    color = ObsidianCard.copy(alpha = 0.92f),
+                    border = BorderStroke(1.dp, AntiqueBrass.copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .size(width = 48.dp, height = 56.dp)
+                        .testTag("skill_loadout_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Filled.AutoAwesome,
+                            contentDescription = stringResource(R.string.skill_loadout_btn_cd),
+                            tint = BrightGold,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 
@@ -873,16 +930,8 @@ private fun SkillActionCard(
 ) {
     val isReady = cooldownSec <= 0f
     val isActive = activeRemainingSec > 0f
-    val accentColor = when (skill) {
-        ActiveSkill.SOLAR_SLASH -> BurnishedGold
-        ActiveSkill.CRIMSON_FURY -> CrimsonBoss
-        ActiveSkill.GOLD_RAIN -> EmeraldReady
-    }
-    val icon: ImageVector = when (skill) {
-        ActiveSkill.SOLAR_SLASH -> GothicIcons.SolarBlade
-        ActiveSkill.CRIMSON_FURY -> GothicIcons.CrimsonFlame
-        ActiveSkill.GOLD_RAIN -> GothicIcons.GoldCoin
-    }
+    val accentColor = skillColorFor(skill)
+    val icon: ImageVector = skillIconFor(skill)
     val skillTitle = stringResource(skill.titleRes)
 
     Surface(

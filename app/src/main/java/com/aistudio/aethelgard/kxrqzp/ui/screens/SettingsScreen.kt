@@ -43,11 +43,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -98,12 +106,17 @@ fun SettingsScreen(
     onToggleAnalyticsConsent: (Boolean) -> Unit,
     onLinkGoogle: () -> Unit,
     onSignOut: () -> Unit,
+    onExportSave: () -> String?,
+    onImportSave: (String) -> Boolean,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
 
     val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
+    var showImportDialog by remember { mutableStateOf(false) }
+    var importJsonText by remember { mutableStateOf("") }
     val hasOsNotificationPermission = ReturnNotificationScheduler.hasNotificationPermission(context)
 
     LazyColumn(
@@ -508,6 +521,38 @@ fun SettingsScreen(
             }
         }
 
+        // 8. Backup & Restore
+        item {
+            SettingsSectionCard(
+                title = stringResource(R.string.settings_backup_header),
+                icon = Icons.Filled.CloudUpload,
+                accent = ArcaneCyan
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            val json = onExportSave()
+                            if (json != null) {
+                                clipboardManager.setText(AnnotatedString(json))
+                            }
+                        },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) {
+                        Text(stringResource(R.string.settings_export_backup), style = MaterialTheme.typography.labelSmall)
+                    }
+                    OutlinedButton(
+                        onClick = { showImportDialog = true },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) {
+                        Text(stringResource(R.string.settings_import_backup), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+
         // 7. Credits & Version
         item {
             SettingsSectionCard(
@@ -534,6 +579,38 @@ fun SettingsScreen(
         }
 
         item { Spacer(modifier = Modifier.height(16.dp)) }
+    }
+
+    if (showImportDialog) {
+        Dialog(onDismissRequest = { showImportDialog = false }) {
+            GothicPanel(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(text = stringResource(R.string.settings_import_backup), style = MaterialTheme.typography.titleMedium, color = BrightGold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = importJsonText,
+                        onValueChange = { importJsonText = it },
+                        label = { Text("Paste JSON save") },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp)
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GothicButton(onClick = {
+                            if (importJsonText.isNotBlank()) {
+                                onImportSave(importJsonText)
+                                showImportDialog = false
+                                importJsonText = ""
+                            }
+                        }) {
+                            Text("Import")
+                        }
+                        OutlinedButton(onClick = { showImportDialog = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

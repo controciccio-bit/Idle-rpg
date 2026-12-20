@@ -62,19 +62,19 @@
     <!-- Hero Classes -->
     <string name="class_vanguard_name">Vanguard</string>
     <string name="class_vanguard_title">Knight of the Solar Blade</string>
-    <string name="class_vanguard_perk">+20% Tap Damage and +10% Party DPS</string>
+    <string name="class_vanguard_perk" formatted="false">+20% Tap Damage and +10% Party DPS</string>
     <string name="class_arcanist_name">Arcanist</string>
     <string name="class_arcanist_title">Weaver of the Stars</string>
-    <string name="class_arcanist_perk">+30% Astral Party DPS</string>
+    <string name="class_arcanist_perk" formatted="false">+30% Astral Party DPS</string>
     <string name="class_berserker_name">Berserker</string>
     <string name="class_berserker_title">Obsidian Fury</string>
-    <string name="class_berserker_perk">+35% Tap Damage and +6% Crit Chance</string>
+    <string name="class_berserker_perk" formatted="false">+35% Tap Damage and +6% Crit Chance</string>
     <string name="class_shadow_name">Shadow</string>
     <string name="class_shadow_title">Dusk Stalker</string>
-    <string name="class_shadow_perk">+8% Crit Chance and +20% Gold</string>
+    <string name="class_shadow_perk" formatted="false">+8% Crit Chance and +20% Gold</string>
     <string name="class_paladin_name">Paladin</string>
     <string name="class_paladin_title">Dawn Warden</string>
-    <string name="class_paladin_perk">+15% DPS, +15% Gold and +15% Tap</string>
+    <string name="class_paladin_perk" formatted="false">+15% DPS, +15% Gold and +15% Tap</string>
 
     <!-- Equip Slots & Rarities -->
     <string name="slot_weapon">Weapon</string>
@@ -90,11 +90,11 @@
     <string name="mod_none_name">Guardian</string>
     <string name="mod_none_desc">No special modifier</string>
     <string name="mod_armored_name">Armored</string>
-    <string name="mod_armored_desc" formatted="false">+80% HP • non-crit damage -35% • +35% Gold</string>
+    <string name="mod_armored_desc" formatted="false">+45% HP • non-crit damage -35% • +35% Gold</string>
     <string name="mod_frenzied_name">Frenzied</string>
-    <string name="mod_frenzied_desc" formatted="false">18s Timer • +6% HP on frenzy • +80% Gold and +5 Gems</string>
+    <string name="mod_frenzied_desc" formatted="false">26s Timer • +6% HP on frenzy • +80% Gold and +6 Gems</string>
     <string name="mod_regenerating_name">Regenerating</string>
-    <string name="mod_regenerating_desc" formatted="false">Regenerates 3.2% HP/s • +50% Gold</string>
+    <string name="mod_regenerating_desc" formatted="false">Regenerates 1.2% HP/s • +50% Gold</string>
     <string name="mod_shielded_name">Shielded</string>
     <string name="mod_shielded_desc">4.5s Shield + recharge every 11s • +60% Gold</string>
 
@@ -839,4 +839,184 @@
     <string name="migration_equip_comp_fmt">Refund: +%1$d Gems • +%2$s Astral Shards</string>
     <string name="migration_equip_power_fmt">Recalculated Power: %1$s → %2$s</string>
     <string name="migration_equip_cta">Got it</string>
+
+    <!-- FASE A: Active Skills (7 skills, 3 equippable slots) -->
+    <string name="skill_aegis_ward_title">Aegis Ward</string>
+    <string name="skill_aegis_ward_desc" formatted="false">Blocks frenzy heal &amp; halves regen/armor for 8s</string>
+    <string name="skill_rally_hymn_title">Rally Hymn</string>
+    <string name="skill_rally_hymn_desc" formatted="false">+65% companion DPS for 10s &amp; -3s cooldowns</string>
+    <string name="skill_soul_execute_title">Execute</string>
+    <string name="skill_soul_execute_desc" formatted="false">14x Tap (28x if enemy HP &lt; 35%) • cracks shield</string>
+    <string name="skill_chrono_frost_title">Chrono Frost</string>
+    <string name="skill_chrono_frost_desc" formatted="false">Slows boss timer &amp; shield recharge by 50% (8s)</string>
+    <string name="skill_pvp_solar_desc">PvP: 12x instant Tap damage</string>
+    <string name="skill_pvp_crimson_desc" formatted="false">PvP: +35% Crit &amp; 2x DPS for 10s</string>
+    <string name="skill_pvp_gold_desc" formatted="false">PvP: Astral Shield (-65% incoming dmg for 6s)</string>
+    <string name="skill_pvp_aegis_desc" formatted="false">PvP: Aegis Shield (-65% incoming dmg for 7s)</string>
+    <string name="skill_pvp_rally_desc" formatted="false">PvP: +55% ally DPS (10s) &amp; heals 10% HP</string>
+    <string name="skill_pvp_execute_desc" formatted="false">PvP: 10x Tap (20x if enemy HP &lt; 35%)</string>
+    <string name="skill_pvp_chrono_desc" formatted="false">PvP: Slows enemy DPS &amp; skills by 45% (7s)</string>
+    <string name="skill_aegis_block_callout">BLOCKED!</string>
+    <string name="skill_execute_callout">EXECUTE! -%1$s</string>
+    <string name="skill_loadout_title">Equip Skills (3 slots)</string>
+    <string name="skill_loadout_btn_cd">Configure active skills</string>
+    <string name="skill_loadout_slot_fmt">Slot %1$d</string>
+    <string name="skill_loadout_unlock_fmt">Unlock: Stage %1$d or Ascension 1</string>
+    <string name="skill_loadout_cd_fmt">CD %1$ds</string>
+    <string name="skill_loadout_equipped">EQUIPPED</string>
+    <string name="skill_loadout_select">USE</string>
+    <string name="skill_loadout_locked">LOCKED</string>
+
+    <!-- FASE A: Enemy Behaviors (6) & Boss Phases (3) -->
+    <string name="behavior_normal_name">Standard</string>
+    <string name="behavior_normal_desc">Classic behavior with no special resistances</string>
+    <string name="behavior_armored_name">Armored</string>
+    <string name="behavior_armored_desc" formatted="false">-20% non-crit damage (crits pierce armor)</string>
+    <string name="behavior_swift_name">Swift</string>
+    <string name="behavior_swift_desc" formatted="false">Faster strikes • +12% Gold</string>
+    <string name="behavior_regenerating_name">Regenerating</string>
+    <string name="behavior_regenerating_desc" formatted="false">Regenerates 0.8% HP/s • +10% Gold</string>
+    <string name="behavior_shielded_name">Shielded</string>
+    <string name="behavior_shielded_desc" formatted="false">Periodic temporary barrier • +12% Gold</string>
+    <string name="behavior_cursed_name">Cursed</string>
+    <string name="behavior_cursed_desc" formatted="false">Takes +0.25x from crit counters • +15% Gold</string>
+    <string name="boss_phase_1_label">Phase I</string>
+    <string name="boss_phase_1_telegraph">Phase I — Guard steady</string>
+    <string name="boss_phase_2_label">Phase II</string>
+    <string name="boss_phase_2_telegraph" formatted="false">Phase II — Reinforced defense (+10% armor)</string>
+    <string name="boss_phase_3_label">Phase III</string>
+    <string name="boss_phase_3_telegraph" formatted="false">Phase III — Exposed! (+25% crit damage taken)</string>
+
+    <!-- FASE A: Gear Sets (4) & Item Affixes (6) -->
+    <string name="set_solar_name">Solar Vanguard</string>
+    <string name="set_solar_2pc" formatted="false">2pc: +12% Tap Damage</string>
+    <string name="set_solar_4pc" formatted="false">4pc: +20% Boss Damage</string>
+    <string name="set_arcane_name">Arcane Echo</string>
+    <string name="set_arcane_2pc" formatted="false">2pc: +14% Companion DPS</string>
+    <string name="set_arcane_4pc" formatted="false">4pc: -10% Skill Cooldown</string>
+    <string name="set_blood_name">Crimson Reaver</string>
+    <string name="set_blood_2pc" formatted="false">2pc: +4% Crit Chance</string>
+    <string name="set_blood_4pc" formatted="false">4pc: +0.35x Crit Damage</string>
+    <string name="set_golden_name">Golden Sentinel</string>
+    <string name="set_golden_2pc" formatted="false">2pc: +15% Gold</string>
+    <string name="set_golden_4pc" formatted="false">4pc: +10% Boss &amp; +10% Gold</string>
+    <string name="affix_boss_slayer_name">Boss Slayer</string>
+    <string name="affix_boss_slayer_fmt">+%1$.1f%% Boss Damage</string>
+    <string name="affix_execute_edge_name">Executioner Edge</string>
+    <string name="affix_execute_edge_fmt">+%1$.1f%% Dmg &lt;35%% HP</string>
+    <string name="affix_crit_overload_name">Crit Overload</string>
+    <string name="affix_crit_overload_fmt">+%1$.2fx Crit Mult</string>
+    <string name="affix_haste_cast_name">Haste Cast</string>
+    <string name="affix_haste_cast_fmt">-%1$.1f%% Skill CD</string>
+    <string name="affix_gold_siphon_name">Gold Siphon</string>
+    <string name="affix_gold_siphon_fmt">+%1$.1f%% Gold</string>
+    <string name="affix_squad_command_name">Squad Command</string>
+    <string name="affix_squad_command_fmt">+%1$.1f%% Companion DPS</string>
+    <string name="forge_sets_affixes_odds_title">Set &amp; Affix Odds (declared)</string>
+    <string name="forge_set_odds_line" formatted="false">Set: Common 0% • Rare 25% • Epic 55% • Legendary 90%</string>
+    <string name="forge_affix_odds_line" formatted="false">Affixes: Common 0% • Rare 0% • Epic 45% • Legendary 100%</string>
+    <string name="forge_affix_weights_line" formatted="false">Weights: Boss 20% • Crit 20% • Exec 15% • CD 15% • Gold 15% • DPS 15%</string>
+    <string name="forge_active_sets_title">Equipped Sets</string>
+    <string name="forge_set_count_fmt">%1$s (%2$d/4)</string>
+
+    <!-- FASE A: Ascension Blessings (12) -->
+    <string name="blessing_cat_offense">Offense</string>
+    <string name="blessing_cat_squad">Squad</string>
+    <string name="blessing_cat_economy">Economy</string>
+    <string name="blessing_cat_tactical">Tactical</string>
+    <string name="blessing_sunforged_name">Sunforged Edge</string>
+    <string name="blessing_sunforged_desc" formatted="false">+8% Tap Damage per rank (max +24%)</string>
+    <string name="blessing_execute_name">Executioner Oath</string>
+    <string name="blessing_execute_desc" formatted="false">+10% dmg below 35% HP per rank (max +30%)</string>
+    <string name="blessing_insight_name">Sharp Insight</string>
+    <string name="blessing_insight_desc" formatted="false">+2% Crit Chance per rank (max +6%)</string>
+    <string name="blessing_banner_name">Vanguard Banner</string>
+    <string name="blessing_banner_desc" formatted="false">+8% Companion DPS per rank (max +24%)</string>
+    <string name="blessing_phalanx_name">Iron Phalanx</string>
+    <string name="blessing_phalanx_desc" formatted="false">+6% Front Row bonus per rank (max +18%)</string>
+    <string name="blessing_chorus_name">Starlight Chorus</string>
+    <string name="blessing_chorus_desc" formatted="false">+6% Back Row aura per rank (max +18%)</string>
+    <string name="blessing_merchant_name">Merchant Favor</string>
+    <string name="blessing_merchant_desc" formatted="false">+10% Gold per rank (max +30%)</string>
+    <string name="blessing_prospector_name">Prospector Luck</string>
+    <string name="blessing_prospector_desc" formatted="false">+5% Boss Gold per rank (max +15%)</string>
+    <string name="blessing_tithe_name">Astral Tithe</string>
+    <string name="blessing_tithe_desc" formatted="false">+4% Ascension Shards per rank (max +12%)</string>
+    <string name="blessing_titan_name">Titan Breaker</string>
+    <string name="blessing_titan_desc" formatted="false">+8% Boss Damage per rank (max +24%)</string>
+    <string name="blessing_chrono_name">Chrono Pulse</string>
+    <string name="blessing_chrono_desc" formatted="false">-3% Skill Cooldown per rank (max -9%)</string>
+    <string name="blessing_aegis_name">Aegis Grace</string>
+    <string name="blessing_aegis_desc">+1.5s Boss Timer per rank (max +4.5s)</string>
+    <string name="blessing_draft_title">Choose a Blessing</string>
+    <string name="blessing_draft_subtitle">Pick 1 of 3 blessings (capped at 3 ranks each).</string>
+    <string name="blessing_rank_fmt">Rank %1$d/%2$d</string>
+    <string name="blessing_active_title">Active Blessings</string>
+    <string name="toast_blessing_chosen">Blessing: %1$s (%2$d/%3$d)</string>
+
+    <!-- FASE A: Companion Formation & Pair Synergies -->
+    <string name="formation_title">Formation &amp; Synergies</string>
+    <string name="formation_front">Front Row</string>
+    <string name="formation_back">Back Row</string>
+    <string name="formation_front_hint" formatted="false">Front Row: +12% own DPS, +4% Boss Dmg/ally (max 3)</string>
+    <string name="formation_back_hint" formatted="false">Back Row: +6% Gold, +0.08x Crit, -3% CD/ally (max 3)</string>
+    <string name="formation_synergies_title">Pair Synergies</string>
+    <string name="synergy_wall_blade_name">Wall and Blade</string>
+    <string name="synergy_wall_blade_desc" formatted="false">Kaelen + Vorn: +8% Boss Damage</string>
+    <string name="synergy_starlight_name">Starlight Dawn</string>
+    <string name="synergy_starlight_desc" formatted="false">Lyra + Aurelius: +10% Companion DPS</string>
+    <string name="synergy_twilight_name">Twilight Duel</string>
+    <string name="synergy_twilight_desc" formatted="false">Sera + Kaelen: +3% Crit Chance</string>
+    <string name="synergy_bastion_name">Solar Bastion</string>
+    <string name="synergy_bastion_desc">Vorn + Aurelius: +2.0s Boss Timer</string>
+    <string name="synergy_arcane_assassin_name">Arcane Blade</string>
+    <string name="synergy_arcane_assassin_desc" formatted="false">Lyra + Sera: -5% Skill Cooldown</string>
+
+    <!-- FASE B: Retention (Login, Fusion, Tower, Lore) -->
+    <string name="login_calendar_title">Login Calendar</string>
+    <string name="login_streak_fmt" formatted="false">Active Streak: %1$d days</string>
+    <string name="login_day_header_fmt" formatted="false">Day %1$d</string>
+    <string name="login_claim_btn">Claim</string>
+    <string name="login_day_1">Day 1: 25 Gems</string>
+    <string name="login_day_2">Day 2: 15 Astral Shards</string>
+    <string name="login_day_3">Day 3: 40 Gems</string>
+    <string name="login_day_4">Day 4: Rare Gear &amp; Shards</string>
+    <string name="login_day_5">Day 5: 60 Gems</string>
+    <string name="login_day_6">Day 6: Epic Gear &amp; Shards</string>
+    <string name="login_day_7">Day 7: Legendary Gear &amp; Gems</string>
+    <string name="forge_fusion_title">Relic Fusion</string>
+    <string name="forge_fusion_subtitle">Combine 3 items of the same rarity to forge a superior one.</string>
+    <string name="forge_fusion_action">Fuse Items</string>
+    <string name="tower_title">Spire of Trials</string>
+    <string name="tower_highest_fmt" formatted="false">Highest Floor Cleared: %1$d</string>
+    <string name="tower_floor_header_fmt" formatted="false">Floor %1$d</string>
+    <string name="tower_challenge_btn">Challenge Floor</string>
+    <string name="lore_codex_title">Codex of Aethelgard</string>
+    <string name="lore_unlock_req_fmt" formatted="false">Unlocks at Stage %1$d</string>
+    <string name="lore_awakening_title">The Awakening</string>
+    <string name="lore_awakening_body">In the twilight of Aethelgard, the wanderer\'s blade flared for the first time against the darkness.</string>
+    <string name="lore_sun_blade_title">The Sun Blade</string>
+    <string name="lore_sun_blade_body">Forged in the core of a dying star, the sun blade radiates an eternal light that pierces dark armor.</string>
+    <string name="lore_astral_rift_title">The Astral Rift</string>
+    <string name="lore_astral_rift_body">The fabric of spacetime tore asunder, spilling astral shards capable of empowering any champion.</string>
+    <string name="lore_companions_title">Companions in Arms</string>
+    <string name="lore_companions_body">Kaelen, Lyra, Vorn, Sera, and Aurelius united their destinies to defend the realm.</string>
+    <string name="lore_ascension_title">Ascension</string>
+    <string name="lore_ascension_body">Transcending the mortal plane requires sacrifice and resolve, rewarding champions with celestial blessings.</string>
+    <string name="lore_titan_fall_title">Fall of Titans</string>
+    <string name="lore_titan_fall_body">Ancient giants of stone and tempest fell beneath the combined strikes of Aethelgard\'s champions.</string>
+    <string name="lore_chrono_frost_title">Chrono Frost</string>
+    <string name="lore_chrono_frost_body">A forgotten art capable of slowing the flow of time to gain precious seconds against ferocious bosses.</string>
+    <string name="lore_golden_spire_title">The Golden Spire</string>
+    <string name="lore_golden_spire_body">The highest and most mysterious peak of the tower, where infinite wealth and eternal glory await the bold.</string>
+    <string name="toast_login_already_claimed">You have already claimed today reward!</string>
+    <string name="toast_login_claimed">Daily login reward claimed successfully!</string>
+    <string name="toast_fusion_success">Fusion successful! Obtained superior item.</string>
+    <string name="toast_tower_already_cleared">Floor already cleared!</string>
+    <string name="toast_tower_victory">Victory in the Spire of Trials!</string>
+    <string name="settings_backup_header">Backup &amp; Restore</string>
+    <string name="settings_export_backup">Export Save (Copy JSON)</string>
+    <string name="settings_import_backup">Import Save (Paste JSON)</string>
+    <string name="toast_backup_exported">Save backup copied to clipboard successfully!</string>
+    <string name="toast_backup_imported">Save imported successfully!</string>
 </resources>

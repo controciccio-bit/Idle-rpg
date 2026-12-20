@@ -941,21 +941,20 @@ private fun ActivePvpDuelView(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    ActiveSkill.entries.forEach { skill ->
+                    val pvpSkills = remember(data.profile.equippedSkills, data.profile.maxStage, data.profile.prestigeCount) {
+                        com.aistudio.aethelgard.kxrqzp.data.model.SkillLoadoutRules.normalize(
+                            data.profile.equippedSkills,
+                            data.profile.maxStage,
+                            data.profile.prestigeCount
+                        ).map { ActiveSkill.fromRaw(it) }
+                    }
+                    pvpSkills.forEach { skill ->
                         val cd = battle.skillCooldownSec[skill] ?: 0f
                         val label = stringResource(
                             if (skill == ActiveSkill.GOLD_RAIN) R.string.skill_pvp_astral_shield else skill.titleRes
                         )
-                        val icon = when (skill) {
-                            ActiveSkill.SOLAR_SLASH -> GothicIcons.SolarBlade
-                            ActiveSkill.CRIMSON_FURY -> GothicIcons.CrimsonFlame
-                            ActiveSkill.GOLD_RAIN -> GothicIcons.ShieldGlyph
-                        }
-                        val color = when (skill) {
-                            ActiveSkill.SOLAR_SLASH -> BurnishedGold
-                            ActiveSkill.CRIMSON_FURY -> CrimsonBoss
-                            ActiveSkill.GOLD_RAIN -> ArcaneCyan
-                        }
+                        val icon = skillIconFor(skill)
+                        val color = skillColorFor(skill)
                         GothicButton(
                             onClick = { onTriggerSkill(skill) },
                             enabled = cd <= 0f,
@@ -965,6 +964,7 @@ private fun ActivePvpDuelView(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 52.dp)
+                                .testTag("pvp_skill_button_${skill.name.lowercase()}")
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(icon, contentDescription = label, modifier = Modifier.size(16.dp))

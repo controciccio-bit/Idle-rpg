@@ -84,6 +84,19 @@ class LocalSaveStore(private val storageDir: File) {
         }
     }
 
+    @Synchronized
+    fun exportSnapshotJson(userId: String): String? {
+        val snapshot = load(userId) ?: return null
+        return toJsonString(snapshot)
+    }
+
+    @Synchronized
+    fun importSnapshotJson(jsonString: String, targetUserId: String): Boolean {
+        val snapshot = fromJsonString(jsonString, fallbackUserId = targetUserId) ?: return false
+        val adjusted = snapshot.copy(profile = snapshot.profile.copy(userId = targetUserId))
+        return save(adjusted)
+    }
+
     companion object {
         private const val TAG = "LocalSaveStore"
         const val GUEST_USER_ID = "guest_local"
@@ -148,6 +161,9 @@ class LocalSaveStore(private val storageDir: File) {
                 .take(AchievementCatalog.MAX_CLAIMED_CAP)
             val mergedMissions = com.aistudio.aethelgard.kxrqzp.data.model.MissionState.merge(local.missionState, remote.missionState)
             val mergedPvp = com.aistudio.aethelgard.kxrqzp.data.model.PvpState.merge(local.pvpState, remote.pvpState)
+            val mergedBlessings = (local.blessingRanks.keys + remote.blessingRanks.keys).associateWith { key ->
+                maxOf(local.blessingRanks[key] ?: 0L, remote.blessingRanks[key] ?: 0L)
+            }.filterValues { it > 0L }
             val mergedProfile = if (useLocalPrimary) {
                 local.copy(
                     maxStage = maxOf(local.maxStage, remote.maxStage),
@@ -157,6 +173,8 @@ class LocalSaveStore(private val storageDir: File) {
                     itemsForged = maxOf(local.itemsForged, remote.itemsForged),
                     claimedQuestIds = mergedQuests,
                     claimedAchievementIds = mergedAchievements,
+                    blessingRanks = mergedBlessings,
+                    pendingBlessingDraft = local.pendingBlessingDraft.ifEmpty { remote.pendingBlessingDraft },
                     missionState = mergedMissions,
                     pvpState = mergedPvp,
                     createdAt = remote.createdAt ?: local.createdAt
@@ -170,6 +188,8 @@ class LocalSaveStore(private val storageDir: File) {
                     itemsForged = maxOf(local.itemsForged, remote.itemsForged),
                     claimedQuestIds = mergedQuests,
                     claimedAchievementIds = mergedAchievements,
+                    blessingRanks = mergedBlessings,
+                    pendingBlessingDraft = remote.pendingBlessingDraft.ifEmpty { local.pendingBlessingDraft },
                     missionState = mergedMissions,
                     pvpState = mergedPvp
                 )
@@ -181,7 +201,7 @@ class LocalSaveStore(private val storageDir: File) {
         fun toJsonString(snapshot: LocalSaveSnapshot): String {
             val p = snapshot.profile
             val root = JSONObject()
-            root.put("schemaVersion", 3)
+            root.put("schemaVersion", 4)
             root.put("tutorialCompleted", snapshot.tutorialCompleted)
             root.put("tutorialTapCount", snapshot.tutorialTapCount)
             root.put("visitedForgeInTutorial", snapshot.visitedForgeInTutorial)
@@ -218,6 +238,16 @@ class LocalSaveStore(private val storageDir: File) {
                 put("talents", JSONObject(p.talents))
                 put("claimedQuestIds", JSONArray(p.claimedQuestIds))
                 put("claimedAchievementIds", JSONArray(p.claimedAchievementIds))
+                put("equippedSkills", JSONArray(p.equippedSkills))
+                put("companionFormation", JSONObject(p.companionFormation))
+                put("blessingRanks", JSONObject(p.blessingRanks))
+                put("pendingBlessingDraft", JSONArray(p.pendingBlessingDraft))
+                put("lastLoginDateKey", p.lastLoginDateKey)
+                put("loginStreakCount", p.loginStreakCount)
+                put("lastClaimedLoginDay", p.lastClaimedLoginDay)
+                put("forgePityCounter", p.forgePityCounter)
+                put("endlessTowerFloor", p.endlessTowerFloor)
+                put("unlockedLoreIds", JSONArray(p.unlockedLoreIds))
                 val m = p.missionState
                 put("missionState", JSONObject().apply {
                     put("dailyKey", m.dailyKey)
@@ -266,6 +296,9 @@ class LocalSaveStore(private val storageDir: File) {
                         put("critBonusPct", item.critBonusPct)
                         put("goldBonusPct", item.goldBonusPct)
                         put("equipped", item.equipped)
+                        put("setId", item.setId)
+                        put("affixId", item.affixId)
+                        put("affixValue", SafeMath.sanitize(item.affixValue, min = 0.0, max = 30.0))
                     }
                 )
             }

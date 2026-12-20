@@ -291,6 +291,10 @@ class RpgRepository(
                 "lastActiveEpochMs" to nowMs,
                 "missionState" to profile.missionState.toFirestoreMap(),
                 "pvpState" to profile.pvpState.copy(arenaPoints = safeArenaPoints).toFirestoreMap(),
+                "equippedSkills" to profile.equippedSkills.take(3),
+                "companionFormation" to profile.companionFormation.entries.take(10).associate { it.key to it.value },
+                "blessingRanks" to profile.blessingRanks.entries.take(16).associate { it.key to it.value.coerceAtLeast(0L) },
+                "pendingBlessingDraft" to profile.pendingBlessingDraft.take(3),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
 
@@ -366,6 +370,9 @@ class RpgRepository(
                 "critBonusPct" to newItem.critBonusPct.coerceIn(0L, 500L),
                 "goldBonusPct" to newItem.goldBonusPct.coerceIn(0L, 10_000L),
                 "equipped" to false,
+                "setId" to newItem.setId.take(32),
+                "affixId" to newItem.affixId.take(32),
+                "affixValue" to SafeMath.sanitize(newItem.affixValue, min = 0.0, max = 30.0),
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -837,6 +844,10 @@ class RpgRepository(
                 "lastActiveEpochMs" to nowMs,
                 "missionState" to p.missionState.toFirestoreMap(),
                 "pvpState" to p.pvpState.copy(arenaPoints = safeArenaPoints).toFirestoreMap(),
+                "equippedSkills" to p.equippedSkills.take(3),
+                "companionFormation" to p.companionFormation.entries.take(10).associate { it.key to it.value },
+                "blessingRanks" to p.blessingRanks.entries.take(16).associate { it.key to it.value.coerceAtLeast(0L) },
+                "pendingBlessingDraft" to p.pendingBlessingDraft.take(3),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
 
@@ -901,6 +912,9 @@ class RpgRepository(
                     "critBonusPct" to item.critBonusPct.coerceIn(0L, 500L),
                     "goldBonusPct" to item.goldBonusPct.coerceIn(0L, 10_000L),
                     "equipped" to item.equipped,
+                    "setId" to item.setId.take(32),
+                    "affixId" to item.affixId.take(32),
+                    "affixValue" to SafeMath.sanitize(item.affixValue, min = 0.0, max = 30.0),
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )

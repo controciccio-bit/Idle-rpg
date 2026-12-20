@@ -138,6 +138,10 @@ service cloud.firestore {
              data.lastActiveEpochMs is int && data.lastActiveEpochMs >= 0 && data.lastActiveEpochMs <= 4102444800000 &&
              (!('missionState' in data) || isValidMissionState(data.missionState)) &&
              (!('pvpState' in data) || isValidPvpState(data.pvpState, data.maxStage, data.prestigeCount)) &&
+             (!('equippedSkills' in data) || (data.equippedSkills is list && data.equippedSkills.size() <= 3)) &&
+             (!('companionFormation' in data) || (data.companionFormation is map && data.companionFormation.size() <= 10)) &&
+             (!('blessingRanks' in data) || (data.blessingRanks is map && data.blessingRanks.size() <= 16)) &&
+             (!('pendingBlessingDraft' in data) || (data.pendingBlessingDraft is list && data.pendingBlessingDraft.size() <= 3)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -154,6 +158,9 @@ service cloud.firestore {
              data.critBonusPct is int && data.critBonusPct >= 0 && data.critBonusPct <= 500 &&
              data.goldBonusPct is int && data.goldBonusPct >= 0 && data.goldBonusPct <= 10000 &&
              data.equipped is bool &&
+             (!('setId' in data) || (data.setId is string && data.setId.size() <= 32)) &&
+             (!('affixId' in data) || (data.affixId is string && data.affixId.size() <= 32)) &&
+             (!('affixValue' in data) || isFiniteNumberInRange(data.affixValue, 0, 30)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -214,7 +221,11 @@ service cloud.firestore {
                          'tapDamageLevel', 'critChanceLevel', 'goldBonusLevel',
                          'monstersSlain', 'bossesSlain', 'totalTaps', 'itemsForged',
                          'companions', 'talents', 'claimedQuestIds', 'claimedAchievementIds',
-                         'lastActiveEpochMs', 'missionState', 'pvpState', 'createdAt', 'updatedAt'
+                         'lastActiveEpochMs', 'missionState', 'pvpState',
+                         'equippedSkills', 'companionFormation', 'blessingRanks', 'pendingBlessingDraft',
+                         'lastLoginDateKey', 'loginStreakCount', 'lastClaimedLoginDay',
+                         'forgePityCounter', 'endlessTowerFloor', 'unlockedLoreIds',
+                         'createdAt', 'updatedAt'
                        ]) &&
                        isValidPlayerProfile(incoming());
 
@@ -228,7 +239,11 @@ service cloud.firestore {
                          'tapDamageLevel', 'critChanceLevel', 'goldBonusLevel',
                          'monstersSlain', 'bossesSlain', 'totalTaps', 'itemsForged',
                          'companions', 'talents', 'claimedQuestIds', 'claimedAchievementIds',
-                         'lastActiveEpochMs', 'missionState', 'pvpState', 'updatedAt'
+                         'lastActiveEpochMs', 'missionState', 'pvpState',
+                         'equippedSkills', 'companionFormation', 'blessingRanks', 'pendingBlessingDraft',
+                         'lastLoginDateKey', 'loginStreakCount', 'lastClaimedLoginDay',
+                         'forgePityCounter', 'endlessTowerFloor', 'unlockedLoreIds',
+                         'updatedAt'
                        ]) &&
                        isValidPlayerProfile(incoming());
 
@@ -250,7 +265,8 @@ service cloud.firestore {
                          incoming().keys().hasOnly([
                            'userId', 'name', 'slot', 'rarity', 'upgradeLevel',
                            'atkBonus', 'dpsMultiplierPct', 'critBonusPct', 'goldBonusPct',
-                           'equipped', 'createdAt', 'updatedAt'
+                           'equipped', 'setId', 'affixId', 'affixValue',
+                           'createdAt', 'updatedAt'
                          ]) &&
                          isValidEquipmentItem(incoming());
 

@@ -798,7 +798,8 @@ fun AethelgardApp(
                                             launchSingleTop = true
                                             restoreState = true
                                         }
-                                    }
+                                    },
+                                    onEquipSkillInSlot = viewModel::equipSkillInSlot
                                 )
                             }
                             composable(ROUTE_HEROES) {
@@ -825,7 +826,8 @@ fun AethelgardApp(
                                             expectedCost = quote.totalCost,
                                             expectedCurrentLevel = curLv
                                         )
-                                    }
+                                    },
+                                    onSetCompanionRow = viewModel::setCompanionRow
                                 )
                             }
                             composable(ROUTE_FORGE) {
@@ -937,10 +939,19 @@ fun AethelgardApp(
                                         viewModel.flushProgressToCloud(force = true)
                                         signOut(credentialManager, scope)
                                     },
+                                    onExportSave = { viewModel.exportSaveJson() },
+                                    onImportSave = { json -> viewModel.importSaveJson(json) },
                                     onBack = { navController.popBackStack() }
                                 )
                             }
                         }
+                    }
+                    if (data.profile.pendingBlessingDraft.isNotEmpty()) {
+                        AscensionBlessingDraftDialog(
+                            optionIds = data.profile.pendingBlessingDraft,
+                            currentRanks = data.profile.blessingRanks,
+                            onChoose = viewModel::chooseAscensionBlessing
+                        )
                     }
                 }
             }
