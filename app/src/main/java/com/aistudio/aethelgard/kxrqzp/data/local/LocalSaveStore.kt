@@ -26,7 +26,8 @@ data class LocalSaveSnapshot(
     val lastCloudSyncEpochMs: Long = 0L,
     val localSavedAtEpochMs: Long = 0L,
     val guestPlaySeconds: Long = 0L,
-    val guestLinkPromptDismissed: Boolean = false
+    val guestLinkPromptDismissed: Boolean = false,
+    val economyVersion: Int = RpgGameCatalog.CURRENT_ECONOMY_VERSION
 )
 
 class LocalSaveStore(private val storageDir: File) {
@@ -192,6 +193,7 @@ class LocalSaveStore(private val storageDir: File) {
             root.put("localSavedAtEpochMs", snapshot.localSavedAtEpochMs)
             root.put("guestPlaySeconds", snapshot.guestPlaySeconds)
             root.put("guestLinkPromptDismissed", snapshot.guestLinkPromptDismissed)
+            root.put("economyVersion", snapshot.economyVersion)
 
             val profObj = JSONObject().apply {
                 put("userId", p.userId)
@@ -326,7 +328,8 @@ class LocalSaveStore(private val storageDir: File) {
                     lastCloudSyncEpochMs = root.optLong("lastCloudSyncEpochMs", 0L).coerceAtLeast(0L),
                     localSavedAtEpochMs = root.optLong("localSavedAtEpochMs", 0L).coerceAtLeast(0L),
                     guestPlaySeconds = root.optLong("guestPlaySeconds", 0L).coerceAtLeast(0L),
-                    guestLinkPromptDismissed = root.optBoolean("guestLinkPromptDismissed", false)
+                    guestLinkPromptDismissed = root.optBoolean("guestLinkPromptDismissed", false),
+                    economyVersion = root.optInt("economyVersion", 1).coerceAtLeast(1)
                 )
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to parse local save JSON", e)

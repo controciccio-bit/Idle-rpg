@@ -90,13 +90,13 @@
     <string name="mod_none_name">Guardiano</string>
     <string name="mod_none_desc">Nessun modificatore speciale</string>
     <string name="mod_armored_name">Corazzato</string>
-    <string name="mod_armored_desc">+55% Vita • +35% Oro</string>
+    <string name="mod_armored_desc" formatted="false">+80% Vita • danno non-crit -35% • +35% Oro</string>
     <string name="mod_frenzied_name">Frenetico</string>
-    <string name="mod_frenzied_desc">Timer 20s • +80% Oro e +5 Gemme</string>
+    <string name="mod_frenzied_desc" formatted="false">Timer 18s • +6% HP su frenesia • +80% Oro e +5 Gemme</string>
     <string name="mod_regenerating_name">Rigenerante</string>
-    <string name="mod_regenerating_desc">Rigenera 1.8% vita/s • +50% Oro</string>
+    <string name="mod_regenerating_desc" formatted="false">Rigenera 3.2% vita/s • +50% Oro</string>
     <string name="mod_shielded_name">Scudato</string>
-    <string name="mod_shielded_desc">Immune 3.5s iniziali • +60% Oro</string>
+    <string name="mod_shielded_desc">Scudo 4.5s + ricarica ogni 11s • +60% Oro</string>
 
     <!-- Tutorial -->
     <string name="tut_tap_title">Attacca!</string>
@@ -791,10 +791,52 @@
     <string name="forge_odds_header">Probabilità Forgia Attuali</string>
     <string name="forge_odds_standard_fmt">Standard: Com %1$d%% • Raro %2$d%% • Epico %3$d%% • Leg %4$d%%</string>
     <string name="forge_odds_mythic_fmt">Mitica: Raro %1$d%% • Epico %2$d%% • Leg %3$d%%</string>
-    <string name="forge_upgrade_preview_fmt">Lv.%1$d → Lv.%2$d (+%3$s ATK • +%4$s%% DPS)</string>
-    <string name="forge_empower_btn_fmt">Tempratura Astrale +2 Lv (%1$d Gemme)</string>
+    <string name="forge_upgrade_preview_fmt">Lv.%1$d/%2$d → Lv.%3$d/%2$d (+%4$s ATK • +%5$s%% DPS • +%6$s Pot.)</string>
+    <string name="forge_empower_btn_fmt">Tempratura Astrale +1 Lv (%1$d Gemme)</string>
     <string name="missions_herald_bonus_fmt">Bonus Araldo attivo: +%1$d%% Oro • +%2$d%% Gemme</string>
     <string name="pvp_mastery_ward_fmt">Maestrie PvP: +%1$ss Scudo iniziale • +%2$d%% Vita</string>
     <string name="toast_item_empowered">Tempratura Astrale! %1$s al Lv.%2$d!</string>
     <string name="toast_mastery_respec">Maestrie azzerate! +%1$s Frammenti rimborsati.</string>
+
+    <!-- Economy Rebalance, Bulk Buy, Quick Actions & Comfort -->
+    <string name="boss_frenzy_heal_callout">FRENESIA! +6% HP</string>
+    <string name="boss_shield_recharged_callout">SCUDO RIGENERATO!</string>
+    <string name="battle_retry_boss_button">Riprova boss</string>
+    <string name="buy_qty_label">Quantità</string>
+    <string name="buy_qty_max_short">Max</string>
+    <string name="buy_confirm_max_title">Conferma acquisto Max</string>
+    <string name="buy_confirm_max_body">Acquistare +%1$d livelli di %2$s per %3$s Oro?</string>
+    <string name="buy_confirm_max_preview">%1$s → %2$s</string>
+    <string name="buy_confirm_max_power">+%1$s Potenza</string>
+    <string name="buy_confirm_max_cta">Acquista +%1$d</string>
+    <string name="buy_btn_max_fmt">Max +%1$d (%2$s)</string>
+    <string name="buy_btn_multi_fmt">+%1$d (%2$s)</string>
+    <string name="buy_btn_max_none">Max (0)</string>
+    <string name="toast_partial_buy">Acquistati +%1$d/%2$d livelli (oro disponibile).</string>
+    <string name="toast_purchase_stale">Saldo o livello cambiato: acquisto annullato.</string>
+    <string name="forge_equip_best_btn">Equipaggia migliori</string>
+    <string name="forge_filter_all">Tutti</string>
+    <string name="forge_selected_compare_title">Confronto selezionato</string>
+    <string name="forge_selected_none_equipped">Slot vuoto — equipaggiamento diretto</string>
+    <string name="forge_level_cap_fmt">Lv.%1$d/%2$d</string>
+    <string name="toast_equip_best_already">Hai già equipaggiato le reliquie migliori!</string>
+    <string name="toast_equip_best_done">Equipaggiate %1$d reliquie migliori: %2$s</string>
+    <string name="claim_all_button">Riscatta tutto (%1$d)</string>
+    <string name="toast_claim_all_none">Nessuna ricompensa pronta da riscattare.</string>
+    <string name="toast_claim_all_missions">Riscattate %1$d missioni: +%2$s Oro • +%3$d Gemme!</string>
+    <string name="toast_claim_all_achievements">Riscattati %1$d trofei: +%2$d Gemme!</string>
+    <string name="offline_stage_fmt">Stage farmato: %1$d</string>
+    <string name="offline_items_none">Nessun oggetto trovato offline</string>
+    <string name="prestige_post_reset_power_fmt">Potenza stimata dopo il reset: %1$s</string>
+    <string name="cloud_pill_synced">Salvato</string>
+    <string name="cloud_pill_syncing">Sync...</string>
+    <string name="cloud_pill_pending">Locale</string>
+    <string name="cloud_pill_guest">Ospite</string>
+    <string name="cloud_pill_offline">Offline • locale</string>
+    <string name="migration_equip_title">Ribilanciamento Equipaggiamento</string>
+    <string name="migration_equip_body">I tetti per rarità sono stati attivati (Comune 10, Raro 15, Epico 20, Leggendario 25) con crescita additiva. Le tue reliquie in eccesso sono state convertite equamente:</string>
+    <string name="migration_equip_items_fmt">Oggetti aggiornati: %1$d (Lv.%2$d → Lv.%3$d)</string>
+    <string name="migration_equip_comp_fmt">Rimborso: +%1$d Gemme • +%2$s Frammenti Astrali</string>
+    <string name="migration_equip_power_fmt">Potenza ricalcolata: %1$s → %2$s</string>
+    <string name="migration_equip_cta">Capito</string>
 </resources>

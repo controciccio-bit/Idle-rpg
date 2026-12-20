@@ -102,6 +102,8 @@ fun RealmScreen(
     onClaimDailyAllClear: () -> Unit,
     onClaimStreakMilestone: (StreakMilestone) -> Unit,
     onClaimAchievement: (AchievementDef) -> Unit = {},
+    onClaimAllMissions: () -> Unit = {},
+    onClaimAllAchievements: () -> Unit = {},
     onRequestLinkGoogle: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -166,6 +168,12 @@ fun RealmScreen(
                         border = BorderStroke(1.dp, AmethystEpic.copy(alpha = 0.55f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        val postResetStats = RpgGameCatalog.previewPostPrestigeStats(
+                            profile = profile,
+                            equipment = data.equipment,
+                            shardsGained = gained,
+                            weeklyEvent = data.activeWeeklyEvent.type
+                        )
                         Column(
                             modifier = Modifier.padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -179,6 +187,15 @@ fun RealmScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = EmeraldReady
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.prestige_post_reset_power_fmt,
+                                    RpgGameCatalog.formatCompactNumber(postResetStats.totalPower)
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = BrightGold
                             )
                             Text(
                                 text = stringResource(R.string.prestige_reset_keeps_line),
@@ -338,7 +355,8 @@ fun RealmScreen(
                     leftHandedMode = leftHandedMode,
                     onClaimMission = onClaimGeneratedMission,
                     onClaimDailyAllClear = onClaimDailyAllClear,
-                    onClaimStreakMilestone = onClaimStreakMilestone
+                    onClaimStreakMilestone = onClaimStreakMilestone,
+                    onClaimAllMissions = onClaimAllMissions
                 )
                 1 -> QuestsList(
                     data = data,
@@ -355,7 +373,8 @@ fun RealmScreen(
                 3 -> CollectionList(
                     data = data,
                     leftHandedMode = leftHandedMode,
-                    onClaimAchievement = onClaimAchievement
+                    onClaimAchievement = onClaimAchievement,
+                    onClaimAllAchievements = onClaimAllAchievements
                 )
                 else -> LeaderboardList(
                     data = data,
@@ -524,10 +543,25 @@ private fun PrestigeAndMasteriesList(
                                     RpgGameCatalog.formatCompactNumber(effectiveShards * 0.25)
                                 )
                             }
+                            val postResetPower = RpgGameCatalog.previewPostPrestigeStats(
+                                profile = profile,
+                                equipment = data.equipment,
+                                shardsGained = data.stats.prestigeShardsEarned,
+                                weeklyEvent = data.activeWeeklyEvent.type
+                            ).totalPower
                             Text(
                                 text = advisorAdvice,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (canPrestige && (effectiveShards <= 0.0 || data.stats.prestigeShardsEarned >= effectiveShards * 0.25)) EmeraldReady else TextSecondary
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.prestige_post_reset_power_fmt,
+                                    RpgGameCatalog.formatCompactNumber(postResetPower)
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = BrightGold
                             )
                             Text(
                                 text = "${stringResource(R.string.prestige_reset_keeps_line)} • ${stringResource(R.string.prestige_reset_clears_line)}",

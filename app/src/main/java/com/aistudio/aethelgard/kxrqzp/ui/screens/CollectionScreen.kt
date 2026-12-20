@@ -59,7 +59,8 @@ import com.aistudio.aethelgard.kxrqzp.ui.viewmodel.RpgDashboardData
 fun CollectionList(
     data: RpgDashboardData,
     leftHandedMode: Boolean,
-    onClaimAchievement: (AchievementDef) -> Unit
+    onClaimAchievement: (AchievementDef) -> Unit,
+    onClaimAllAchievements: () -> Unit = {}
 ) {
     val profile = data.profile
     var selectedCategory by remember { mutableStateOf<AchievementCategory?>(null) }
@@ -142,6 +143,22 @@ fun CollectionList(
                             style = MaterialTheme.typography.labelMedium,
                             color = EmeraldReady
                         )
+                        GothicButton(
+                            onClick = onClaimAllAchievements,
+                            containerColor = EmeraldReady,
+                            contentColor = ObsidianVoid,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("claim_all_achievements_button")
+                        ) {
+                            Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Text(
+                                text = stringResource(R.string.claim_all_button, readyCount),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
                     }
                 }
             }

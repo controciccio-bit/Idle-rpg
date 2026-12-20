@@ -103,6 +103,7 @@ fun BattleScreen(
     onSwipeSlash: (Float) -> Unit,
     onTriggerSkill: (ActiveSkill) -> Unit,
     onChallengeBoss: () -> Unit,
+    onRetryBoss: () -> Unit = onChallengeBoss,
     onClaimObjective: () -> Unit,
     onSkipTutorial: () -> Unit,
     onActivateDailyGoldHour: () -> Unit,
@@ -346,16 +347,20 @@ fun BattleScreen(
                         }
 
                         if (combat.isFarmingMode) {
+                            val isRetry = combat.lastBossDefeatStage != null
                             GothicButton(
-                                onClick = onChallengeBoss,
+                                onClick = if (isRetry) onRetryBoss else onChallengeBoss,
                                 containerColor = CrimsonBoss,
                                 contentColor = TextPrimary,
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                modifier = Modifier.testTag("challenge_boss_button")
+                                modifier = Modifier.testTag(if (isRetry) "retry_boss_button" else "challenge_boss_button")
                             ) {
                                 Icon(GothicIcons.BossSkull, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.size(4.dp))
-                                Text(stringResource(R.string.battle_boss_button), style = MaterialTheme.typography.labelMedium)
+                                Text(
+                                    text = stringResource(if (isRetry) R.string.battle_retry_boss_button else R.string.battle_boss_button),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
                             }
                         } else if (combat.enemy.isBoss) {
                             Surface(

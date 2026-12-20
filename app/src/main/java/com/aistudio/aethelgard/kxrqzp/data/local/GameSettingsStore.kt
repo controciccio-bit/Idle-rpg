@@ -18,6 +18,17 @@ enum class TextSizePreference(val scale: Float) {
     }
 }
 
+enum class BuyQuantity(val fixedLevels: Int?, val badgeLabel: String) {
+    X1(1, "×1"),
+    X10(10, "×10"),
+    MAX(null, "Max");
+
+    companion object {
+        fun fromRaw(raw: String?): BuyQuantity =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: X1
+    }
+}
+
 data class GameSettings(
     val soundEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
@@ -32,7 +43,8 @@ data class GameSettings(
     val textSize: TextSizePreference = TextSizePreference.NORMAL,
     val leftHandedMode: Boolean = false,
     val reduceFlashes: Boolean = false,
-    val highContrast: Boolean = false
+    val highContrast: Boolean = false,
+    val buyQuantity: BuyQuantity = BuyQuantity.X1
 )
 
 class GameSettingsStore(context: Context) {
@@ -115,7 +127,8 @@ class GameSettingsStore(context: Context) {
             textSize = TextSizePreference.fromRaw(safeString(KEY_TEXT_SIZE, TextSizePreference.NORMAL.name)),
             leftHandedMode = safeBoolean(KEY_LEFT_HANDED, false),
             reduceFlashes = safeBoolean(KEY_REDUCE_FLASHES, false),
-            highContrast = safeBoolean(KEY_HIGH_CONTRAST, false)
+            highContrast = safeBoolean(KEY_HIGH_CONTRAST, false),
+            buyQuantity = BuyQuantity.fromRaw(safeString(KEY_BUY_QUANTITY, BuyQuantity.X1.name))
         )
     }.getOrDefault(GameSettings())
 
@@ -190,6 +203,11 @@ class GameSettingsStore(context: Context) {
         _settings.value = _settings.value.copy(highContrast = enabled)
     }
 
+    fun setBuyQuantity(quantity: BuyQuantity) {
+        prefs?.edit()?.putString(KEY_BUY_QUANTITY, quantity.name)?.apply()
+        _settings.value = _settings.value.copy(buyQuantity = quantity)
+    }
+
     fun getOrInitFirstLaunchEpochMs(nowMs: Long = System.currentTimeMillis()): Long {
         val existing = safeLong(KEY_FIRST_LAUNCH_MS, 0L)
         if (existing > 0L) return existing
@@ -225,6 +243,7 @@ class GameSettingsStore(context: Context) {
         const val KEY_LEFT_HANDED = "left_handed_mode"
         const val KEY_REDUCE_FLASHES = "reduce_flashes"
         const val KEY_HIGH_CONTRAST = "high_contrast_mode"
+        const val KEY_BUY_QUANTITY = "buy_quantity_preference"
         const val KEY_FIRST_LAUNCH_MS = "first_launch_epoch_ms"
         const val KEY_RECORDED_EVENTS = "recorded_telemetry_events"
     }

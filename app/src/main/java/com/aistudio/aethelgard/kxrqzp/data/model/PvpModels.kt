@@ -238,10 +238,10 @@ object PvpRules {
         val newPoints = (state.arenaPoints + deltaPoints).coerceIn(0L, maxPts)
         val goldReward = if (victory) {
             val baseGold = RpgGameCatalog.enemyForStage(maxStage.coerceAtLeast(1L), prestigeCount).goldReward
-            SafeMath.sanitize(baseGold * 8.5 * opponent.tier.rewardMultiplier, min = 50.0)
+            SafeMath.sanitize(baseGold * 5.5 * opponent.tier.rewardMultiplier, min = 40.0)
         } else {
             val baseGold = RpgGameCatalog.enemyForStage(maxStage.coerceAtLeast(1L), prestigeCount).goldReward
-            SafeMath.sanitize(baseGold * 1.5, min = 10.0)
+            SafeMath.sanitize(baseGold * 1.2, min = 10.0)
         }
         val next = state.copy(
             arenaPoints = newPoints,

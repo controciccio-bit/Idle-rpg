@@ -63,7 +63,8 @@ fun DailyWeeklyMissionsList(
     leftHandedMode: Boolean = false,
     onClaimMission: (GeneratedMission) -> Unit,
     onClaimDailyAllClear: () -> Unit,
-    onClaimStreakMilestone: (StreakMilestone) -> Unit
+    onClaimStreakMilestone: (StreakMilestone) -> Unit,
+    onClaimAllMissions: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val state = data.profile.missionState
@@ -84,6 +85,27 @@ fun DailyWeeklyMissionsList(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        if (data.claimableMissionCount > 0) {
+            item(key = "claim_all_missions_bar") {
+                GothicButton(
+                    onClick = onClaimAllMissions,
+                    containerColor = EmeraldReady,
+                    contentColor = ObsidianVoid,
+                    modifier = Modifier
+                        .widthIn(max = 840.dp)
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("claim_all_missions_button")
+                ) {
+                    Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text(
+                        text = stringResource(R.string.claim_all_button, data.claimableMissionCount),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+        }
         // Streak Counter & 3/7/14/30-day Milestones Card
         item {
             GothicPanel(

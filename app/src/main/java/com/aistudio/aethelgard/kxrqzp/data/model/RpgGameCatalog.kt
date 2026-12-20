@@ -118,15 +118,52 @@ data class StatUpgradePreview(
     val netPowerDelta: Double get() = SafeMath.sanitize(powerAfter - powerBefore, min = 0.0)
 }
 
+data class EquipmentMigrationResult(
+    val migratedItems: List<EquipmentItem>,
+    val changedItems: List<EquipmentItem>,
+    val itemsAdjusted: Int,
+    val maxOldLevel: Long,
+    val maxNewLevel: Long,
+    val gemsGranted: Long,
+    val shardsGranted: Double
+)
+
+data class BulkPurchaseQuote(
+    val levelsToBuy: Int,
+    val targetLevel: Long,
+    val totalCost: Double,
+    val cappedByMax: Boolean,
+    val partialAffordability: Boolean,
+    val isMaxMode: Boolean,
+    val singleNextCost: Double,
+    val isExpensive: Boolean
+) {
+    val canAfford: Boolean get() = levelsToBuy > 0
+}
+
+data class EquipBestChange(
+    val slot: EquipSlot,
+    val previousItem: EquipmentItem?,
+    val newItem: EquipmentItem
+)
+
+data class EquipBestPlan(
+    val normalizedEquipment: List<EquipmentItem>,
+    val changes: List<EquipBestChange>,
+    val itemsToEquip: List<EquipmentItem>,
+    val itemsToUnequip: List<EquipmentItem>
+)
+
 object RpgGameCatalog {
 
     const val MAX_TAP_LEVEL = 5_000L
     const val MAX_CRIT_LEVEL = 40L
     const val MAX_GOLD_LEVEL = 2_500L
     const val MAX_COMPANION_LEVEL = 2_500L
-    const val MAX_EQUIPMENT_LEVEL = 999L
+    const val MAX_EQUIPMENT_LEVEL = 25L
     const val MAX_STAGE_CAP = 10_000L
-    const val EMPOWER_GEM_COST = 15L
+    const val EMPOWER_GEM_COST = 25L
+    const val CURRENT_ECONOMY_VERSION = 2
 
     // 5 Rotating gothic biomes changing every 25 stages
     val biomes: List<BiomeDef> = listOf(
@@ -243,9 +280,9 @@ object RpgGameCatalog {
             name = "Kaelen",
             role = "Spadaccino Errante",
             lore = "Primo alleato giurato, colpisce senza sosta con acciaio runico.",
-            unlockCost = 15.0,
-            baseDps = 6.0,
-            growthFactor = 1.09,
+            unlockCost = 20.0,
+            baseDps = 5.0,
+            growthFactor = 1.135,
             roleRes = R.string.comp_kaelen_role,
             loreRes = R.string.comp_kaelen_lore
         ),
@@ -254,9 +291,9 @@ object RpgGameCatalog {
             name = "Lyra",
             role = "Arcanista Stellare",
             lore = "Canali d'energia astrale travolgono i nemici ad ogni secondo.",
-            unlockCost = 95.0,
-            baseDps = 34.0,
-            growthFactor = 1.095,
+            unlockCost = 180.0,
+            baseDps = 28.0,
+            growthFactor = 1.140,
             roleRes = R.string.comp_lyra_role,
             loreRes = R.string.comp_lyra_lore
         ),
@@ -265,9 +302,9 @@ object RpgGameCatalog {
             name = "Vorn",
             role = "Spaccapietre",
             lore = "Un gigante armato di maglio capace di frantumare le corazze dei boss.",
-            unlockCost = 620.0,
-            baseDps = 200.0,
-            growthFactor = 1.10,
+            unlockCost = 1_600.0,
+            baseDps = 160.0,
+            growthFactor = 1.145,
             roleRes = R.string.comp_vorn_role,
             loreRes = R.string.comp_vorn_lore
         ),
@@ -276,9 +313,9 @@ object RpgGameCatalog {
             name = "Sera",
             role = "Lama Crepuscolare",
             lore = "Assassina letale che individua i punti deboli dei guardiani.",
-            unlockCost = 3900.0,
-            baseDps = 1250.0,
-            growthFactor = 1.105,
+            unlockCost = 14_000.0,
+            baseDps = 920.0,
+            growthFactor = 1.150,
             roleRes = R.string.comp_sera_role,
             loreRes = R.string.comp_sera_lore
         ),
@@ -287,9 +324,9 @@ object RpgGameCatalog {
             name = "Aurelius",
             role = "Arcangelo Solare",
             lore = "Invoca la luce della Cittadella per annientare l'Abisso.",
-            unlockCost = 24000.0,
-            baseDps = 7800.0,
-            growthFactor = 1.11,
+            unlockCost = 120_000.0,
+            baseDps = 5_400.0,
+            growthFactor = 1.155,
             roleRes = R.string.comp_aurelius_role,
             loreRes = R.string.comp_aurelius_lore
         )
@@ -486,17 +523,26 @@ object RpgGameCatalog {
         val isBoss = safeStage % 5L == 0L
         val modifier = if (isBoss) bossModifierForStage(safeStage, prestigeCount) else BossModifier.NONE
 
-        // Balanced growth: 1.138^stage stays finite in Double well past Stage 1000 (~1.4e57 at stage 1000!)
-        val baseHp = SafeMath.sanitize(35.0 * 1.138.pow((safeStage - 1L).toDouble()), min = 25.0)
-        val baseGold = SafeMath.sanitize(10.0 * 1.132.pow((safeStage - 1L).toDouble()), min = 6.0)
+        // Closed-economy pacing: Enemy HP (1.215^s) grows faster than Enemy Gold (1.125^s),
+        // preventing exponential runaway while staying well within Double precision past stage 3400.
+        val effectiveStageExp = (safeStage - 1L).coerceAtMost(3_300L).toDouble()
+        val extraStages = (safeStage - 3_301L).coerceAtLeast(0L).toDouble()
+        val baseHp = SafeMath.sanitize(
+            36.0 * 1.215.pow(effectiveStageExp) * 1.015.pow(extraStages),
+            min = 30.0
+        )
+        val baseGold = SafeMath.sanitize(
+            9.0 * 1.125.pow(effectiveStageExp) * 1.010.pow(extraStages),
+            min = 6.0
+        )
 
         val finalHp = if (isBoss) {
-            SafeMath.sanitize(baseHp * 3.6 * modifier.hpMultiplier, min = 100.0)
+            SafeMath.sanitize(baseHp * 3.4 * modifier.hpMultiplier, min = 95.0)
         } else {
             baseHp
         }
         val goldReward = if (isBoss) {
-            SafeMath.sanitize(baseGold * 4.5 * modifier.goldBonusMultiplier, min = 25.0)
+            SafeMath.sanitize(baseGold * 4.2 * modifier.goldBonusMultiplier, min = 24.0)
         } else {
             baseGold
         }
@@ -544,17 +590,17 @@ object RpgGameCatalog {
 
     fun tapUpgradeCost(level: Long): Double {
         val safeLv = (level - 1L).coerceAtLeast(0L).toDouble()
-        return SafeMath.sanitize(ceil(12.0 * 1.09.pow(safeLv)), min = 12.0)
+        return SafeMath.sanitize(ceil(16.0 * 1.160.pow(safeLv)), min = 16.0)
     }
 
     fun critUpgradeCost(level: Long): Double {
         val safeLv = level.coerceAtLeast(0L).toDouble()
-        return SafeMath.sanitize(ceil(35.0 * 1.24.pow(safeLv)), min = 35.0)
+        return SafeMath.sanitize(ceil(45.0 * 1.32.pow(safeLv)), min = 45.0)
     }
 
     fun goldUpgradeCost(level: Long): Double {
         val safeLv = level.coerceAtLeast(0L).toDouble()
-        return SafeMath.sanitize(ceil(30.0 * 1.15.pow(safeLv)), min = 30.0)
+        return SafeMath.sanitize(ceil(40.0 * 1.22.pow(safeLv)), min = 40.0)
     }
 
     fun companionUpgradeCost(def: CompanionDef, currentLevel: Long): Double {
@@ -572,15 +618,16 @@ object RpgGameCatalog {
     }
 
     /**
-     * Continuous milestone scaling every 25 levels so DPS stays competitive past stage 200 and 1000.
+     * Controlled milestone scaling every 25 levels: cost grows 1.14^25 (~26.5x) while
+     * DPS milestone grants 1.65x so progression slows naturally and favors Ascension.
      */
     fun companionMilestoneMultiplier(level: Long): Double {
         if (level <= 0L) return 1.0
         var mult = 1.0
-        if (level >= 10L) mult *= 2.0
+        if (level >= 10L) mult *= 1.50
         val tiers25 = (level / 25L).coerceAtMost(80L)
         if (tiers25 > 0L) {
-            mult *= 2.60.pow(tiers25.toDouble())
+            mult *= 1.65.pow(tiers25.toDouble())
         }
         return SafeMath.sanitize(mult, min = 1.0)
     }
@@ -592,7 +639,7 @@ object RpgGameCatalog {
 
     fun heroTapMilestoneMultiplier(level: Long): Double {
         val tiers25 = ((level - 1L).coerceAtLeast(0L) / 25L).coerceAtMost(80L)
-        return if (tiers25 > 0L) SafeMath.sanitize(2.40.pow(tiers25.toDouble()), min = 1.0) else 1.0
+        return if (tiers25 > 0L) SafeMath.sanitize(1.55.pow(tiers25.toDouble()), min = 1.0) else 1.0
     }
 
     fun nextHeroTapMilestone(level: Long): Long =
@@ -667,43 +714,90 @@ object RpgGameCatalog {
     fun talentCost(def: TalentDef, currentLevel: Long): Double =
         SafeMath.sanitize(def.baseShardCost + currentLevel * 2.0, min = def.baseShardCost)
 
+    fun maxUpgradeLevelFor(item: EquipmentItem): Long =
+        Rarity.fromRaw(item.rarity).maxUpgradeLevel
+
+    fun isItemAtMaxLevel(item: EquipmentItem): Boolean =
+        item.upgradeLevel >= maxUpgradeLevelFor(item)
+
+    fun additiveLevelMultiplier(rarity: Rarity, level: Long): Double =
+        1.0 + (level.coerceAtLeast(1L) - 1L).toDouble() * rarity.upgradeBonusPctPerLevel
+
+    fun recoveredBaseStats(item: EquipmentItem): Pair<Double, Double> {
+        val rarity = Rarity.fromRaw(item.rarity)
+        val clampedLv = item.upgradeLevel.coerceIn(1L, rarity.maxUpgradeLevel)
+        val curMult = additiveLevelMultiplier(rarity, clampedLv).coerceAtLeast(1.0)
+        val baseAtk = SafeMath.sanitize(item.atkBonus / curMult, min = 1.0)
+        val baseDps = SafeMath.sanitize(item.dpsMultiplierPct / curMult, min = 1.0)
+        return baseAtk to baseDps
+    }
+
+    fun empowerGemCost(item: EquipmentItem): Long {
+        val rarity = Rarity.fromRaw(item.rarity)
+        val safeLv = item.upgradeLevel.coerceIn(1L, rarity.maxUpgradeLevel)
+        val base = 20L + rarity.ordinal * 15L
+        val step = 25L + rarity.ordinal * 20L
+        return base + (safeLv - 1L) * step
+    }
+
     fun equipmentUpgradeCost(item: EquipmentItem): Double {
-        val rarityFactor = when (Rarity.fromRaw(item.rarity)) {
+        val rarity = Rarity.fromRaw(item.rarity)
+        val slot = EquipSlot.fromRaw(item.slot)
+        val rarityFactor = when (rarity) {
             Rarity.COMMON -> 1.0
-            Rarity.RARE -> 1.8
-            Rarity.EPIC -> 3.0
-            Rarity.LEGENDARY -> 5.0
+            Rarity.RARE -> 2.0
+            Rarity.EPIC -> 3.6
+            Rarity.LEGENDARY -> 6.5
         }
-        val safeLv = (item.upgradeLevel - 1L).coerceAtLeast(0L).toDouble()
-        return SafeMath.sanitize(ceil(45.0 * rarityFactor * 1.18.pow(safeLv)), min = 45.0)
+        val (baseAtk, baseDps) = recoveredBaseStats(item)
+        val slotStageFactor = when (slot) {
+            EquipSlot.WEAPON -> baseAtk / (12.0 * rarity.statScale)
+            EquipSlot.RING -> baseAtk / (6.0 * rarity.statScale)
+            EquipSlot.ARMOR -> maxOf(baseAtk / (3.0 * rarity.statScale), baseDps / (8.0 * rarity.statScale))
+            EquipSlot.AMULET -> maxOf(baseAtk / (3.0 * rarity.statScale), baseDps / (10.0 * rarity.statScale))
+        }.coerceIn(1.0, 1e60)
+        val tierScale = SafeMath.sanitize(slotStageFactor.pow(1.45), min = 1.0, max = 1e90)
+        val safeLv = (item.upgradeLevel - 1L).coerceAtLeast(0L).coerceAtMost(rarity.maxUpgradeLevel).toDouble()
+        return SafeMath.sanitize(ceil(60.0 * rarityFactor * tierScale * 2.15.pow(safeLv)), min = 60.0)
     }
 
     fun nextUpgradedEquipment(item: EquipmentItem): EquipmentItem {
-        val nextLv = (item.upgradeLevel + 1L).coerceAtMost(MAX_EQUIPMENT_LEVEL)
+        val rarity = Rarity.fromRaw(item.rarity)
+        val maxLv = rarity.maxUpgradeLevel
+        if (item.upgradeLevel >= maxLv) return item
+        val nextLv = (item.upgradeLevel + 1L).coerceAtMost(maxLv)
+        val (baseAtk, baseDps) = recoveredBaseStats(item)
+        val nextMult = additiveLevelMultiplier(rarity, nextLv)
         return item.copy(
             upgradeLevel = nextLv,
-            atkBonus = SafeMath.sanitize(maxOf(item.atkBonus * 1.24, item.atkBonus + 3.0), min = 1.0),
-            dpsMultiplierPct = SafeMath.sanitize(maxOf(item.dpsMultiplierPct * 1.18, item.dpsMultiplierPct + 2.0), min = 1.0)
+            atkBonus = SafeMath.sanitize(baseAtk * nextMult, min = 1.0),
+            dpsMultiplierPct = SafeMath.sanitize(baseDps * nextMult, min = 1.0)
         )
     }
 
     fun nextEmpoweredEquipment(item: EquipmentItem): EquipmentItem {
-        val nextLv = (item.upgradeLevel + 2L).coerceAtMost(MAX_EQUIPMENT_LEVEL)
+        val rarity = Rarity.fromRaw(item.rarity)
+        val maxLv = rarity.maxUpgradeLevel
+        if (item.upgradeLevel >= maxLv) return item
+        val nextLv = (item.upgradeLevel + 1L).coerceAtMost(maxLv)
+        val (baseAtk, baseDps) = recoveredBaseStats(item)
+        val nextMult = additiveLevelMultiplier(rarity, nextLv)
         val slot = EquipSlot.fromRaw(item.slot)
-        val nextCrit = if (item.critBonusPct > 0L || slot == EquipSlot.WEAPON || slot == EquipSlot.RING) {
-            (item.critBonusPct + 1L).coerceAtMost(500L)
+        val grantMilestoneBonus = nextLv % 3L == 0L || nextLv == maxLv
+        val nextCrit = if (grantMilestoneBonus && (item.critBonusPct > 0L || slot == EquipSlot.WEAPON || slot == EquipSlot.RING)) {
+            (item.critBonusPct + 1L).coerceAtMost(35L)
         } else {
             item.critBonusPct
         }
-        val nextGold = if (item.goldBonusPct > 0L || slot == EquipSlot.ARMOR || slot == EquipSlot.AMULET) {
-            (item.goldBonusPct + 4L).coerceAtMost(10_000L)
+        val nextGold = if (grantMilestoneBonus && (item.goldBonusPct > 0L || slot == EquipSlot.ARMOR || slot == EquipSlot.AMULET)) {
+            (item.goldBonusPct + 2L).coerceAtMost(80L)
         } else {
             item.goldBonusPct
         }
         return item.copy(
             upgradeLevel = nextLv,
-            atkBonus = SafeMath.sanitize(maxOf(item.atkBonus * 1.38, item.atkBonus + 8.0), min = 1.0),
-            dpsMultiplierPct = SafeMath.sanitize(maxOf(item.dpsMultiplierPct * 1.28, item.dpsMultiplierPct + 6.0), min = 1.0),
+            atkBonus = SafeMath.sanitize(baseAtk * nextMult, min = 1.0),
+            dpsMultiplierPct = SafeMath.sanitize(baseDps * nextMult, min = 1.0),
             critBonusPct = nextCrit,
             goldBonusPct = nextGold
         )
@@ -715,10 +809,10 @@ object RpgGameCatalog {
         talents: Map<String, Long> = emptyMap()
     ): Double {
         val safeStage = (maxStage - 1L).coerceAtLeast(0L).toDouble()
-        val base = SafeMath.sanitize(ceil(120.0 * 1.13.pow(safeStage)), min = 120.0)
+        val base = SafeMath.sanitize(ceil(160.0 * 1.13.pow(safeStage)), min = 160.0)
         val eventScale = if (weeklyEvent == WeeklyEventType.MASTER_FORGE) 0.80 else 1.0
         val masteryDiscount = MasteryCatalog.forgeCostDiscountScale(talents)
-        return SafeMath.sanitize(ceil(base * eventScale * masteryDiscount), min = 80.0)
+        return SafeMath.sanitize(ceil(base * eventScale * masteryDiscount), min = 100.0)
     }
 
     fun computePrestigeShards(
@@ -727,11 +821,145 @@ object RpgGameCatalog {
         talents: Map<String, Long> = emptyMap()
     ): Double {
         if (stage < 15L) return 0.0
-        val raw = floor(1.5 * ((stage - 5L).coerceAtLeast(10L) / 10.0).pow(1.65))
+        val raw = floor(1.2 * ((stage - 5L).coerceAtLeast(10L) / 10.0).pow(1.45))
         val base = SafeMath.sanitize(raw, min = 1.0)
         val eventScale = if (weeklyEvent == WeeklyEventType.ASTRAL_RIFT) 1.30 else 1.0
         val masteryScale = MasteryCatalog.prestigeGainMultiplier(talents)
         return SafeMath.sanitize(ceil(base * eventScale * masteryScale), min = 1.0)
+    }
+
+    /**
+     * Lossless/fair one-time equipment migration to the rebalanced rarity-cap additive economy:
+     * - Clamps any legacy item above its rarity cap (Common 10, Rare 15, Epic 20, Legendary 25).
+     * - Normalizes exponential legacy stat bloat into the canonical additive curve for maxStage.
+     * - Compensates excess levels / trimmed bloat with Gems and Astral Shards.
+     */
+    fun migrateEquipmentEconomy(
+        equipment: List<EquipmentItem>,
+        maxStage: Long,
+        forceLegacyCheck: Boolean = false
+    ): EquipmentMigrationResult {
+        if (equipment.isEmpty()) {
+            return EquipmentMigrationResult(
+                migratedItems = emptyList(),
+                changedItems = emptyList(),
+                itemsAdjusted = 0,
+                maxOldLevel = 1L,
+                maxNewLevel = 1L,
+                gemsGranted = 0L,
+                shardsGranted = 0.0
+            )
+        }
+        val safeStage = maxStage.coerceAtLeast(1L)
+        var adjustedCount = 0
+        var maxOldLv = 1L
+        var maxNewLv = 1L
+        var totalGems = 0L
+        var totalShards = 0.0
+        val changedItems = mutableListOf<EquipmentItem>()
+
+        val migrated = equipment.map { item ->
+            val rarity = Rarity.fromRaw(item.rarity)
+            val slot = EquipSlot.fromRaw(item.slot)
+            val cap = rarity.maxUpgradeLevel
+
+            val stageScale = SafeMath.sanitize(
+                (1.0 + safeStage * 0.35) * 1.028.pow(safeStage.coerceAtMost(2000L).toDouble()) * rarity.statScale,
+                min = 1.0
+            )
+            val canonicalAtkLv1 = when (slot) {
+                EquipSlot.WEAPON -> SafeMath.sanitize(12.0 * stageScale, min = 1.0)
+                EquipSlot.RING -> SafeMath.sanitize(6.0 * stageScale, min = 1.0)
+                else -> SafeMath.sanitize(3.0 * stageScale, min = 1.0)
+            }
+            val canonicalDpsLv1 = when (slot) {
+                EquipSlot.ARMOR -> SafeMath.sanitize(8.0 * rarity.statScale + safeStage * 0.85, min = 1.0)
+                EquipSlot.AMULET -> SafeMath.sanitize(10.0 * rarity.statScale + safeStage * 1.05, min = 1.0)
+                else -> SafeMath.sanitize(4.0 * rarity.statScale + safeStage * 0.35, min = 1.0)
+            }
+
+            val capMult = additiveLevelMultiplier(rarity, cap)
+            val atkCeiling = maxOf(500.0, canonicalAtkLv1 * capMult * 2.2)
+            val dpsCeiling = maxOf(150.0, canonicalDpsLv1 * capMult * 2.2)
+
+            val exceedsCap = item.upgradeLevel > cap
+            val exceedsPowerCeiling = item.atkBonus > atkCeiling || item.dpsMultiplierPct > dpsCeiling
+            val preRebalanceUpgraded = forceLegacyCheck && item.upgradeLevel > 1L
+
+            if (!exceedsCap && !exceedsPowerCeiling && !preRebalanceUpgraded) {
+                item
+            } else {
+                val oldLv = item.upgradeLevel.coerceAtLeast(1L)
+                val newLv = oldLv.coerceIn(1L, cap)
+                val excessLevels = (oldLv - cap).coerceAtLeast(0L)
+                val targetMult = additiveLevelMultiplier(rarity, newLv)
+
+                val minStarterAtk = when (slot) {
+                    EquipSlot.WEAPON -> 12.0
+                    EquipSlot.RING -> 6.0
+                    else -> 3.0
+                } * rarity.statScale
+                val minStarterDps = when (slot) {
+                    EquipSlot.ARMOR -> 8.0
+                    EquipSlot.AMULET -> 10.0
+                    else -> 4.0
+                } * rarity.statScale
+
+                val newAtk = if (exceedsCap || exceedsPowerCeiling) {
+                    minOf(item.atkBonus, canonicalAtkLv1 * targetMult).coerceAtLeast(minStarterAtk * targetMult)
+                } else {
+                    val legacyGuessBase = (item.atkBonus / 1.24.pow((oldLv - 1L).coerceAtMost(40L).toDouble()))
+                        .coerceIn(minStarterAtk, canonicalAtkLv1)
+                    legacyGuessBase * targetMult
+                }
+                val newDps = if (exceedsCap || exceedsPowerCeiling) {
+                    minOf(item.dpsMultiplierPct, canonicalDpsLv1 * targetMult).coerceAtLeast(minStarterDps * targetMult)
+                } else {
+                    val legacyGuessBase = (item.dpsMultiplierPct / 1.18.pow((oldLv - 1L).coerceAtMost(40L).toDouble()))
+                        .coerceIn(minStarterDps, canonicalDpsLv1)
+                    legacyGuessBase * targetMult
+                }
+                val critCap = (1L + rarity.ordinal * 2L + (newLv / 3L) + 2L).coerceAtMost(35L)
+                val goldCap = (5L + rarity.ordinal * 6L + (newLv / 3L) * 2L + 4L).coerceAtMost(80L)
+
+                val updatedItem = item.copy(
+                    upgradeLevel = newLv,
+                    atkBonus = SafeMath.sanitize(newAtk, min = 1.0),
+                    dpsMultiplierPct = SafeMath.sanitize(newDps, min = 1.0),
+                    critBonusPct = item.critBonusPct.coerceIn(0L, critCap),
+                    goldBonusPct = item.goldBonusPct.coerceIn(0L, goldCap)
+                )
+
+                val itemGems = if (excessLevels > 0L) {
+                    (excessLevels * (1L + rarity.ordinal)).coerceIn(10L, 500L)
+                } else {
+                    15L
+                }
+                val itemShards = if (excessLevels > 0L) {
+                    1.0 + floor(excessLevels / 25.0)
+                } else {
+                    1.0
+                }
+
+                adjustedCount++
+                maxOldLv = maxOf(maxOldLv, oldLv)
+                maxNewLv = maxOf(maxNewLv, newLv)
+                totalGems = (totalGems + itemGems).coerceAtMost(2_000L)
+                totalShards = (totalShards + itemShards).coerceAtMost(250.0)
+                changedItems.add(updatedItem)
+                updatedItem
+            }
+        }
+
+        return EquipmentMigrationResult(
+            migratedItems = migrated,
+            changedItems = changedItems,
+            itemsAdjusted = adjustedCount,
+            maxOldLevel = maxOldLv,
+            maxNewLevel = maxNewLv,
+            gemsGranted = totalGems,
+            shardsGranted = totalShards
+        )
     }
 
     const val MAX_INVENTORY_SIZE = 60
@@ -916,7 +1144,7 @@ object RpgGameCatalog {
         val goldMultiplier = SafeMath.sanitize(
             (
                 1.0 +
-                    profile.goldBonusLevel.coerceIn(0L, MAX_GOLD_LEVEL) * 0.15 +
+                    profile.goldBonusLevel.coerceIn(0L, MAX_GOLD_LEVEL) * 0.10 +
                     equipGoldPct / 100.0 +
                     traits.goldBonusFraction
                 ) * heroClass.goldBonusMultiplier *
@@ -1089,6 +1317,43 @@ object RpgGameCatalog {
         )
     }
 
+    fun previewEquipmentUpgrade(
+        profile: PlayerProfile,
+        equipment: List<EquipmentItem>,
+        item: EquipmentItem,
+        weeklyEvent: WeeklyEventType? = null
+    ): StatUpgradePreview {
+        val rarity = Rarity.fromRaw(item.rarity)
+        val maxLv = rarity.maxUpgradeLevel
+        val beforeStats = computeStats(profile, equipment, weeklyEvent)
+        if (item.upgradeLevel >= maxLv) {
+            return StatUpgradePreview(
+                currentLabel = "Lv.${item.upgradeLevel}/$maxLv",
+                nextLabel = "Lv.$maxLv/$maxLv",
+                powerBefore = beforeStats.totalPower,
+                powerAfter = beforeStats.totalPower
+            )
+        }
+        val upgraded = nextUpgradedEquipment(item)
+        val simulatedEquip = if (item.equipped) {
+            equipment.map { if (it.id == item.id) upgraded else it }
+        } else {
+            equipment
+        }
+        val afterStats = computeStats(profile, simulatedEquip, weeklyEvent)
+        val unequippedScoreDelta = if (item.equipped) {
+            afterStats.totalPower
+        } else {
+            beforeStats.totalPower + (equipmentPowerScore(upgraded) - equipmentPowerScore(item)).coerceAtLeast(0.0)
+        }
+        return StatUpgradePreview(
+            currentLabel = "Lv.${item.upgradeLevel}/$maxLv",
+            nextLabel = "Lv.${upgraded.upgradeLevel}/$maxLv",
+            powerBefore = beforeStats.totalPower,
+            powerAfter = unequippedScoreDelta
+        )
+    }
+
     fun previewCompanionUpgrade(
         profile: PlayerProfile,
         equipment: List<EquipmentItem>,
@@ -1119,6 +1384,313 @@ object RpgGameCatalog {
             powerAfter = afterStats.totalPower,
             nextMilestoneLevel = nextCompanionMilestone(currentLv)
         )
+    }
+
+    private fun computeBulkQuote(
+        currentLevel: Long,
+        maxLevel: Long,
+        availableGold: Double,
+        requestedLevels: Int?,
+        costAtLevel: (Long) -> Double
+    ): BulkPurchaseQuote {
+        val safeGold = SafeMath.sanitize(availableGold, min = 0.0)
+        val safeCur = currentLevel.coerceIn(0L, maxLevel)
+        val isMaxMode = requestedLevels == null
+        val remainingToCap = (maxLevel - safeCur).coerceAtLeast(0L)
+        if (remainingToCap <= 0L) {
+            return BulkPurchaseQuote(
+                levelsToBuy = 0,
+                targetLevel = safeCur,
+                totalCost = 0.0,
+                cappedByMax = true,
+                partialAffordability = false,
+                isMaxMode = isMaxMode,
+                singleNextCost = 0.0,
+                isExpensive = false
+            )
+        }
+        val singleNext = SafeMath.sanitize(costAtLevel(safeCur), min = 0.0)
+        val desiredCount = if (requestedLevels == null) {
+            remainingToCap.coerceAtMost(2_500L).toInt()
+        } else {
+            requestedLevels.coerceAtLeast(1).toLong().coerceAtMost(remainingToCap).toInt()
+        }
+        val cappedByMax = requestedLevels != null && requestedLevels.toLong() >= remainingToCap
+
+        var total = 0.0
+        var bought = 0
+        for (i in 0 until desiredCount) {
+            val stepCost = SafeMath.sanitize(costAtLevel(safeCur + i), min = 0.0)
+            if (!stepCost.isFinite() || stepCost <= 0.0) break
+            val nextTotal = total + stepCost
+            if (!nextTotal.isFinite()) break
+            if (nextTotal <= safeGold + 1e-6) {
+                total = nextTotal
+                bought++
+            } else {
+                break
+            }
+        }
+        val partialAffordability = bought > 0 && bought < desiredCount && !isMaxMode
+        val isExpensive = isMaxMode && bought > 0 && (
+            total >= 1_000.0 ||
+                (safeGold > 0.0 && bought >= 2 && total >= safeGold * 0.50)
+            )
+        val finalTarget = (safeCur + bought).coerceAtMost(maxLevel)
+        return BulkPurchaseQuote(
+            levelsToBuy = bought,
+            targetLevel = finalTarget,
+            totalCost = SafeMath.sanitize(total, min = 0.0),
+            cappedByMax = cappedByMax || (isMaxMode && finalTarget >= maxLevel),
+            partialAffordability = partialAffordability,
+            isMaxMode = isMaxMode,
+            singleNextCost = singleNext,
+            isExpensive = isExpensive
+        )
+    }
+
+    fun quoteHeroTapPurchase(
+        currentLevel: Long,
+        availableGold: Double,
+        requestedLevels: Int?
+    ): BulkPurchaseQuote = computeBulkQuote(
+        currentLevel = currentLevel.coerceAtLeast(1L),
+        maxLevel = MAX_TAP_LEVEL,
+        availableGold = availableGold,
+        requestedLevels = requestedLevels,
+        costAtLevel = { lv -> tapUpgradeCost(lv) }
+    )
+
+    fun quoteHeroCritPurchase(
+        currentLevel: Long,
+        availableGold: Double,
+        requestedLevels: Int?
+    ): BulkPurchaseQuote = computeBulkQuote(
+        currentLevel = currentLevel.coerceAtLeast(0L),
+        maxLevel = MAX_CRIT_LEVEL,
+        availableGold = availableGold,
+        requestedLevels = requestedLevels,
+        costAtLevel = { lv -> critUpgradeCost(lv) }
+    )
+
+    fun quoteHeroGoldPurchase(
+        currentLevel: Long,
+        availableGold: Double,
+        requestedLevels: Int?
+    ): BulkPurchaseQuote = computeBulkQuote(
+        currentLevel = currentLevel.coerceAtLeast(0L),
+        maxLevel = MAX_GOLD_LEVEL,
+        availableGold = availableGold,
+        requestedLevels = requestedLevels,
+        costAtLevel = { lv -> goldUpgradeCost(lv) }
+    )
+
+    fun quoteCompanionPurchase(
+        def: CompanionDef,
+        currentLevel: Long,
+        availableGold: Double,
+        requestedLevels: Int?
+    ): BulkPurchaseQuote = computeBulkQuote(
+        currentLevel = currentLevel.coerceAtLeast(0L),
+        maxLevel = MAX_COMPANION_LEVEL,
+        availableGold = availableGold,
+        requestedLevels = requestedLevels,
+        costAtLevel = { lv -> companionUpgradeCost(def, lv) }
+    )
+
+    fun applyEquipmentMultiUpgrade(item: EquipmentItem, levelsToAdd: Int): EquipmentItem {
+        if (levelsToAdd <= 0) return item
+        val rarity = Rarity.fromRaw(item.rarity)
+        val maxLv = rarity.maxUpgradeLevel
+        if (item.upgradeLevel >= maxLv) return item
+        val nextLv = (item.upgradeLevel + levelsToAdd).coerceAtMost(maxLv)
+        val (baseAtk, baseDps) = recoveredBaseStats(item)
+        val nextMult = additiveLevelMultiplier(rarity, nextLv)
+        return item.copy(
+            upgradeLevel = nextLv,
+            atkBonus = SafeMath.sanitize(baseAtk * nextMult, min = 1.0),
+            dpsMultiplierPct = SafeMath.sanitize(baseDps * nextMult, min = 1.0)
+        )
+    }
+
+    fun quoteEquipmentUpgrade(
+        item: EquipmentItem,
+        availableGold: Double,
+        requestedLevels: Int?
+    ): BulkPurchaseQuote {
+        val rarity = Rarity.fromRaw(item.rarity)
+        val maxLv = rarity.maxUpgradeLevel
+        val startLv = item.upgradeLevel.coerceIn(1L, maxLv)
+        return computeBulkQuote(
+            currentLevel = startLv,
+            maxLevel = maxLv,
+            availableGold = availableGold,
+            requestedLevels = requestedLevels,
+            costAtLevel = { lv ->
+                equipmentUpgradeCost(item.copy(upgradeLevel = lv))
+            }
+        )
+    }
+
+    fun previewTapMultiUpgrade(
+        profile: PlayerProfile,
+        equipment: List<EquipmentItem>,
+        levelsToAdd: Int,
+        weeklyEvent: WeeklyEventType? = null
+    ): StatUpgradePreview {
+        val safeAdd = levelsToAdd.coerceAtLeast(0)
+        val before = computeStats(profile, equipment, weeklyEvent)
+        val targetLv = (profile.tapDamageLevel + safeAdd).coerceAtMost(MAX_TAP_LEVEL)
+        val after = computeStats(profile.copy(tapDamageLevel = targetLv), equipment, weeklyEvent)
+        return StatUpgradePreview(
+            currentLabel = formatCompactNumber(before.tapDamage),
+            nextLabel = formatCompactNumber(after.tapDamage),
+            powerBefore = before.totalPower,
+            powerAfter = after.totalPower,
+            nextMilestoneLevel = nextHeroTapMilestone(profile.tapDamageLevel)
+        )
+    }
+
+    fun previewCritMultiUpgrade(
+        profile: PlayerProfile,
+        equipment: List<EquipmentItem>,
+        levelsToAdd: Int,
+        weeklyEvent: WeeklyEventType? = null
+    ): StatUpgradePreview {
+        val safeAdd = levelsToAdd.coerceAtLeast(0)
+        val before = computeStats(profile, equipment, weeklyEvent)
+        val targetLv = (profile.critChanceLevel + safeAdd).coerceAtMost(MAX_CRIT_LEVEL)
+        val after = computeStats(profile.copy(critChanceLevel = targetLv), equipment, weeklyEvent)
+        return StatUpgradePreview(
+            currentLabel = "${String.format(Locale.US, "%.1f", before.critChancePct)}%",
+            nextLabel = "${String.format(Locale.US, "%.1f", after.critChancePct)}%",
+            powerBefore = before.totalPower,
+            powerAfter = after.totalPower
+        )
+    }
+
+    fun previewGoldMultiUpgrade(
+        profile: PlayerProfile,
+        equipment: List<EquipmentItem>,
+        levelsToAdd: Int,
+        weeklyEvent: WeeklyEventType? = null
+    ): StatUpgradePreview {
+        val safeAdd = levelsToAdd.coerceAtLeast(0)
+        val before = computeStats(profile, equipment, weeklyEvent)
+        val targetLv = (profile.goldBonusLevel + safeAdd).coerceAtMost(MAX_GOLD_LEVEL)
+        val after = computeStats(profile.copy(goldBonusLevel = targetLv), equipment, weeklyEvent)
+        return StatUpgradePreview(
+            currentLabel = "${String.format(Locale.US, "%.2f", before.goldMultiplier)}x",
+            nextLabel = "${String.format(Locale.US, "%.2f", after.goldMultiplier)}x",
+            powerBefore = before.totalPower,
+            powerAfter = after.totalPower
+        )
+    }
+
+    fun previewEquipmentMultiUpgrade(
+        profile: PlayerProfile,
+        equipment: List<EquipmentItem>,
+        item: EquipmentItem,
+        levelsToAdd: Int,
+        weeklyEvent: WeeklyEventType? = null
+    ): StatUpgradePreview {
+        val rarity = Rarity.fromRaw(item.rarity)
+        val maxLv = rarity.maxUpgradeLevel
+        val beforeStats = computeStats(profile, equipment, weeklyEvent)
+        if (levelsToAdd <= 0 || item.upgradeLevel >= maxLv) {
+            return StatUpgradePreview(
+                currentLabel = "Lv.${item.upgradeLevel}/$maxLv",
+                nextLabel = "Lv.${item.upgradeLevel.coerceAtMost(maxLv)}/$maxLv",
+                powerBefore = beforeStats.totalPower,
+                powerAfter = beforeStats.totalPower
+            )
+        }
+        val upgraded = applyEquipmentMultiUpgrade(item, levelsToAdd)
+        val simulatedEquip = if (item.equipped) {
+            equipment.map { if (it.id == item.id) upgraded else it }
+        } else {
+            equipment
+        }
+        val afterStats = computeStats(profile, simulatedEquip, weeklyEvent)
+        val effectivePowerAfter = if (item.equipped) {
+            afterStats.totalPower
+        } else {
+            beforeStats.totalPower + (equipmentPowerScore(upgraded) - equipmentPowerScore(item)).coerceAtLeast(0.0)
+        }
+        return StatUpgradePreview(
+            currentLabel = "Lv.${item.upgradeLevel}/$maxLv",
+            nextLabel = "Lv.${upgraded.upgradeLevel}/$maxLv",
+            powerBefore = beforeStats.totalPower,
+            powerAfter = effectivePowerAfter
+        )
+    }
+
+    fun computeEquipBestPlan(equipment: List<EquipmentItem>): EquipBestPlan {
+        if (equipment.isEmpty()) {
+            return EquipBestPlan(emptyList(), emptyList(), emptyList(), emptyList())
+        }
+        val currentEquippedBySlot = effectiveEquippedBySlot(equipment)
+        val bestBySlot = equipment
+            .groupBy { EquipSlot.fromRaw(it.slot) }
+            .mapValues { (_, itemsInSlot) ->
+                itemsInSlot.sortedWith(strongestItemComparator).first()
+            }
+        val winnerIds = bestBySlot.values.map { it.id }.toSet()
+
+        val changes = mutableListOf<EquipBestChange>()
+        val toEquip = mutableListOf<EquipmentItem>()
+        val toUnequip = mutableListOf<EquipmentItem>()
+
+        for (slot in EquipSlot.entries) {
+            val best = bestBySlot[slot] ?: continue
+            val current = currentEquippedBySlot[slot]
+            if (current == null || current.id != best.id) {
+                changes.add(EquipBestChange(slot = slot, previousItem = current, newItem = best))
+            }
+        }
+
+        val updated = equipment.map { item ->
+            val shouldEquip = item.id in winnerIds && bestBySlot[EquipSlot.fromRaw(item.slot)]?.id == item.id
+            when {
+                shouldEquip && !item.equipped -> {
+                    val eq = item.copy(equipped = true)
+                    toEquip.add(eq)
+                    eq
+                }
+                !shouldEquip && item.equipped -> {
+                    val un = item.copy(equipped = false)
+                    toUnequip.add(un)
+                    un
+                }
+                else -> item
+            }
+        }
+        val normalized = normalizeEquippedPerSlot(updated).first
+        return EquipBestPlan(
+            normalizedEquipment = normalized,
+            changes = changes,
+            itemsToEquip = toEquip,
+            itemsToUnequip = toUnequip
+        )
+    }
+
+    fun previewPostPrestigeStats(
+        profile: PlayerProfile,
+        equipment: List<EquipmentItem>,
+        shardsGained: Double,
+        weeklyEvent: WeeklyEventType? = null
+    ): ComputedStats {
+        val simulated = profile.copy(
+            stage = 1L,
+            gold = 50.0,
+            tapDamageLevel = 1L,
+            critChanceLevel = 0L,
+            goldBonusLevel = 0L,
+            companions = mapOf("kaelen" to 1L),
+            astralShards = SafeMath.sanitize(profile.astralShards + shardsGained.coerceAtLeast(0.0), min = 0.0),
+            prestigeCount = profile.prestigeCount + 1L
+        )
+        return computeStats(simulated, equipment, weeklyEvent)
     }
 
     fun forgeRarityProbabilities(
@@ -1201,7 +1773,7 @@ object RpgGameCatalog {
             }
             "$baseName ${prefixes.random()}"
         }
-        val stageScale = SafeMath.sanitize((1.0 + maxStage * 0.45) * 1.04.pow(maxStage.coerceAtMost(2000L).toDouble()) * rarity.statScale, min = 1.0)
+        val stageScale = SafeMath.sanitize((1.0 + maxStage * 0.35) * 1.028.pow(maxStage.coerceAtMost(2000L).toDouble()) * rarity.statScale, min = 1.0)
 
         val atkBonus = when (slot) {
             EquipSlot.WEAPON -> SafeMath.sanitize(12.0 * stageScale, min = 1.0)
@@ -1209,9 +1781,9 @@ object RpgGameCatalog {
             else -> SafeMath.sanitize(3.0 * stageScale, min = 1.0)
         }
         val dpsPct = when (slot) {
-            EquipSlot.ARMOR -> SafeMath.sanitize(8.0 * rarity.statScale + maxStage * 1.2, min = 1.0)
-            EquipSlot.AMULET -> SafeMath.sanitize(10.0 * rarity.statScale + maxStage * 1.5, min = 1.0)
-            else -> SafeMath.sanitize(4.0 * rarity.statScale + maxStage * 0.4, min = 1.0)
+            EquipSlot.ARMOR -> SafeMath.sanitize(8.0 * rarity.statScale + maxStage * 0.85, min = 1.0)
+            EquipSlot.AMULET -> SafeMath.sanitize(10.0 * rarity.statScale + maxStage * 1.05, min = 1.0)
+            else -> SafeMath.sanitize(4.0 * rarity.statScale + maxStage * 0.35, min = 1.0)
         }
         val critPct = if (slot == EquipSlot.RING || slot == EquipSlot.WEAPON) {
             (1L + rarity.ordinal * 2L)

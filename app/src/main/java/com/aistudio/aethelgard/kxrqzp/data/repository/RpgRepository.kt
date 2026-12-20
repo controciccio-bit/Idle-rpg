@@ -360,7 +360,7 @@ class RpgRepository(
                 "name" to newItem.name.trim().take(60).ifBlank { "Reliquia Antica" },
                 "slot" to EquipSlot.fromRaw(newItem.slot).name,
                 "rarity" to Rarity.fromRaw(newItem.rarity).name,
-                "upgradeLevel" to newItem.upgradeLevel.coerceIn(1L, 999L),
+                "upgradeLevel" to newItem.upgradeLevel.coerceIn(1L, RpgGameCatalog.maxUpgradeLevelFor(newItem)),
                 "atkBonus" to SafeMath.sanitize(newItem.atkBonus, min = 0.0, max = 1e150),
                 "dpsMultiplierPct" to SafeMath.sanitize(newItem.dpsMultiplierPct, min = 0.0, max = 1e150),
                 "critBonusPct" to newItem.critBonusPct.coerceIn(0L, 500L),
@@ -476,7 +476,8 @@ class RpgRepository(
             val uid = requireUserId()
             check(uid == userId) { "UID non corrispondente" }
             require(item.id.isNotBlank()) { "ID oggetto non valido" }
-            require(item.upgradeLevel < RpgGameCatalog.MAX_EQUIPMENT_LEVEL) { "Livello massimo raggiunto" }
+            val maxRarityLv = RpgGameCatalog.maxUpgradeLevelFor(item)
+            require(item.upgradeLevel < maxRarityLv) { "Livello massimo raggiunto" }
 
             val upgraded = RpgGameCatalog.nextUpgradedEquipment(item)
             val userRef = db.collection("users").document(uid)
@@ -486,7 +487,7 @@ class RpgRepository(
             batch.update(
                 itemRef,
                 mapOf(
-                    "upgradeLevel" to upgraded.upgradeLevel.coerceIn(1L, 999L),
+                    "upgradeLevel" to upgraded.upgradeLevel.coerceIn(1L, maxRarityLv),
                     "atkBonus" to SafeMath.sanitize(upgraded.atkBonus, min = 1.0, max = 1e150),
                     "dpsMultiplierPct" to SafeMath.sanitize(upgraded.dpsMultiplierPct, min = 1.0, max = 1e150),
                     "critBonusPct" to upgraded.critBonusPct.coerceIn(0L, 500L),
@@ -511,13 +512,97 @@ class RpgRepository(
         }
     }
 
+    suspend fun upgradeEquipmentMulti(
+        userId: String,
+        item: EquipmentItem,
+        upgradedItem: EquipmentItem,
+        newGold: Double
+    ): Result<Unit> {
+        val path = "users/$userId/equipment/${item.id}"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "UID non corrispondente" }
+            require(item.id.isNotBlank()) { "ID oggetto non valido" }
+            val maxRarityLv = RpgGameCatalog.maxUpgradeLevelFor(item)
+            require(upgradedItem.upgradeLevel <= maxRarityLv) { "Livello massimo superato" }
+            require(upgradedItem.upgradeLevel > item.upgradeLevel) { "Nessun livello aggiunto" }
+
+            val userRef = db.collection("users").document(uid)
+            val itemRef = userRef.collection("equipment").document(item.id)
+
+            val batch = db.batch()
+            batch.update(
+                itemRef,
+                mapOf(
+                    "upgradeLevel" to upgradedItem.upgradeLevel.coerceIn(1L, maxRarityLv),
+                    "atkBonus" to SafeMath.sanitize(upgradedItem.atkBonus, min = 1.0, max = 1e150),
+                    "dpsMultiplierPct" to SafeMath.sanitize(upgradedItem.dpsMultiplierPct, min = 1.0, max = 1e150),
+                    "critBonusPct" to upgradedItem.critBonusPct.coerceIn(0L, 500L),
+                    "goldBonusPct" to upgradedItem.goldBonusPct.coerceIn(0L, 10_000L),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.update(
+                userRef,
+                mapOf(
+                    "gold" to SafeMath.sanitize(newGold, min = 0.0, max = 1e150),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun equipBestBatch(
+        userId: String,
+        itemsToEquip: List<EquipmentItem>,
+        itemsToUnequip: List<EquipmentItem>
+    ): Result<Unit> {
+        val equipIds = itemsToEquip.map { it.id }.filter { it.isNotBlank() && !it.startsWith("local_") }.distinct()
+        val unequipIds = itemsToUnequip.map { it.id }.filter { it.isNotBlank() && !it.startsWith("local_") && it !in equipIds }.distinct()
+        if (equipIds.isEmpty() && unequipIds.isEmpty()) return Result.success(Unit)
+        val path = "users/$userId/equipment"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "UID non corrispondente" }
+            val equipCol = db.collection("users").document(uid).collection("equipment")
+            val batch = db.batch()
+            unequipIds.forEach { oldId ->
+                batch.update(
+                    equipCol.document(oldId),
+                    mapOf("equipped" to false, "updatedAt" to FieldValue.serverTimestamp())
+                )
+            }
+            equipIds.forEach { newId ->
+                batch.update(
+                    equipCol.document(newId),
+                    mapOf("equipped" to true, "updatedAt" to FieldValue.serverTimestamp())
+                )
+            }
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun empowerEquipment(userId: String, item: EquipmentItem, newGems: Long): Result<Unit> {
         val path = "users/$userId/equipment/${item.id}"
         return try {
             val uid = requireUserId()
             check(uid == userId) { "UID non corrispondente" }
             require(item.id.isNotBlank()) { "ID oggetto non valido" }
-            require(item.upgradeLevel < RpgGameCatalog.MAX_EQUIPMENT_LEVEL) { "Livello massimo raggiunto" }
+            val maxRarityLv = RpgGameCatalog.maxUpgradeLevelFor(item)
+            require(item.upgradeLevel < maxRarityLv) { "Livello massimo raggiunto" }
 
             val empowered = RpgGameCatalog.nextEmpoweredEquipment(item)
             val userRef = db.collection("users").document(uid)
@@ -527,7 +612,7 @@ class RpgRepository(
             batch.update(
                 itemRef,
                 mapOf(
-                    "upgradeLevel" to empowered.upgradeLevel.coerceIn(1L, 999L),
+                    "upgradeLevel" to empowered.upgradeLevel.coerceIn(1L, maxRarityLv),
                     "atkBonus" to SafeMath.sanitize(empowered.atkBonus, min = 1.0, max = 1e150),
                     "dpsMultiplierPct" to SafeMath.sanitize(empowered.dpsMultiplierPct, min = 1.0, max = 1e150),
                     "critBonusPct" to empowered.critBonusPct.coerceIn(0L, 500L),
@@ -543,6 +628,58 @@ class RpgRepository(
                 )
             )
             batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun syncMigratedEquipment(
+        userId: String,
+        changedItems: List<EquipmentItem>,
+        newGems: Long,
+        newAstralShards: Double
+    ): Result<Unit> {
+        val remoteItems = changedItems.filter { it.id.isNotBlank() && !it.id.startsWith("local_") }
+        val path = "users/$userId/equipment"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "UID non corrispondente" }
+            val userRef = db.collection("users").document(uid)
+            val equipCol = userRef.collection("equipment")
+
+            val chunks = if (remoteItems.isEmpty()) listOf(emptyList()) else remoteItems.chunked(400)
+            chunks.forEachIndexed { idx, chunk ->
+                val batch = db.batch()
+                chunk.forEach { item ->
+                    val maxRarityLv = RpgGameCatalog.maxUpgradeLevelFor(item)
+                    batch.update(
+                        equipCol.document(item.id),
+                        mapOf(
+                            "upgradeLevel" to item.upgradeLevel.coerceIn(1L, maxRarityLv),
+                            "atkBonus" to SafeMath.sanitize(item.atkBonus, min = 1.0, max = 1e150),
+                            "dpsMultiplierPct" to SafeMath.sanitize(item.dpsMultiplierPct, min = 1.0, max = 1e150),
+                            "critBonusPct" to item.critBonusPct.coerceIn(0L, 500L),
+                            "goldBonusPct" to item.goldBonusPct.coerceIn(0L, 10_000L),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                }
+                if (idx == 0) {
+                    batch.update(
+                        userRef,
+                        mapOf(
+                            "gems" to newGems.coerceIn(0L, 100_000_000L),
+                            "astralShards" to SafeMath.sanitize(newAstralShards, min = 0.0, max = 1e150),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                }
+                batch.commit().await()
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -758,7 +895,7 @@ class RpgRepository(
                     "name" to item.name.trim().take(60).ifBlank { "Reliquia Antica" },
                     "slot" to EquipSlot.fromRaw(item.slot).name,
                     "rarity" to Rarity.fromRaw(item.rarity).name,
-                    "upgradeLevel" to item.upgradeLevel.coerceIn(1L, 999L),
+                    "upgradeLevel" to item.upgradeLevel.coerceIn(1L, RpgGameCatalog.maxUpgradeLevelFor(item)),
                     "atkBonus" to SafeMath.sanitize(item.atkBonus, min = 0.0, max = 1e150),
                     "dpsMultiplierPct" to SafeMath.sanitize(item.dpsMultiplierPct, min = 0.0, max = 1e150),
                     "critBonusPct" to item.critBonusPct.coerceIn(0L, 500L),

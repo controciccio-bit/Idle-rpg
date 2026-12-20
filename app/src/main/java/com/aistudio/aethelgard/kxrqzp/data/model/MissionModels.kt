@@ -638,8 +638,8 @@ object MissionEngine {
         }
 
         val enemyGold = RpgGameCatalog.enemyForStage(safeStage, safePrestige).goldReward.coerceAtLeast(10.0)
-        val periodRewardScale = if (period == MissionPeriod.WEEKLY) 2.6 else 1.0
-        val progressionGemBonus = (safeStage / 20L).coerceAtMost(40L) + (safePrestige * 2L).coerceAtMost(30L)
+        val periodRewardScale = if (period == MissionPeriod.WEEKLY) 2.2 else 1.0
+        val progressionGemBonus = (safeStage / 25L).coerceAtMost(35L) + (safePrestige * 2L).coerceAtMost(25L)
         val safeGoldMult = SafeMath.sanitize(rewardGoldMult, min = 1.0)
         val safeGemMult = SafeMath.sanitize(rewardGemMult, min = 1.0)
 
@@ -650,7 +650,7 @@ object MissionEngine {
             } else {
                 RpgGameCatalog.formatCompactNumber(target.toLong())
             }
-            val goldReward = SafeMath.sanitize(enemyGold * tpl.goldRewardEnemyMult * periodRewardScale * safeGoldMult, min = 30.0)
+            val goldReward = SafeMath.sanitize(enemyGold * tpl.goldRewardEnemyMult * 0.72 * periodRewardScale * safeGoldMult, min = 24.0)
             val gemReward = ceil((tpl.gemRewardBase * periodRewardScale + progressionGemBonus) * safeGemMult).toLong().coerceAtLeast(10L)
             val shardReward = if (tpl.shardRewardBase > 0.0) {
                 SafeMath.sanitize(
@@ -798,8 +798,8 @@ object MissionEngine {
         rewardGemMult: Double = 1.0
     ): Triple<Double, Long, Double> {
         val enemyGold = RpgGameCatalog.enemyForStage(anchorStage, anchorPrestige).goldReward.coerceAtLeast(10.0)
-        val gold = SafeMath.sanitize(enemyGold * 18.0 * SafeMath.sanitize(rewardGoldMult, min = 1.0), min = 100.0)
-        val gems = ceil((30L + (anchorStage / 15L).coerceAtMost(40L)) * SafeMath.sanitize(rewardGemMult, min = 1.0)).toLong().coerceAtLeast(30L)
+        val gold = SafeMath.sanitize(enemyGold * 12.0 * SafeMath.sanitize(rewardGoldMult, min = 1.0), min = 80.0)
+        val gems = ceil((25L + (anchorStage / 20L).coerceAtMost(35L)) * SafeMath.sanitize(rewardGemMult, min = 1.0)).toLong().coerceAtLeast(25L)
         val shards = if (anchorStage >= 15L || anchorPrestige > 0L) (1.0 + anchorPrestige * 0.25) else 0.0
         return Triple(gold, gems, SafeMath.sanitize(ceil(shards)))
     }

@@ -90,13 +90,13 @@
     <string name="mod_none_name">Guardian</string>
     <string name="mod_none_desc">No special modifier</string>
     <string name="mod_armored_name">Armored</string>
-    <string name="mod_armored_desc">+55% HP • +35% Gold</string>
+    <string name="mod_armored_desc" formatted="false">+80% HP • non-crit damage -35% • +35% Gold</string>
     <string name="mod_frenzied_name">Frenzied</string>
-    <string name="mod_frenzied_desc">20s Timer • +80% Gold and +5 Gems</string>
+    <string name="mod_frenzied_desc" formatted="false">18s Timer • +6% HP on frenzy • +80% Gold and +5 Gems</string>
     <string name="mod_regenerating_name">Regenerating</string>
-    <string name="mod_regenerating_desc">Regenerates 1.8% HP/s • +50% Gold</string>
+    <string name="mod_regenerating_desc" formatted="false">Regenerates 3.2% HP/s • +50% Gold</string>
     <string name="mod_shielded_name">Shielded</string>
-    <string name="mod_shielded_desc">3.5s initial immunity • +60% Gold</string>
+    <string name="mod_shielded_desc">4.5s Shield + recharge every 11s • +60% Gold</string>
 
     <!-- Tutorial -->
     <string name="tut_tap_title">Strike!</string>
@@ -791,10 +791,52 @@
     <string name="forge_odds_header">Current Forge Odds</string>
     <string name="forge_odds_standard_fmt">Standard: Com %1$d%% • Rare %2$d%% • Epic %3$d%% • Leg %4$d%%</string>
     <string name="forge_odds_mythic_fmt">Mythic: Rare %1$d%% • Epic %2$d%% • Leg %3$d%%</string>
-    <string name="forge_upgrade_preview_fmt">Lv.%1$d → Lv.%2$d (+%3$s ATK • +%4$s%% DPS)</string>
-    <string name="forge_empower_btn_fmt">Astral Empower +2 Lv (%1$d Gems)</string>
+    <string name="forge_upgrade_preview_fmt">Lv.%1$d/%2$d → Lv.%3$d/%2$d (+%4$s ATK • +%5$s%% DPS • +%6$s Pow.)</string>
+    <string name="forge_empower_btn_fmt">Astral Empower +1 Lv (%1$d Gems)</string>
     <string name="missions_herald_bonus_fmt">Herald Bonus active: +%1$d%% Gold • +%2$d%% Gems</string>
     <string name="pvp_mastery_ward_fmt">PvP Masteries: +%1$ss starting Shield • +%2$d%% HP</string>
     <string name="toast_item_empowered">Astral Empower! %1$s reached Lv.%2$d!</string>
     <string name="toast_mastery_respec">Masteries reset! +%1$s Shards refunded.</string>
+
+    <!-- Economy Rebalance, Bulk Buy, Quick Actions & Comfort -->
+    <string name="boss_frenzy_heal_callout">FRENZY! +6% HP</string>
+    <string name="boss_shield_recharged_callout">SHIELD RECHARGED!</string>
+    <string name="battle_retry_boss_button">Retry boss</string>
+    <string name="buy_qty_label">Quantity</string>
+    <string name="buy_qty_max_short">Max</string>
+    <string name="buy_confirm_max_title">Confirm Max purchase</string>
+    <string name="buy_confirm_max_body">Buy +%1$d levels of %2$s for %3$s Gold?</string>
+    <string name="buy_confirm_max_preview">%1$s → %2$s</string>
+    <string name="buy_confirm_max_power">+%1$s Power</string>
+    <string name="buy_confirm_max_cta">Buy +%1$d</string>
+    <string name="buy_btn_max_fmt">Max +%1$d (%2$s)</string>
+    <string name="buy_btn_multi_fmt">+%1$d (%2$s)</string>
+    <string name="buy_btn_max_none">Max (0)</string>
+    <string name="toast_partial_buy">Bought +%1$d/%2$d levels (available gold).</string>
+    <string name="toast_purchase_stale">Balance or level changed: purchase canceled.</string>
+    <string name="forge_equip_best_btn">Equip best</string>
+    <string name="forge_filter_all">All</string>
+    <string name="forge_selected_compare_title">Selected comparison</string>
+    <string name="forge_selected_none_equipped">Empty slot — direct equip</string>
+    <string name="forge_level_cap_fmt">Lv.%1$d/%2$d</string>
+    <string name="toast_equip_best_already">You already have the best relics equipped!</string>
+    <string name="toast_equip_best_done">Equipped %1$d best relics: %2$s</string>
+    <string name="claim_all_button">Claim all (%1$d)</string>
+    <string name="toast_claim_all_none">No rewards ready to claim.</string>
+    <string name="toast_claim_all_missions">Claimed %1$d missions: +%2$s Gold • +%3$d Gems!</string>
+    <string name="toast_claim_all_achievements">Claimed %1$d trophies: +%2$d Gems!</string>
+    <string name="offline_stage_fmt">Stage farmed: %1$d</string>
+    <string name="offline_items_none">No items found offline</string>
+    <string name="prestige_post_reset_power_fmt">Estimated Power after reset: %1$s</string>
+    <string name="cloud_pill_synced">Saved</string>
+    <string name="cloud_pill_syncing">Sync...</string>
+    <string name="cloud_pill_pending">Local</string>
+    <string name="cloud_pill_guest">Guest</string>
+    <string name="cloud_pill_offline">Offline • local</string>
+    <string name="migration_equip_title">Equipment Rebalance</string>
+    <string name="migration_equip_body">Rarity caps are now active (Common 10, Rare 15, Epic 20, Legendary 25) with additive growth. Excess relic levels were fairly converted:</string>
+    <string name="migration_equip_items_fmt">Items adjusted: %1$d (Lv.%2$d → Lv.%3$d)</string>
+    <string name="migration_equip_comp_fmt">Refund: +%1$d Gems • +%2$s Astral Shards</string>
+    <string name="migration_equip_power_fmt">Recalculated Power: %1$s → %2$s</string>
+    <string name="migration_equip_cta">Got it</string>
 </resources>

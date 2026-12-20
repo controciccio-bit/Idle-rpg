@@ -3,6 +3,7 @@ package com.aistudio.aethelgard.kxrqzp.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +56,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aistudio.aethelgard.kxrqzp.R
+import com.aistudio.aethelgard.kxrqzp.data.local.BuyQuantity
+import com.aistudio.aethelgard.kxrqzp.data.model.BulkPurchaseQuote
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipSlot
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipmentItem
 import com.aistudio.aethelgard.kxrqzp.data.model.Rarity
@@ -146,11 +149,14 @@ fun ForgeScreen(
     reduceEffects: Boolean,
     reduceFlashes: Boolean = false,
     leftHandedMode: Boolean = false,
+    buyQuantity: BuyQuantity = BuyQuantity.X1,
+    onSelectBuyQuantity: (BuyQuantity) -> Unit = {},
     onForgeNormal: () -> Unit,
     onForgeMythic: () -> Unit,
     onForgeWithAutoSalvage: (mythic: Boolean) -> Unit,
     onEquipItem: (EquipmentItem) -> Unit,
-    onUpgradeItem: (EquipmentItem) -> Unit,
+    onEquipBest: () -> Unit = {},
+    onUpgradeItem: (EquipmentItem, BuyQuantity, BulkPurchaseQuote, Long) -> Unit,
     onEmpowerItem: (EquipmentItem) -> Unit = {},
     onSalvageItem: (EquipmentItem) -> Unit,
     onSalvageAllCommon: () -> Unit,
@@ -182,21 +188,44 @@ fun ForgeScreen(
     }
 
     var sortMode by remember { mutableStateOf(InventorySortMode.POWER) }
-    val sortedEquipment = remember(data.equipment, sortMode) {
+    var filterSlot by remember { mutableStateOf<EquipSlot?>(null) }
+    var filterRarity by remember { mutableStateOf<Rarity?>(null) }
+    var selectedItemId by remember { mutableStateOf<String?>(null) }
+    var pendingMaxConfirm by remember { mutableStateOf<PendingMaxPurchase?>(null) }
+
+    val equipBestPlan = remember(data.equipment) {
+        RpgGameCatalog.computeEquipBestPlan(data.equipment)
+    }
+
+    val filteredEquipment = remember(data.equipment, filterSlot, filterRarity) {
+        data.equipment.filter { item ->
+            (filterSlot == null || EquipSlot.fromRaw(item.slot) == filterSlot) &&
+                (filterRarity == null || Rarity.fromRaw(item.rarity) == filterRarity)
+        }
+    }
+
+    val sortedEquipment = remember(filteredEquipment, sortMode) {
         when (sortMode) {
-            InventorySortMode.POWER -> data.equipment.sortedWith(
+            InventorySortMode.POWER -> filteredEquipment.sortedWith(
                 compareByDescending<EquipmentItem> { it.equipped }
                     .thenByDescending { RpgGameCatalog.equipmentPowerScore(it) }
                     .thenByDescending { Rarity.fromRaw(it.rarity).ordinal }
                     .thenByDescending { it.upgradeLevel }
             )
-            InventorySortMode.RARITY -> data.equipment.sortedWith(
+            InventorySortMode.RARITY -> filteredEquipment.sortedWith(
                 compareByDescending<EquipmentItem> { it.equipped }
                     .thenByDescending { Rarity.fromRaw(it.rarity).ordinal }
                     .thenByDescending { RpgGameCatalog.equipmentPowerScore(it) }
                     .thenByDescending { it.upgradeLevel }
             )
         }
+    }
+
+    val selectedCompareItem = remember(data.equipment, sortedEquipment, selectedItemId) {
+        data.equipment.firstOrNull { it.id == selectedItemId }
+            ?: sortedEquipment.firstOrNull { !it.equipped }
+            ?: sortedEquipment.firstOrNull()
+            ?: data.equipment.firstOrNull()
     }
 
     // Pure UI state to display the tiered ForgeRevealOverlay for newly forged items
@@ -209,6 +238,13 @@ fun ForgeScreen(
     var showBulkCommonConfirm by remember { mutableStateOf(false) }
     var bulkSalvageSummary by remember { mutableStateOf<Pair<Int, Long>?>(null) }
     var pendingEquipCandidate by remember { mutableStateOf<EquipmentItem?>(null) }
+
+    pendingMaxConfirm?.let { pending ->
+        MaxPurchaseConfirmDialog(
+            pending = pending,
+            onDismiss = { pendingMaxConfirm = null }
+        )
+    }
 
     LaunchedEffect(data.equipment) {
         val currentKeys = data.equipment.map { it.id.ifBlank { it.name + it.atkBonus } }.toSet()
@@ -255,7 +291,7 @@ fun ForgeScreen(
                         ) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
-                                    "${weak.name} (Lv.${weak.upgradeLevel})",
+                                    "${weak.name} (Lv.${weak.upgradeLevel}/${weakRarity.maxUpgradeLevel})",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = GothicArtwork.rarityColor(weakRarity)
                                 )
@@ -394,7 +430,11 @@ fun ForgeScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
-                                Text(stringResource(R.string.forge_compare_current, currentlyEquipped.name, currentlyEquipped.upgradeLevel), style = MaterialTheme.typography.labelMedium, color = GothicArtwork.rarityColor(oldRarity))
+                                Text(
+                                    stringResource(R.string.forge_compare_current, currentlyEquipped.name, currentlyEquipped.upgradeLevel) + " / ${oldRarity.maxUpgradeLevel}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = GothicArtwork.rarityColor(oldRarity)
+                                )
                                 Text(formatItemStatsLine(currentlyEquipped), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                             }
                         }
@@ -406,7 +446,11 @@ fun ForgeScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            Text(stringResource(R.string.forge_compare_new, candidate.name, candidate.upgradeLevel), style = MaterialTheme.typography.labelMedium, color = GothicArtwork.rarityColor(candRarity))
+                            Text(
+                                stringResource(R.string.forge_compare_new, candidate.name, candidate.upgradeLevel) + " / ${candRarity.maxUpgradeLevel}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = GothicArtwork.rarityColor(candRarity)
+                            )
                             Text(formatItemStatsLine(candidate), style = MaterialTheme.typography.labelSmall, color = TextPrimary)
                         }
                     }
@@ -745,7 +789,7 @@ fun ForgeScreen(
                                     )
                                     if (item != null) {
                                         Text(
-                                            text = "Lv.${item.upgradeLevel}",
+                                            text = stringResource(R.string.forge_level_cap_fmt, item.upgradeLevel, rarity?.maxUpgradeLevel ?: Rarity.COMMON.maxUpgradeLevel),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = BurnishedGold
                                         )
@@ -798,6 +842,23 @@ fun ForgeScreen(
                     }
 
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.buy_qty_label),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = TextSecondary
+                        )
+                        BuyQuantitySelector(
+                            selected = buyQuantity,
+                            onSelect = onSelectBuyQuantity,
+                            testTagPrefix = "forge_buy_qty"
+                        )
+                    }
+
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
@@ -833,6 +894,111 @@ fun ForgeScreen(
                         }
                     }
 
+                    // Slot filters
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FilterChip(
+                            selected = filterSlot == null,
+                            onClick = { filterSlot = null },
+                            label = { Text(stringResource(R.string.forge_filter_all), style = MaterialTheme.typography.labelMedium) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = ObsidianCard,
+                                labelColor = TextSecondary,
+                                selectedContainerColor = ArcaneCyan,
+                                selectedLabelColor = ObsidianVoid
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("filter_slot_all")
+                        )
+                        EquipSlot.entries.forEach { slot ->
+                            FilterChip(
+                                selected = filterSlot == slot,
+                                onClick = { filterSlot = if (filterSlot == slot) null else slot },
+                                label = { Text(stringResource(slot.nameRes), style = MaterialTheme.typography.labelMedium) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = ObsidianCard,
+                                    labelColor = TextSecondary,
+                                    selectedContainerColor = ArcaneCyan,
+                                    selectedLabelColor = ObsidianVoid
+                                ),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("filter_slot_${slot.name.lowercase()}")
+                            )
+                        }
+                    }
+
+                    // Rarity filters
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FilterChip(
+                            selected = filterRarity == null,
+                            onClick = { filterRarity = null },
+                            label = { Text(stringResource(R.string.forge_filter_all), style = MaterialTheme.typography.labelMedium) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = ObsidianCard,
+                                labelColor = TextSecondary,
+                                selectedContainerColor = BrightGold,
+                                selectedLabelColor = ObsidianVoid
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("filter_rarity_all")
+                        )
+                        Rarity.entries.forEach { rarity ->
+                            val rColor = GothicArtwork.rarityColor(rarity)
+                            FilterChip(
+                                selected = filterRarity == rarity,
+                                onClick = { filterRarity = if (filterRarity == rarity) null else rarity },
+                                label = { Text(stringResource(rarity.nameRes), style = MaterialTheme.typography.labelMedium) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = ObsidianCard,
+                                    labelColor = rColor,
+                                    selectedContainerColor = rColor,
+                                    selectedLabelColor = ObsidianVoid
+                                ),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("filter_rarity_${rarity.name.lowercase()}")
+                            )
+                        }
+                    }
+
+                    GothicButton(
+                        onClick = onEquipBest,
+                        enabled = equipBestPlan.changes.isNotEmpty(),
+                        containerColor = EmeraldReady,
+                        contentColor = ObsidianVoid,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("equip_best_button")
+                    ) {
+                        Icon(
+                            Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            text = stringResource(R.string.forge_equip_best_btn),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
                     OutlinedButton(
                         onClick = { showBulkCommonConfirm = true },
                         enabled = commonUnequipped.isNotEmpty(),
@@ -864,6 +1030,94 @@ fun ForgeScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+
+                    // Persistent Selected Item vs Equipped Comparison Panel
+                    selectedCompareItem?.let { sel ->
+                        val selSlot = EquipSlot.fromRaw(sel.slot)
+                        val selRarity = Rarity.fromRaw(sel.rarity)
+                        val eqInSlot = equippedBySlot[selSlot]
+                        val selDiffs = if (!sel.equipped && eqInSlot != null) {
+                            computeStatDiffs(sel, eqInSlot)
+                        } else emptyList()
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = ObsidianElevated,
+                            border = BorderStroke(1.2.dp, GothicArtwork.rarityColor(selRarity).copy(alpha = 0.75f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("forge_selected_compare_panel")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.forge_selected_compare_title),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = ArcaneCyan
+                                )
+                                Text(
+                                    text = "${sel.name} (${stringResource(R.string.forge_level_cap_fmt, sel.upgradeLevel, selRarity.maxUpgradeLevel)}) • ${stringResource(selSlot.nameRes)}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = GothicArtwork.rarityColor(selRarity),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = formatItemStatsLine(sel),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextPrimary
+                                )
+                                when {
+                                    sel.equipped -> Text(
+                                        text = stringResource(R.string.cd_equipped),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = EmeraldReady
+                                    )
+                                    eqInSlot == null -> Text(
+                                        text = stringResource(R.string.forge_selected_none_equipped),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = EmeraldReady
+                                    )
+                                    else -> {
+                                        val eqRarity = Rarity.fromRaw(eqInSlot.rarity)
+                                        Text(
+                                            text = stringResource(R.string.forge_compare_current, eqInSlot.name, eqInSlot.upgradeLevel) + " / ${eqRarity.maxUpgradeLevel}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = TextSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (selDiffs.isNotEmpty()) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .horizontalScroll(rememberScrollState()),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                selDiffs.forEach { diff ->
+                                                    val diffColor = if (diff.isPositive) EmeraldReady else CrimsonBoss
+                                                    Surface(
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = diffColor.copy(alpha = 0.15f),
+                                                        border = BorderStroke(0.8.dp, diffColor.copy(alpha = 0.6f))
+                                                    ) {
+                                                        Text(
+                                                            text = "${diff.deltaText} ${diff.label}",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = diffColor,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -906,21 +1160,23 @@ fun ForgeScreen(
                     val rarityLabel = stringResource(rarity.nameRes)
                     val slotLabel = stringResource(slot.nameRes)
                     val accent = GothicArtwork.rarityColor(rarity)
-                    val upgradeCost = RpgGameCatalog.equipmentUpgradeCost(item)
+                    val isSelected = selectedCompareItem?.id == item.id
                     val currentlyEquippedInSlot = equippedBySlot[slot]
                     val statDiffs = if (!item.equipped) {
                         computeStatDiffs(item, currentlyEquippedInSlot)
                     } else emptyList()
 
                     GothicPanel(
-                        accentColor = accent,
+                        accentColor = if (isSelected) ArcaneCyan else accent,
                         backgroundColor = ObsidianCard,
                         cornerRadius = 16.dp,
-                        borderWidth = if (rarity == Rarity.LEGENDARY || item.equipped) 1.6.dp else 1.1.dp,
+                        borderWidth = if (isSelected || rarity == Rarity.LEGENDARY || item.equipped) 1.8.dp else 1.1.dp,
                         showFiligree = rarity == Rarity.LEGENDARY || rarity == Rarity.EPIC,
                         modifier = Modifier
                             .widthIn(max = 840.dp)
                             .fillMaxWidth()
+                            .clickable { selectedItemId = item.id }
+                            .testTag("inventory_item_card_${item.id}")
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -973,7 +1229,7 @@ fun ForgeScreen(
                                     }
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "${item.name} (Lv.${item.upgradeLevel})",
+                                        text = "${item.name} (${stringResource(R.string.forge_level_cap_fmt, item.upgradeLevel, rarity.maxUpgradeLevel)})",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = if (rarity == Rarity.LEGENDARY) accent else TextPrimary
                                     )
@@ -986,18 +1242,30 @@ fun ForgeScreen(
                                 color = BurnishedGold
                             )
 
-                            val isItemMaxLevel = item.upgradeLevel >= RpgGameCatalog.MAX_EQUIPMENT_LEVEL
+                            val isItemMaxLevel = RpgGameCatalog.isItemAtMaxLevel(item)
+                            val upgradeQuote = RpgGameCatalog.quoteEquipmentUpgrade(item, profile.gold, buyQuantity.fixedLevels)
+                            val previewLevels = if (upgradeQuote.levelsToBuy > 0) upgradeQuote.levelsToBuy else 1
+                            val upgradedTarget = RpgGameCatalog.applyEquipmentMultiUpgrade(item, previewLevels)
+                            val upgradePreview = RpgGameCatalog.previewEquipmentMultiUpgrade(
+                                profile = profile,
+                                equipment = data.equipment,
+                                item = item,
+                                levelsToAdd = previewLevels,
+                                weeklyEvent = data.activeWeeklyEvent.type
+                            )
+                            val empowerCost = RpgGameCatalog.empowerGemCost(item)
                             if (!isItemMaxLevel) {
-                                val nextUpgraded = RpgGameCatalog.nextUpgradedEquipment(item)
-                                val deltaAtk = (nextUpgraded.atkBonus - item.atkBonus).coerceAtLeast(0.0)
-                                val deltaDps = (nextUpgraded.dpsMultiplierPct - item.dpsMultiplierPct).coerceAtLeast(0.0)
+                                val deltaAtk = (upgradedTarget.atkBonus - item.atkBonus).coerceAtLeast(0.0)
+                                val deltaDps = (upgradedTarget.dpsMultiplierPct - item.dpsMultiplierPct).coerceAtLeast(0.0)
                                 Text(
                                     text = stringResource(
                                         R.string.forge_upgrade_preview_fmt,
                                         item.upgradeLevel,
-                                        nextUpgraded.upgradeLevel,
+                                        rarity.maxUpgradeLevel,
+                                        upgradedTarget.upgradeLevel,
                                         RpgGameCatalog.formatCompactNumber(deltaAtk),
-                                        RpgGameCatalog.formatCompactNumber(deltaDps)
+                                        RpgGameCatalog.formatCompactNumber(deltaDps),
+                                        RpgGameCatalog.formatCompactNumber(upgradePreview.netPowerDelta)
                                     ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = EmeraldReady
@@ -1062,11 +1330,25 @@ fun ForgeScreen(
                                     }
                                 }
                                 val upgradeBtn: @Composable (Modifier) -> Unit = { m ->
+                                    val canUpgradeNow = upgradeQuote.canAfford && !isItemMaxLevel
                                     OutlinedButton(
-                                        onClick = { onUpgradeItem(item) },
-                                        enabled = profile.gold >= upgradeCost && !isItemMaxLevel,
+                                        onClick = {
+                                            if (upgradeQuote.isExpensive) {
+                                                pendingMaxConfirm = PendingMaxPurchase(
+                                                    title = item.name,
+                                                    quote = upgradeQuote,
+                                                    previewBefore = "Lv.${item.upgradeLevel}/${rarity.maxUpgradeLevel}",
+                                                    previewAfter = "Lv.${upgradedTarget.upgradeLevel}/${rarity.maxUpgradeLevel}",
+                                                    powerDelta = upgradePreview.netPowerDelta,
+                                                    onConfirm = { onUpgradeItem(item, buyQuantity, upgradeQuote, item.upgradeLevel) }
+                                                )
+                                            } else {
+                                                onUpgradeItem(item, buyQuantity, upgradeQuote, item.upgradeLevel)
+                                            }
+                                        },
+                                        enabled = canUpgradeNow,
                                         shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, BurnishedGold.copy(alpha = if (profile.gold >= upgradeCost && !isItemMaxLevel) 0.7f else 0.3f)),
+                                        border = BorderStroke(1.dp, BurnishedGold.copy(alpha = if (canUpgradeNow) 0.7f else 0.3f)),
                                         modifier = m
                                             .heightIn(min = 48.dp)
                                             .testTag("upgrade_item_${item.id}")
@@ -1074,9 +1356,11 @@ fun ForgeScreen(
                                         Icon(Icons.Filled.Upgrade, contentDescription = null, modifier = Modifier.size(16.dp), tint = BurnishedGold)
                                         Spacer(modifier = Modifier.size(4.dp))
                                         Text(
-                                            text = if (isItemMaxLevel) stringResource(R.string.common_max) else stringResource(R.string.heroes_gold_cost, RpgGameCatalog.formatCompactNumber(upgradeCost)),
+                                            text = bulkBuyButtonText(upgradeQuote, isItemMaxLevel, buyQuantity),
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = BurnishedGold
+                                            color = BurnishedGold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -1115,14 +1399,14 @@ fun ForgeScreen(
                                 }
                             }
 
-                            // Gem Empower row (+2 Lv, +38% ATK, +28% DPS, +1% Crit or +4% Gold)
+                            // Dynamic Gem Empower row (+1 Lv)
                             OutlinedButton(
                                 onClick = { onEmpowerItem(item) },
-                                enabled = profile.gems >= RpgGameCatalog.EMPOWER_GEM_COST && !isItemMaxLevel,
+                                enabled = profile.gems >= empowerCost && !isItemMaxLevel,
                                 shape = RoundedCornerShape(10.dp),
                                 border = BorderStroke(
                                     1.dp,
-                                    if (profile.gems >= RpgGameCatalog.EMPOWER_GEM_COST && !isItemMaxLevel) ArcaneCyan else ObsidianBorder
+                                    if (profile.gems >= empowerCost && !isItemMaxLevel) ArcaneCyan else ObsidianBorder
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1140,10 +1424,10 @@ fun ForgeScreen(
                                     text = if (isItemMaxLevel) {
                                         stringResource(R.string.common_max)
                                     } else {
-                                        stringResource(R.string.forge_empower_btn_fmt, RpgGameCatalog.EMPOWER_GEM_COST)
+                                        stringResource(R.string.forge_empower_btn_fmt, empowerCost)
                                     },
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = if (profile.gems >= RpgGameCatalog.EMPOWER_GEM_COST && !isItemMaxLevel) ArcaneCyan else TextSecondary
+                                    color = if (profile.gems >= empowerCost && !isItemMaxLevel) ArcaneCyan else TextSecondary
                                 )
                             }
                         }

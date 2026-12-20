@@ -5,6 +5,7 @@ import com.aistudio.aethelgard.kxrqzp.R
 import com.aistudio.aethelgard.kxrqzp.data.model.ActiveWeeklyEvent
 import com.aistudio.aethelgard.kxrqzp.data.model.ComputedStats
 import com.aistudio.aethelgard.kxrqzp.data.model.EnemyTemplate
+import com.aistudio.aethelgard.kxrqzp.data.model.EquipBestChange
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipmentItem
 import com.aistudio.aethelgard.kxrqzp.data.model.GeneratedMission
 import com.aistudio.aethelgard.kxrqzp.data.model.LeaderboardEntry
@@ -56,7 +57,31 @@ data class FloatingDamage(
 data class OfflineEarningsReport(
     val elapsedMinutes: Long,
     val goldEarned: Double,
-    val monstersDefeated: Long
+    val monstersDefeated: Long,
+    val stage: Long = 1L,
+    val itemsFoundNames: List<String> = emptyList()
+)
+
+data class EquipmentMigrationReport(
+    val itemsAdjusted: Int,
+    val maxOldLevel: Long,
+    val maxNewLevel: Long,
+    val gemsGranted: Long,
+    val shardsGranted: Double,
+    val powerBefore: Double,
+    val powerAfter: Double
+)
+
+data class EquipBestReport(
+    val changes: List<EquipBestChange>
+)
+
+data class ClaimAllReport(
+    val missionsClaimed: Int,
+    val achievementsClaimed: Int,
+    val goldGained: Double,
+    val gemsGained: Long,
+    val shardsGained: Double
 )
 
 data class ObjectiveSnapshot(
@@ -103,7 +128,9 @@ data class CombatState(
     val bossTimerRemainingSec: Float = 30f,
     val bossTimerMaxSec: Float = 30f,
     val bossShieldRemainingSec: Float = 0f,
+    val bossShieldCooldownSec: Float = 0f,
     val isFarmingMode: Boolean = false,
+    val lastBossDefeatStage: Long? = null,
     val hitPulseToken: Long = 0L,
     val heavyHitToken: Long = 0L,
     val enemySlainToken: Long = 0L,

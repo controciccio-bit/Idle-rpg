@@ -194,12 +194,12 @@ class MasteryAndAuditTest {
             id = "emp1",
             slot = EquipSlot.WEAPON.name,
             rarity = Rarity.RARE.name,
-            upgradeLevel = RpgGameCatalog.MAX_EQUIPMENT_LEVEL - 1L,
+            upgradeLevel = Rarity.RARE.maxUpgradeLevel - 1L,
             atkBonus = 100.0,
             dpsMultiplierPct = 20.0
         )
         val empowered = RpgGameCatalog.nextEmpoweredEquipment(item)
-        assertEquals(RpgGameCatalog.MAX_EQUIPMENT_LEVEL, empowered.upgradeLevel)
+        assertEquals(Rarity.RARE.maxUpgradeLevel, empowered.upgradeLevel)
         assertTrue(empowered.atkBonus > item.atkBonus)
         assertTrue(empowered.critBonusPct > item.critBonusPct)
 

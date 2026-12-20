@@ -107,6 +107,7 @@ import androidx.navigation.compose.rememberNavController
 import com.aistudio.aethelgard.kxrqzp.NotificationLaunchTarget
 import com.aistudio.aethelgard.kxrqzp.R
 import com.aistudio.aethelgard.kxrqzp.auth.signOut
+import com.aistudio.aethelgard.kxrqzp.data.local.BuyQuantity
 import com.aistudio.aethelgard.kxrqzp.data.local.GameSettings
 import com.aistudio.aethelgard.kxrqzp.data.local.GameSettingsStore
 import com.aistudio.aethelgard.kxrqzp.data.local.LocalSaveSnapshot
@@ -140,6 +141,7 @@ import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianSurface
 import com.aistudio.aethelgard.kxrqzp.ui.theme.ObsidianVoid
 import com.aistudio.aethelgard.kxrqzp.ui.theme.TextPrimary
 import com.aistudio.aethelgard.kxrqzp.ui.theme.TextSecondary
+import com.aistudio.aethelgard.kxrqzp.ui.viewmodel.EquipmentMigrationReport
 import com.aistudio.aethelgard.kxrqzp.ui.viewmodel.OfflineEarningsReport
 import com.aistudio.aethelgard.kxrqzp.ui.viewmodel.RpgViewModel
 import com.aistudio.aethelgard.kxrqzp.ui.viewmodel.UiState
@@ -226,6 +228,7 @@ fun AethelgardApp(
     val combatState by viewModel.combatState.collectAsStateWithLifecycle()
     val pvpBattleState by viewModel.pvpBattleState.collectAsStateWithLifecycle()
     val offlineReport by viewModel.offlineReport.collectAsStateWithLifecycle()
+    val equipmentMigrationReport by viewModel.equipmentMigrationReport.collectAsStateWithLifecycle()
     var isAppInForeground by remember { mutableStateOf(true) }
     var openMissionsSignal by remember { mutableLongStateOf(0L) }
 
@@ -511,6 +514,13 @@ fun AethelgardApp(
                 )
             }
 
+            equipmentMigrationReport?.let { mig ->
+                EquipmentMigrationDialog(
+                    report = mig,
+                    onDismiss = { viewModel.dismissEquipmentMigrationReport() }
+                )
+            }
+
             val linkDialogReason = manualGuestLinkReasonRes?.let { stringResource(it) } ?: if (data.shouldPromptGoogleLink) {
                 stringResource(R.string.guest_prompt_timer_reason)
             } else {
@@ -775,6 +785,7 @@ fun AethelgardApp(
                                     onSwipeSlash = viewModel::onSwipeSlash,
                                     onTriggerSkill = viewModel::triggerSkill,
                                     onChallengeBoss = viewModel::challengeNextStageBoss,
+                                    onRetryBoss = viewModel::retryLastBoss,
                                     onClaimObjective = viewModel::claimCurrentObjective,
                                     onSkipTutorial = viewModel::skipTutorial,
                                     onActivateDailyGoldHour = viewModel::activateDailyGoldHour,
@@ -794,10 +805,27 @@ fun AethelgardApp(
                                 HeroesScreen(
                                     data = data,
                                     leftHandedMode = settings.leftHandedMode,
-                                    onUpgradeTap = viewModel::upgradeTapMastery,
-                                    onUpgradeCrit = viewModel::upgradeCritMastery,
-                                    onUpgradeGold = viewModel::upgradeGoldMastery,
-                                    onUpgradeCompanion = viewModel::upgradeCompanion
+                                    buyQuantity = settings.buyQuantity,
+                                    onSelectBuyQuantity = settingsStore::setBuyQuantity,
+                                    onUpgradeTap = { mode, quote, curLv ->
+                                        viewModel.upgradeTapMastery(mode, quote.levelsToBuy, quote.totalCost, curLv)
+                                    },
+                                    onUpgradeCrit = { mode, quote, curLv ->
+                                        viewModel.upgradeCritMastery(mode, quote.levelsToBuy, quote.totalCost, curLv)
+                                    },
+                                    onUpgradeGold = { mode, quote, curLv ->
+                                        viewModel.upgradeGoldMastery(mode, quote.levelsToBuy, quote.totalCost, curLv)
+                                    },
+                                    onUpgradeCompanion = { comp, mode, quote, curLv ->
+                                        viewModel.upgradeCompanion(
+                                            companion = comp,
+                                            levelsToAdd = mode.fixedLevels ?: 1,
+                                            isMaxMode = mode == BuyQuantity.MAX,
+                                            expectedLevels = quote.levelsToBuy,
+                                            expectedCost = quote.totalCost,
+                                            expectedCurrentLevel = curLv
+                                        )
+                                    }
                                 )
                             }
                             composable(ROUTE_FORGE) {
@@ -806,13 +834,18 @@ fun AethelgardApp(
                                     reduceEffects = settings.reduceEffects,
                                     reduceFlashes = settings.reduceFlashes,
                                     leftHandedMode = settings.leftHandedMode,
+                                    buyQuantity = settings.buyQuantity,
+                                    onSelectBuyQuantity = settingsStore::setBuyQuantity,
                                     onForgeNormal = { viewModel.forgeEquipment(mythic = false) },
                                     onForgeMythic = { viewModel.forgeEquipment(mythic = true) },
                                     onForgeWithAutoSalvage = { isMythic ->
                                         viewModel.forgeEquipment(mythic = isMythic, autoSalvageWeakest = true)
                                     },
                                     onEquipItem = viewModel::equipItem,
-                                    onUpgradeItem = viewModel::upgradeEquipment,
+                                    onEquipBest = { viewModel.equipBestItems() },
+                                    onUpgradeItem = { item, mode, quote, curLv ->
+                                        viewModel.upgradeEquipment(item, mode, quote.levelsToBuy, quote.totalCost, curLv)
+                                    },
                                     onEmpowerItem = viewModel::empowerEquipment,
                                     onSalvageItem = viewModel::salvageEquipment,
                                     onSalvageAllCommon = viewModel::salvageAllCommonUnequipped
@@ -849,9 +882,11 @@ fun AethelgardApp(
                                     onRespecMasteries = viewModel::respecMasteries,
                                     onClaimQuest = viewModel::claimQuest,
                                     onClaimGeneratedMission = viewModel::claimGeneratedMission,
+                                    onClaimAllMissions = { viewModel.claimAllMissions() },
                                     onClaimDailyAllClear = viewModel::claimDailyAllClearBonus,
                                     onClaimStreakMilestone = viewModel::claimStreakMilestone,
                                     onClaimAchievement = viewModel::claimAchievement,
+                                    onClaimAllAchievements = { viewModel.claimAllAchievements() },
                                     onRequestLinkGoogle = {
                                         manualGuestLinkReasonRes = R.string.guest_prompt_leaderboard_reason
                                     }
@@ -1001,16 +1036,45 @@ private fun HeroHudTopBar(
                         }
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
+                    val syncPillLabelRes = when (syncStatus) {
+                        SyncStatus.SYNCED -> R.string.cloud_pill_synced
+                        SyncStatus.SYNCING -> R.string.cloud_pill_syncing
+                        SyncStatus.LOCAL_PENDING -> R.string.cloud_pill_pending
+                        SyncStatus.GUEST -> R.string.cloud_pill_guest
+                        SyncStatus.OFFLINE, SyncStatus.ERROR -> R.string.cloud_pill_offline
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Surface(
                             onClick = onSyncClick,
-                            modifier = Modifier.testTag("cloud_status_profile_button")
+                            shape = RoundedCornerShape(14.dp),
+                            color = syncTint.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, syncTint.copy(alpha = 0.55f)),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("cloud_status_profile_button")
                         ) {
-                            Icon(
-                                imageVector = syncIcon,
-                                contentDescription = stringResource(syncStatus.labelRes),
-                                tint = syncTint
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = syncIcon,
+                                    contentDescription = stringResource(syncStatus.labelRes),
+                                    tint = syncTint,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(syncPillLabelRes),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = syncTint,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                         IconButton(
                             onClick = onSettingsClick,
@@ -1132,6 +1196,24 @@ private fun OfflineEarningsDialog(
                             style = MaterialTheme.typography.bodyMedium,
                             color = ArcaneCyan
                         )
+                        Text(
+                            stringResource(R.string.offline_stage_fmt, report.stage),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextPrimary
+                        )
+                        if (report.itemsFoundNames.isNotEmpty()) {
+                            Text(
+                                text = report.itemsFoundNames.joinToString(", "),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = EmeraldReady
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(R.string.offline_items_none),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary
+                            )
+                        }
                     }
                 }
             }
@@ -1144,6 +1226,81 @@ private fun OfflineEarningsDialog(
                 modifier = Modifier.testTag("collect_offline_button")
             ) {
                 Text(stringResource(R.string.offline_collect_button), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    )
+}
+
+@Composable
+private fun EquipmentMigrationDialog(
+    report: EquipmentMigrationReport,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ObsidianCard,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.testTag("equipment_migration_dialog"),
+        title = {
+            Text(stringResource(R.string.migration_equip_title), color = BrightGold)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.migration_equip_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextPrimary
+                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = ObsidianElevated,
+                    border = BorderStroke(1.dp, BurnishedGold.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            stringResource(
+                                R.string.migration_equip_items_fmt,
+                                report.itemsAdjusted,
+                                report.maxOldLevel,
+                                report.maxNewLevel
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextPrimary
+                        )
+                        Text(
+                            stringResource(
+                                R.string.migration_equip_comp_fmt,
+                                report.gemsGranted,
+                                RpgGameCatalog.formatCompactNumber(report.shardsGranted)
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = ArcaneCyan
+                        )
+                        Text(
+                            stringResource(
+                                R.string.migration_equip_power_fmt,
+                                RpgGameCatalog.formatCompactNumber(report.powerBefore),
+                                RpgGameCatalog.formatCompactNumber(report.powerAfter)
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = EmeraldReady
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            GothicButton(
+                onClick = onDismiss,
+                containerColor = BurnishedGold,
+                contentColor = ObsidianVoid,
+                modifier = Modifier.testTag("dismiss_migration_report_button")
+            ) {
+                Text(stringResource(R.string.migration_equip_cta), style = MaterialTheme.typography.labelLarge)
             }
         }
     )
