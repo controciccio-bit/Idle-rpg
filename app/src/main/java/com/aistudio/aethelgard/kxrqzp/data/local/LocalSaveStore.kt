@@ -5,6 +5,7 @@ import android.util.Log
 import com.aistudio.aethelgard.kxrqzp.data.model.AchievementCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.EquipmentItem
 import com.aistudio.aethelgard.kxrqzp.data.model.HeroClass
+import com.aistudio.aethelgard.kxrqzp.data.model.MasteryCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.PlayerProfile
 import com.aistudio.aethelgard.kxrqzp.data.model.RpgGameCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.SafeMath
@@ -172,7 +173,8 @@ class LocalSaveStore(private val storageDir: File) {
                     pvpState = mergedPvp
                 )
             }
-            return mergedProfile to useLocalPrimary
+            val (migratedMerged, _) = MasteryCatalog.migrateLegacyTalents(mergedProfile)
+            return migratedMerged to useLocalPrimary
         }
 
         fun toJsonString(snapshot: LocalSaveSnapshot): String {

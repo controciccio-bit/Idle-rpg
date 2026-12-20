@@ -48,15 +48,22 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Stars
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.text.font.FontWeight
 import com.aistudio.aethelgard.kxrqzp.R
 import com.aistudio.aethelgard.kxrqzp.data.model.AchievementDef
 import com.aistudio.aethelgard.kxrqzp.data.model.GeneratedMission
 import com.aistudio.aethelgard.kxrqzp.data.model.HeroClass
+import com.aistudio.aethelgard.kxrqzp.data.model.MasteryBranch
+import com.aistudio.aethelgard.kxrqzp.data.model.MasteryCatalog
+import com.aistudio.aethelgard.kxrqzp.data.model.MasteryNodeDef
 import com.aistudio.aethelgard.kxrqzp.data.model.PvpLeague
 import com.aistudio.aethelgard.kxrqzp.data.model.QuestDef
 import com.aistudio.aethelgard.kxrqzp.data.model.RpgGameCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.StreakMilestone
-import com.aistudio.aethelgard.kxrqzp.data.model.TalentDef
 import com.aistudio.aethelgard.kxrqzp.data.model.WeeklyEventType
 import com.aistudio.aethelgard.kxrqzp.ui.theme.AmethystEpic
 import com.aistudio.aethelgard.kxrqzp.ui.theme.AntiqueBrass
@@ -88,7 +95,8 @@ fun RealmScreen(
     leftHandedMode: Boolean = false,
     openMissionsSignal: Long = 0L,
     onPerformPrestige: () -> Unit,
-    onUpgradeTalent: (TalentDef) -> Unit,
+    onUpgradeMasteryNode: (String) -> Unit,
+    onRespecMasteries: () -> Unit = {},
     onClaimQuest: (QuestDef) -> Unit,
     onClaimGeneratedMission: (GeneratedMission) -> Unit,
     onClaimDailyAllClear: () -> Unit,
@@ -99,6 +107,7 @@ fun RealmScreen(
 ) {
     var selectedSubTab by remember { mutableIntStateOf(0) }
     var showPrestigeConfirm by remember { mutableStateOf(false) }
+    var showRespecConfirm by remember { mutableStateOf(false) }
     var ascensionReward by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     val profile = data.profile
 
@@ -139,20 +148,57 @@ fun RealmScreen(
                 }
             },
             text = {
-                Text(
-                    stringResource(
-                        R.string.prestige_confirm_body,
-                        RpgGameCatalog.formatCompactNumber(data.stats.prestigeShardsEarned),
-                        RpgGameCatalog.formatCompactNumber(data.stats.prestigeShardsEarned * 35.0)
-                    ),
-                    color = TextPrimary
-                )
+                val effectiveBefore = MasteryCatalog.effectiveShards(profile)
+                val gained = data.stats.prestigeShardsEarned
+                val effectiveAfter = effectiveBefore + gained
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        stringResource(
+                            R.string.prestige_confirm_body,
+                            RpgGameCatalog.formatCompactNumber(gained),
+                            RpgGameCatalog.formatCompactNumber(gained * 35.0)
+                        ),
+                        color = TextPrimary
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = ObsidianElevated,
+                        border = BorderStroke(1.dp, AmethystEpic.copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.prestige_confirm_preview_fmt,
+                                    RpgGameCatalog.formatCompactNumber(effectiveBefore * 35.0),
+                                    RpgGameCatalog.formatCompactNumber(effectiveAfter * 35.0)
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = EmeraldReady
+                            )
+                            Text(
+                                text = stringResource(R.string.prestige_reset_keeps_line),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ArcaneCyan
+                            )
+                            Text(
+                                text = stringResource(R.string.prestige_reset_clears_line),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary
+                            )
+                        }
+                    }
+                }
             },
             confirmButton = {
                 GothicButton(
                     onClick = {
                         val gained = data.stats.prestigeShardsEarned
-                        val totalAfter = profile.astralShards + gained
+                        val totalAfter = MasteryCatalog.effectiveShards(profile) + gained
                         showPrestigeConfirm = false
                         if (gained > 0.0) {
                             ascensionReward = gained to totalAfter
@@ -174,6 +220,45 @@ fun RealmScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showPrestigeConfirm = false }) {
+                    Text(stringResource(R.string.common_cancel), color = TextSecondary)
+                }
+            }
+        )
+    }
+
+    if (showRespecConfirm) {
+        val invested = MasteryCatalog.investedShards(profile.talents)
+        AlertDialog(
+            onDismissRequest = { showRespecConfirm = false },
+            containerColor = ObsidianCard,
+            shape = RoundedCornerShape(20.dp),
+            title = {
+                Text(stringResource(R.string.mastery_respec_confirm_title), color = BrightGold)
+            },
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.mastery_respec_confirm_body,
+                        RpgGameCatalog.formatCompactNumber(invested)
+                    ),
+                    color = TextPrimary
+                )
+            },
+            confirmButton = {
+                GothicButton(
+                    onClick = {
+                        showRespecConfirm = false
+                        onRespecMasteries()
+                    },
+                    containerColor = BurnishedGold,
+                    contentColor = ObsidianVoid,
+                    modifier = Modifier.testTag("confirm_respec_button")
+                ) {
+                    Text(stringResource(R.string.mastery_respec_confirm_btn), style = MaterialTheme.typography.labelLarge)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRespecConfirm = false }) {
                     Text(stringResource(R.string.common_cancel), color = TextSecondary)
                 }
             }
@@ -260,11 +345,12 @@ fun RealmScreen(
                     leftHandedMode = leftHandedMode,
                     onClaimQuest = onClaimQuest
                 )
-                2 -> PrestigeAndTalentsList(
+                2 -> PrestigeAndMasteriesList(
                     data = data,
                     leftHandedMode = leftHandedMode,
                     onRequestPrestige = { showPrestigeConfirm = true },
-                    onUpgradeTalent = onUpgradeTalent
+                    onUpgradeMasteryNode = onUpgradeMasteryNode,
+                    onRequestRespec = { showRespecConfirm = true }
                 )
                 3 -> CollectionList(
                     data = data,
@@ -292,14 +378,20 @@ fun RealmScreen(
 }
 
 @Composable
-private fun PrestigeAndTalentsList(
+private fun PrestigeAndMasteriesList(
     data: RpgDashboardData,
     leftHandedMode: Boolean,
     onRequestPrestige: () -> Unit,
-    onUpgradeTalent: (TalentDef) -> Unit
+    onUpgradeMasteryNode: (String) -> Unit,
+    onRequestRespec: () -> Unit
 ) {
     val profile = data.profile
     val canPrestige = data.stats.prestigeShardsEarned > 0.0
+    val heldShards = profile.astralShards
+    val investedShards = MasteryCatalog.investedShards(profile.talents)
+    val effectiveShards = MasteryCatalog.effectiveShards(profile)
+    val activeCapstoneId = MasteryCatalog.activeCapstoneId(profile.talents)
+    val activeCapstoneNode = activeCapstoneId?.let { MasteryCatalog.nodeById(it) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -307,6 +399,7 @@ private fun PrestigeAndTalentsList(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Ascension Card + Ascension Advisor
         item {
             GothicPanel(
                 accentColor = AmethystEpic,
@@ -364,8 +457,8 @@ private fun PrestigeAndTalentsList(
                     Text(
                         text = stringResource(
                             R.string.prestige_card_bonus,
-                            RpgGameCatalog.formatCompactNumber(profile.astralShards * 35.0),
-                            RpgGameCatalog.formatCompactNumber(profile.astralShards)
+                            RpgGameCatalog.formatCompactNumber(effectiveShards * 35.0),
+                            RpgGameCatalog.formatCompactNumber(effectiveShards)
                         ),
                         style = MaterialTheme.typography.bodyLarge,
                         color = BrightGold
@@ -397,6 +490,52 @@ private fun PrestigeAndTalentsList(
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
+
+                    // Ascension Advisor card
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = ObsidianElevated,
+                        border = BorderStroke(1.dp, ObsidianBorder),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ascension_advisor_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.prestige_advisor_title),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = ArcaneCyan
+                            )
+                            val advisorAdvice = when {
+                                profile.stage < 15L -> stringResource(R.string.prestige_advisor_push15)
+                                effectiveShards <= 0.0 -> stringResource(
+                                    R.string.prestige_advisor_first_good,
+                                    RpgGameCatalog.formatCompactNumber(data.stats.prestigeShardsEarned)
+                                )
+                                data.stats.prestigeShardsEarned >= effectiveShards * 0.25 -> stringResource(
+                                    R.string.prestige_advisor_sweet_spot,
+                                    RpgGameCatalog.formatCompactNumber((data.stats.prestigeShardsEarned / effectiveShards) * 100.0)
+                                )
+                                else -> stringResource(
+                                    R.string.prestige_advisor_wait_more,
+                                    RpgGameCatalog.formatCompactNumber(effectiveShards * 0.25)
+                                )
+                            }
+                            Text(
+                                text = advisorAdvice,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (canPrestige && (effectiveShards <= 0.0 || data.stats.prestigeShardsEarned >= effectiveShards * 0.25)) EmeraldReady else TextSecondary
+                            )
+                            Text(
+                                text = "${stringResource(R.string.prestige_reset_keeps_line)} • ${stringResource(R.string.prestige_reset_clears_line)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary
+                            )
+                        }
+                    }
 
                     GothicButton(
                         onClick = onRequestPrestige,
@@ -431,101 +570,328 @@ private fun PrestigeAndTalentsList(
             }
         }
 
+        // Mastery Tree Summary & 100% Respec Header
         item {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            GothicPanel(
+                accentColor = ArcaneCyan,
+                cornerRadius = 18.dp,
+                borderWidth = 1.4.dp,
                 modifier = Modifier
                     .widthIn(max = 840.dp)
                     .fillMaxWidth()
+                    .testTag("mastery_summary_card")
             ) {
-                Icon(
-                    imageVector = GothicIcons.AstralShard,
-                    contentDescription = null,
-                    tint = ArcaneCyan,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = stringResource(R.string.talents_section_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = ArcaneCyan
-                )
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = GothicIcons.AstralShard,
+                                contentDescription = null,
+                                tint = ArcaneCyan,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.masteries_tree_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = ArcaneCyan
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onRequestRespec,
+                            enabled = investedShards > 0.0,
+                            border = BorderStroke(
+                                1.dp,
+                                if (investedShards > 0.0) BurnishedGold else ObsidianBorder
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("respec_masteries_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = null,
+                                tint = if (investedShards > 0.0) BurnishedGold else TextSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.size(4.dp))
+                            Text(
+                                text = stringResource(R.string.mastery_respec_btn),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (investedShards > 0.0) BurnishedGold else TextSecondary
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(
+                            R.string.mastery_shards_pool_fmt,
+                            RpgGameCatalog.formatCompactNumber(heldShards),
+                            RpgGameCatalog.formatCompactNumber(investedShards),
+                            RpgGameCatalog.formatCompactNumber(effectiveShards)
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = BrightGold
+                    )
+                    Text(
+                        text = stringResource(R.string.mastery_option_a_rule),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = EmeraldReady
+                    )
+                    if (activeCapstoneNode != null) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(activeCapstoneNode.branch.accentHex).copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, Color(activeCapstoneNode.branch.accentHex))
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.mastery_active_capstone_fmt,
+                                    stringResource(activeCapstoneNode.nameRes)
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color(activeCapstoneNode.branch.accentHex),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
 
-        items(RpgGameCatalog.talents, key = { it.id }) { talent ->
-            val lv = profile.talents[talent.id] ?: 0L
-            val cost = RpgGameCatalog.talentCost(talent, lv)
-            val isMax = lv >= talent.maxLevel
-            val canAfford = !isMax && profile.astralShards >= cost
-            val talentName = if (talent.nameRes != 0) stringResource(talent.nameRes) else talent.name
-            val talentDesc = if (talent.descRes != 0) stringResource(talent.descRes) else talent.description
+        // 3 Mastery Branches
+        MasteryBranch.entries.forEach { branch ->
+            val branchAccent = Color(branch.accentHex)
+            val branchNodes = MasteryCatalog.nodesForBranch(branch)
 
-            GothicPanel(
-                accentColor = if (canAfford) AmethystEpic else AntiqueBrass.copy(alpha = 0.55f),
-                showFiligree = canAfford,
-                cornerRadius = 16.dp,
-                borderWidth = if (canAfford) 1.3.dp else 1.dp,
-                modifier = Modifier
-                    .widthIn(max = 840.dp)
-                    .fillMaxWidth()
-            ) {
-                Row(
+            item(key = "branch_header_${branch.name}") {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = branchAccent.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, branchAccent.copy(alpha = 0.55f)),
                     modifier = Modifier
+                        .widthIn(max = 840.dp)
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val upgradeBtn: @Composable () -> Unit = {
-                        GothicButton(
-                            onClick = { onUpgradeTalent(talent) },
-                            enabled = canAfford,
-                            containerColor = AmethystEpic,
-                            contentColor = TextPrimary,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("upgrade_talent_${talent.id}")
-                        ) {
-                            if (!isMax) {
-                                Icon(
-                                    imageVector = GothicIcons.AstralShard,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.size(4.dp))
-                            }
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text(
+                            text = stringResource(branch.titleRes),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = branchAccent
+                        )
+                        Text(
+                            text = stringResource(branch.subtitleRes),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary
+                        )
+                    }
+                }
+            }
+
+            items(branchNodes, key = { it.id }) { node ->
+                val preview = MasteryCatalog.previewUpgrade(
+                    profile = profile,
+                    equipment = data.equipment,
+                    nodeId = node.id,
+                    weeklyEvent = data.activeWeeklyEvent.type
+                )
+                MasteryNodeCard(
+                    node = node,
+                    branchAccent = branchAccent,
+                    preview = preview,
+                    leftHandedMode = leftHandedMode,
+                    onUpgrade = { onUpgradeMasteryNode(node.id) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MasteryNodeCard(
+    node: MasteryNodeDef,
+    branchAccent: Color,
+    preview: com.aistudio.aethelgard.kxrqzp.data.model.MasteryUpgradePreview?,
+    leftHandedMode: Boolean,
+    onUpgrade: () -> Unit
+) {
+    val rank = preview?.currentRank ?: 0L
+    val isMax = preview?.isMaxRank == true
+    val isLockedPrereq = preview?.isLockedByPrereq == true
+    val isLockedExclusion = preview?.isLockedByCapstoneExclusion == true
+    val canUpgrade = preview?.canUpgrade == true
+    val cost = preview?.shardCost ?: 0.0
+    val netDelta = preview?.netPowerDelta ?: 0.0
+
+    val prereqName = node.prereqNodeId?.let { id ->
+        MasteryCatalog.nodeById(id)?.let { stringResource(it.nameRes) }
+    }
+    val tierBadgeLabel = when {
+        node.isCapstone -> stringResource(R.string.mastery_tier_capstone)
+        node.tier == 2 -> stringResource(R.string.mastery_tier_specialization)
+        else -> stringResource(R.string.mastery_tier_foundation)
+    }
+
+    GothicPanel(
+        accentColor = when {
+            isMax -> EmeraldReady
+            canUpgrade -> branchAccent
+            isLockedPrereq || isLockedExclusion -> ObsidianBorder
+            else -> branchAccent.copy(alpha = 0.55f)
+        },
+        showFiligree = node.isCapstone || canUpgrade,
+        cornerRadius = 16.dp,
+        borderWidth = if (node.isCapstone || canUpgrade) 1.4.dp else 1.dp,
+        modifier = Modifier
+            .widthIn(max = 840.dp)
+            .fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            val upgradeBtn: @Composable () -> Unit = {
+                GothicButton(
+                    onClick = onUpgrade,
+                    enabled = canUpgrade,
+                    containerColor = if (isMax) EmeraldReady else branchAccent,
+                    contentColor = ObsidianVoid,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("upgrade_mastery_${node.id}")
+                ) {
+                    when {
+                        isMax -> Text(stringResource(R.string.common_max), style = MaterialTheme.typography.labelMedium)
+                        isLockedPrereq || isLockedExclusion -> Icon(
+                            imageVector = Icons.Filled.Lock,
+                            contentDescription = stringResource(R.string.heroes_locked),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        else -> {
+                            Icon(
+                                imageVector = GothicIcons.AstralShard,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.size(4.dp))
                             Text(
-                                text = if (isMax) stringResource(R.string.common_max) else RpgGameCatalog.formatCompactNumber(cost),
+                                text = RpgGameCatalog.formatCompactNumber(cost),
                                 style = MaterialTheme.typography.labelMedium
                             )
                         }
                     }
-                    if (leftHandedMode) upgradeBtn()
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "$talentName (Lv.$lv/${talent.maxLevel})",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = talentDesc,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = stringResource(R.string.talent_bonus_active, lv * talent.bonusPerLevelPct),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = AmethystEpic
-                        )
-                    }
-                    if (!leftHandedMode) upgradeBtn()
                 }
             }
+
+            if (leftHandedMode) upgradeBtn()
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = branchAccent.copy(alpha = 0.16f)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            if (node.isCapstone) {
+                                Icon(
+                                    imageVector = Icons.Filled.Stars,
+                                    contentDescription = null,
+                                    tint = branchAccent,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                            Text(
+                                text = tierBadgeLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = branchAccent
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Lv.$rank/${node.maxRank}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isMax) EmeraldReady else BrightGold
+                    )
+                }
+
+                Text(
+                    text = stringResource(node.nameRes),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(node.descRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                val currentArg = node.currentEffectArg(rank)
+                val effectLine = if (isMax) {
+                    stringResource(R.string.mastery_effect_max_fmt, currentArg)
+                } else {
+                    stringResource(
+                        R.string.mastery_effect_preview_fmt,
+                        currentArg,
+                        node.nextEffectArg(rank)
+                    )
+                }
+                Text(
+                    text = effectLine,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ArcaneCyan
+                )
+
+                if (isLockedPrereq && prereqName != null) {
+                    Text(
+                        text = stringResource(R.string.mastery_locked_prereq_fmt, prereqName, node.prereqMinRank),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = BurnishedGold
+                    )
+                } else if (isLockedExclusion) {
+                    Text(
+                        text = stringResource(R.string.mastery_locked_capstone_exclusion),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = BurnishedGold
+                    )
+                } else if (!isMax && netDelta > 0.0) {
+                    Text(
+                        text = stringResource(
+                            R.string.preview_power_delta_pos,
+                            RpgGameCatalog.formatCompactNumber(netDelta)
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = EmeraldReady
+                    )
+                }
+            }
+
+            if (!leftHandedMode) upgradeBtn()
         }
     }
 }

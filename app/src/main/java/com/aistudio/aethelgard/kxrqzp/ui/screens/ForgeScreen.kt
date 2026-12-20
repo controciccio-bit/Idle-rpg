@@ -151,13 +151,20 @@ fun ForgeScreen(
     onForgeWithAutoSalvage: (mythic: Boolean) -> Unit,
     onEquipItem: (EquipmentItem) -> Unit,
     onUpgradeItem: (EquipmentItem) -> Unit,
+    onEmpowerItem: (EquipmentItem) -> Unit = {},
     onSalvageItem: (EquipmentItem) -> Unit,
     onSalvageAllCommon: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val profile = data.profile
     val isMasterForgeEvent = data.activeWeeklyEvent.type == WeeklyEventType.MASTER_FORGE
-    val normalCost = RpgGameCatalog.forgeGoldCost(profile.maxStage, data.activeWeeklyEvent.type)
+    val normalCost = RpgGameCatalog.forgeGoldCost(profile.maxStage, data.activeWeeklyEvent.type, profile.talents)
+    val normalOdds = remember(isMasterForgeEvent, profile.talents) {
+        RpgGameCatalog.forgeRarityProbabilities(mythicForge = false, masterForgeEvent = isMasterForgeEvent, talents = profile.talents)
+    }
+    val mythicOdds = remember(isMasterForgeEvent, profile.talents) {
+        RpgGameCatalog.forgeRarityProbabilities(mythicForge = true, masterForgeEvent = isMasterForgeEvent, talents = profile.talents)
+    }
     val mythicGemCost = 30L
     val inventorySize = data.equipment.size
     val isInventoryFull = !RpgGameCatalog.canForgeIntoInventory(inventorySize)
@@ -622,6 +629,48 @@ fun ForgeScreen(
                                 mythicForgeBtn(Modifier.weight(1f))
                             }
                         }
+
+                        // Declared Forge Odds Card
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = ObsidianElevated,
+                            border = BorderStroke(1.dp, ObsidianBorder),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("forge_odds_card")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.forge_odds_header),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = ArcaneCyan
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.forge_odds_standard_fmt,
+                                        normalOdds[Rarity.COMMON] ?: 0,
+                                        normalOdds[Rarity.RARE] ?: 0,
+                                        normalOdds[Rarity.EPIC] ?: 0,
+                                        normalOdds[Rarity.LEGENDARY] ?: 0
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.forge_odds_mythic_fmt,
+                                        mythicOdds[Rarity.RARE] ?: 0,
+                                        mythicOdds[Rarity.EPIC] ?: 0,
+                                        mythicOdds[Rarity.LEGENDARY] ?: 0
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = AmethystEpic
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -937,6 +986,24 @@ fun ForgeScreen(
                                 color = BurnishedGold
                             )
 
+                            val isItemMaxLevel = item.upgradeLevel >= RpgGameCatalog.MAX_EQUIPMENT_LEVEL
+                            if (!isItemMaxLevel) {
+                                val nextUpgraded = RpgGameCatalog.nextUpgradedEquipment(item)
+                                val deltaAtk = (nextUpgraded.atkBonus - item.atkBonus).coerceAtLeast(0.0)
+                                val deltaDps = (nextUpgraded.dpsMultiplierPct - item.dpsMultiplierPct).coerceAtLeast(0.0)
+                                Text(
+                                    text = stringResource(
+                                        R.string.forge_upgrade_preview_fmt,
+                                        item.upgradeLevel,
+                                        nextUpgraded.upgradeLevel,
+                                        RpgGameCatalog.formatCompactNumber(deltaAtk),
+                                        RpgGameCatalog.formatCompactNumber(deltaDps)
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = EmeraldReady
+                                )
+                            }
+
                             if (!item.equipped && statDiffs.isNotEmpty()) {
                                 Row(
                                     modifier = Modifier
@@ -997,9 +1064,9 @@ fun ForgeScreen(
                                 val upgradeBtn: @Composable (Modifier) -> Unit = { m ->
                                     OutlinedButton(
                                         onClick = { onUpgradeItem(item) },
-                                        enabled = profile.gold >= upgradeCost && item.upgradeLevel < 999L,
+                                        enabled = profile.gold >= upgradeCost && !isItemMaxLevel,
                                         shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, BurnishedGold.copy(alpha = if (profile.gold >= upgradeCost) 0.7f else 0.3f)),
+                                        border = BorderStroke(1.dp, BurnishedGold.copy(alpha = if (profile.gold >= upgradeCost && !isItemMaxLevel) 0.7f else 0.3f)),
                                         modifier = m
                                             .heightIn(min = 48.dp)
                                             .testTag("upgrade_item_${item.id}")
@@ -1007,7 +1074,7 @@ fun ForgeScreen(
                                         Icon(Icons.Filled.Upgrade, contentDescription = null, modifier = Modifier.size(16.dp), tint = BurnishedGold)
                                         Spacer(modifier = Modifier.size(4.dp))
                                         Text(
-                                            text = stringResource(R.string.heroes_gold_cost, RpgGameCatalog.formatCompactNumber(upgradeCost)),
+                                            text = if (isItemMaxLevel) stringResource(R.string.common_max) else stringResource(R.string.heroes_gold_cost, RpgGameCatalog.formatCompactNumber(upgradeCost)),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = BurnishedGold
                                         )
@@ -1046,6 +1113,38 @@ fun ForgeScreen(
                                     upgradeBtn(Modifier.weight(1f))
                                     if (!item.equipped) equipBtn(Modifier.weight(1f))
                                 }
+                            }
+
+                            // Gem Empower row (+2 Lv, +38% ATK, +28% DPS, +1% Crit or +4% Gold)
+                            OutlinedButton(
+                                onClick = { onEmpowerItem(item) },
+                                enabled = profile.gems >= RpgGameCatalog.EMPOWER_GEM_COST && !isItemMaxLevel,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (profile.gems >= RpgGameCatalog.EMPOWER_GEM_COST && !isItemMaxLevel) ArcaneCyan else ObsidianBorder
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("empower_item_${item.id}")
+                            ) {
+                                Icon(
+                                    GothicIcons.AstralGem,
+                                    contentDescription = null,
+                                    tint = ArcaneCyan,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.size(6.dp))
+                                Text(
+                                    text = if (isItemMaxLevel) {
+                                        stringResource(R.string.common_max)
+                                    } else {
+                                        stringResource(R.string.forge_empower_btn_fmt, RpgGameCatalog.EMPOWER_GEM_COST)
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (profile.gems >= RpgGameCatalog.EMPOWER_GEM_COST && !isItemMaxLevel) ArcaneCyan else TextSecondary
+                                )
                             }
                         }
                     }

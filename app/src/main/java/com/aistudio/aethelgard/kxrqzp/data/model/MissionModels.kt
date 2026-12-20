@@ -595,7 +595,9 @@ object MissionEngine {
         period: MissionPeriod,
         periodKey: Int,
         anchorStage: Long,
-        anchorPrestige: Long
+        anchorPrestige: Long,
+        rewardGoldMult: Double = 1.0,
+        rewardGemMult: Double = 1.0
     ): List<GeneratedMission> {
         val safeStage = anchorStage.coerceAtLeast(1L)
         val safePrestige = anchorPrestige.coerceAtLeast(0L)
@@ -638,6 +640,8 @@ object MissionEngine {
         val enemyGold = RpgGameCatalog.enemyForStage(safeStage, safePrestige).goldReward.coerceAtLeast(10.0)
         val periodRewardScale = if (period == MissionPeriod.WEEKLY) 2.6 else 1.0
         val progressionGemBonus = (safeStage / 20L).coerceAtMost(40L) + (safePrestige * 2L).coerceAtMost(30L)
+        val safeGoldMult = SafeMath.sanitize(rewardGoldMult, min = 1.0)
+        val safeGemMult = SafeMath.sanitize(rewardGemMult, min = 1.0)
 
         return chosen.map { tpl ->
             val target = computeScaledTarget(tpl, period, safeStage, safePrestige, enemyGold)
@@ -646,8 +650,8 @@ object MissionEngine {
             } else {
                 RpgGameCatalog.formatCompactNumber(target.toLong())
             }
-            val goldReward = SafeMath.sanitize(enemyGold * tpl.goldRewardEnemyMult * periodRewardScale, min = 30.0)
-            val gemReward = (tpl.gemRewardBase * periodRewardScale + progressionGemBonus).toLong().coerceAtLeast(10L)
+            val goldReward = SafeMath.sanitize(enemyGold * tpl.goldRewardEnemyMult * periodRewardScale * safeGoldMult, min = 30.0)
+            val gemReward = ceil((tpl.gemRewardBase * periodRewardScale + progressionGemBonus) * safeGemMult).toLong().coerceAtLeast(10L)
             val shardReward = if (tpl.shardRewardBase > 0.0) {
                 SafeMath.sanitize(
                     ceil(tpl.shardRewardBase * (if (period == MissionPeriod.WEEKLY) 1.5 else 1.0) + safePrestige * 0.25),
@@ -787,10 +791,15 @@ object MissionEngine {
         )
     }
 
-    fun dailyAllClearReward(anchorStage: Long, anchorPrestige: Long): Triple<Double, Long, Double> {
+    fun dailyAllClearReward(
+        anchorStage: Long,
+        anchorPrestige: Long,
+        rewardGoldMult: Double = 1.0,
+        rewardGemMult: Double = 1.0
+    ): Triple<Double, Long, Double> {
         val enemyGold = RpgGameCatalog.enemyForStage(anchorStage, anchorPrestige).goldReward.coerceAtLeast(10.0)
-        val gold = SafeMath.sanitize(enemyGold * 18.0, min = 100.0)
-        val gems = (30L + (anchorStage / 15L).coerceAtMost(40L)).coerceAtLeast(30L)
+        val gold = SafeMath.sanitize(enemyGold * 18.0 * SafeMath.sanitize(rewardGoldMult, min = 1.0), min = 100.0)
+        val gems = ceil((30L + (anchorStage / 15L).coerceAtMost(40L)) * SafeMath.sanitize(rewardGemMult, min = 1.0)).toLong().coerceAtLeast(30L)
         val shards = if (anchorStage >= 15L || anchorPrestige > 0L) (1.0 + anchorPrestige * 0.25) else 0.0
         return Triple(gold, gems, SafeMath.sanitize(ceil(shards)))
     }

@@ -106,6 +106,13 @@ fun HeroesScreen(
         }
 
         item {
+            val tapMaxed = profile.tapDamageLevel >= RpgGameCatalog.MAX_TAP_LEVEL
+            val tapPreview = RpgGameCatalog.previewTapUpgrade(profile, data.equipment, data.activeWeeklyEvent.type)
+            val critMaxed = profile.critChanceLevel >= RpgGameCatalog.MAX_CRIT_LEVEL
+            val critPreview = RpgGameCatalog.previewCritUpgrade(profile, data.equipment, data.activeWeeklyEvent.type)
+            val goldMaxed = profile.goldBonusLevel >= RpgGameCatalog.MAX_GOLD_LEVEL
+            val goldPreview = RpgGameCatalog.previewGoldUpgrade(profile, data.equipment, data.activeWeeklyEvent.type)
+
             Column(
                 modifier = Modifier
                     .widthIn(max = 840.dp)
@@ -121,23 +128,44 @@ fun HeroesScreen(
                 MasteryUpgradeRow(
                     title = stringResource(R.string.heroes_solar_blade),
                     subtitle = stringResource(R.string.heroes_solar_blade_sub, profile.tapDamageLevel),
+                    previewText = if (tapMaxed) {
+                        null
+                    } else {
+                        val msPart = tapPreview.nextMilestoneLevel?.let {
+                            " • " + stringResource(R.string.heroes_next_milestone_fmt, it)
+                        } ?: ""
+                        stringResource(
+                            R.string.heroes_preview_delta_fmt,
+                            tapPreview.currentLabel,
+                            tapPreview.nextLabel,
+                            RpgGameCatalog.formatCompactNumber(tapPreview.netPowerDelta)
+                        ) + msPart
+                    },
                     icon = GothicIcons.SolarBlade,
                     tint = BurnishedGold,
-                    canAfford = profile.gold >= tapCost,
-                    isMax = false,
-                    buttonLabel = RpgGameCatalog.formatCompactNumber(tapCost),
+                    canAfford = profile.gold >= tapCost && !tapMaxed,
+                    isMax = tapMaxed,
+                    buttonLabel = if (tapMaxed) stringResource(R.string.common_max) else RpgGameCatalog.formatCompactNumber(tapCost),
                     leftHandedMode = leftHandedMode,
                     testTag = "upgrade_tap_button",
                     onClick = onUpgradeTap
                 )
 
-                val critMaxed = profile.critChanceLevel >= 40L
                 MasteryUpgradeRow(
                     title = stringResource(R.string.heroes_lethal_instinct),
                     subtitle = if (critMaxed) {
                         stringResource(R.string.heroes_lethal_instinct_max)
                     } else {
                         stringResource(R.string.heroes_lethal_instinct_sub, profile.critChanceLevel)
+                    },
+                    previewText = if (critMaxed) {
+                        null
+                    } else {
+                        stringResource(
+                            R.string.heroes_preview_simple_fmt,
+                            critPreview.currentLabel,
+                            critPreview.nextLabel
+                        )
                     },
                     icon = GothicIcons.CrimsonFlame,
                     tint = CrimsonBoss,
@@ -152,11 +180,20 @@ fun HeroesScreen(
                 MasteryUpgradeRow(
                     title = stringResource(R.string.heroes_golden_greed),
                     subtitle = stringResource(R.string.heroes_golden_greed_sub, profile.goldBonusLevel),
+                    previewText = if (goldMaxed) {
+                        null
+                    } else {
+                        stringResource(
+                            R.string.heroes_preview_simple_fmt,
+                            goldPreview.currentLabel,
+                            goldPreview.nextLabel
+                        )
+                    },
                     icon = GothicIcons.GoldCoin,
                     tint = EmeraldReady,
-                    canAfford = profile.gold >= goldCost,
-                    isMax = false,
-                    buttonLabel = RpgGameCatalog.formatCompactNumber(goldCost),
+                    canAfford = profile.gold >= goldCost && !goldMaxed,
+                    isMax = goldMaxed,
+                    buttonLabel = if (goldMaxed) stringResource(R.string.common_max) else RpgGameCatalog.formatCompactNumber(goldCost),
                     leftHandedMode = leftHandedMode,
                     testTag = "upgrade_gold_button",
                     onClick = onUpgradeGold
@@ -207,9 +244,20 @@ fun HeroesScreen(
 
         items(RpgGameCatalog.companions, key = { it.id }) { companion ->
             val currentLv = profile.companions[companion.id] ?: 0L
-            val cost = RpgGameCatalog.companionMultiUpgradeCost(companion, currentLv, buyMultiplier)
+            val isCompMax = currentLv >= RpgGameCatalog.MAX_COMPANION_LEVEL
+            val effectiveAdd = if (isCompMax) 0 else minOf(buyMultiplier, (RpgGameCatalog.MAX_COMPANION_LEVEL - currentLv).toInt())
+            val cost = if (effectiveAdd > 0) RpgGameCatalog.companionMultiUpgradeCost(companion, currentLv, effectiveAdd) else 0.0
             val currentDps = RpgGameCatalog.companionDps(companion, currentLv)
-            val canAfford = profile.gold >= cost
+            val canAfford = !isCompMax && effectiveAdd > 0 && profile.gold >= cost
+            val compPreview = RpgGameCatalog.previewCompanionUpgrade(
+                profile = profile,
+                equipment = data.equipment,
+                def = companion,
+                levelsToAdd = effectiveAdd.coerceAtLeast(1),
+                weeklyEvent = data.activeWeeklyEvent.type
+            )
+            val useEnglish = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]?.language == "en"
+            val traitLine = RpgGameCatalog.companionTraitText(companion.id, currentLv, useEnglish = useEnglish)
 
             val compAccent = GothicArtwork.companionAccentColor(companion.id)
             val isUnlocked = currentLv > 0L
@@ -235,22 +283,28 @@ fun HeroesScreen(
                 ) {
                     val actionBtn: @Composable () -> Unit = {
                         GothicButton(
-                            onClick = { onUpgradeCompanion(companion, buyMultiplier) },
+                            onClick = { if (!isCompMax && effectiveAdd > 0) onUpgradeCompanion(companion, effectiveAdd) },
                             enabled = canAfford,
-                            containerColor = BurnishedGold,
+                            containerColor = if (isCompMax) EmeraldReady else BurnishedGold,
                             contentColor = ObsidianVoid,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier.testTag("upgrade_companion_${companion.id}")
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
-                                    text = if (currentLv == 0L && buyMultiplier == 1) stringResource(R.string.heroes_recruit) else "+$buyMultiplier Lv",
+                                    text = when {
+                                        isCompMax -> stringResource(R.string.common_max)
+                                        currentLv == 0L && effectiveAdd == 1 -> stringResource(R.string.heroes_recruit)
+                                        else -> "+$effectiveAdd Lv"
+                                    },
                                     style = MaterialTheme.typography.labelSmall
                                 )
-                                Text(
-                                    text = stringResource(R.string.heroes_gold_cost, RpgGameCatalog.formatCompactNumber(cost)),
-                                    style = MaterialTheme.typography.labelMedium
-                                )
+                                if (!isCompMax) {
+                                    Text(
+                                        text = stringResource(R.string.heroes_gold_cost, RpgGameCatalog.formatCompactNumber(cost)),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
                             }
                         }
                     }
@@ -284,7 +338,7 @@ fun HeroesScreen(
                         portraitView()
                     }
 
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -313,9 +367,31 @@ fun HeroesScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = BurnishedGold
                         )
+                        if (traitLine.isNotEmpty()) {
+                            Text(
+                                text = traitLine,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ArcaneCyan
+                            )
+                        }
+                        if (!isCompMax) {
+                            val msPart = compPreview.nextMilestoneLevel?.let {
+                                " • " + stringResource(R.string.heroes_next_milestone_fmt, it)
+                            } ?: ""
+                            Text(
+                                text = stringResource(
+                                    R.string.heroes_preview_delta_fmt,
+                                    compPreview.currentLabel,
+                                    compPreview.nextLabel,
+                                    RpgGameCatalog.formatCompactNumber(compPreview.netPowerDelta)
+                                ) + msPart,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = EmeraldReady
+                            )
+                        }
                         Text(
                             text = compLore,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -448,6 +524,7 @@ private fun HeroStatChip(label: String, value: String, color: Color) {
 private fun MasteryUpgradeRow(
     title: String,
     subtitle: String,
+    previewText: String?,
     icon: ImageVector,
     tint: Color,
     canAfford: Boolean,
@@ -502,9 +579,12 @@ private fun MasteryUpgradeRow(
                 }
             }
             if (leftHandedMode) upgradeBtn() else iconView()
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(text = title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                 Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!previewText.isNullOrBlank()) {
+                    Text(text = previewText, style = MaterialTheme.typography.labelSmall, color = EmeraldReady)
+                }
             }
             if (leftHandedMode) iconView() else upgradeBtn()
         }

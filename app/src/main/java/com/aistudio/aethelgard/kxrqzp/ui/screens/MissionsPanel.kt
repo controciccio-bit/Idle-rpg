@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aistudio.aethelgard.kxrqzp.R
 import com.aistudio.aethelgard.kxrqzp.data.model.GeneratedMission
+import com.aistudio.aethelgard.kxrqzp.data.model.MasteryCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.MissionCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.MissionEngine
 import com.aistudio.aethelgard.kxrqzp.data.model.MissionState
@@ -68,9 +69,13 @@ fun DailyWeeklyMissionsList(
     val state = data.profile.missionState
     val allClearReady = MissionEngine.isDailyAllClearReady(state, data.dailyMissions)
     val allClearClaimed = state.dailyAllClearClaimedKey >= state.dailyKey
+    val heraldGoldMult = MasteryCatalog.missionGoldMultiplier(data.profile.talents)
+    val heraldGemMult = MasteryCatalog.missionGemMultiplier(data.profile.talents)
     val (bonusGold, bonusGems, bonusShards) = MissionEngine.dailyAllClearReward(
         state.dailyAnchorStage,
-        state.dailyAnchorPrestige
+        state.dailyAnchorPrestige,
+        rewardGoldMult = heraldGoldMult,
+        rewardGemMult = heraldGemMult
     )
 
     LazyColumn(
@@ -117,6 +122,17 @@ fun DailyWeeklyMissionsList(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextSecondary
                                 )
+                                if (heraldGoldMult > 1.0) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.missions_herald_bonus_fmt,
+                                            ((heraldGoldMult - 1.0) * 100.0).toInt(),
+                                            ((heraldGemMult - 1.0) * 100.0).toInt()
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ArcaneCyan
+                                    )
+                                }
                             }
                         }
                     }

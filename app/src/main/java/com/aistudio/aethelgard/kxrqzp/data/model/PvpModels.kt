@@ -152,9 +152,9 @@ object PvpRules {
         return (500L + maxStage * 25L + prestigeCount * 200L).coerceAtMost(50_000L)
     }
 
-    fun playerBattleMaxHp(stats: ComputedStats, maxStage: Long): Double {
+    fun playerBattleMaxHp(stats: ComputedStats, maxStage: Long, hpMultiplier: Double = 1.0): Double {
         // Scaled so battles feel exciting and last 12–45 seconds against matched opponents
-        return SafeMath.sanitize(stats.totalPower * 5.8 + maxStage * 120.0, min = 320.0)
+        return SafeMath.sanitize((stats.totalPower * 5.8 + maxStage * 120.0) * SafeMath.sanitize(hpMultiplier, min = 1.0), min = 320.0)
     }
 
     fun computeAvailableCharges(state: PvpState, nowEpochMs: Long): Pair<Int, Long> {

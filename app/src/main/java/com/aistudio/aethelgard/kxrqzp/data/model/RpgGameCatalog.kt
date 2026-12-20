@@ -91,10 +91,42 @@ data class ComputedStats(
     val goldMultiplier: Double,
     val bossDamageMultiplier: Double,
     val totalPower: Double,
-    val prestigeShardsEarned: Double
+    val prestigeShardsEarned: Double,
+    val companionBossDamageMultiplier: Double = 1.0,
+    val critGoldFraction: Double = 0.0,
+    val skillCooldownScale: Double = 1.0,
+    val solarSlashMultiplier: Double = 15.0
 )
 
+data class CompanionTraitBonuses(
+    val partyToTapFraction: Double = 0.0,
+    val critDamageAdditive: Double = 0.0,
+    val skillCooldownReductionFraction: Double = 0.0,
+    val bossDamageBonusFraction: Double = 0.0,
+    val critChanceBonusPct: Double = 0.0,
+    val goldBonusFraction: Double = 0.0,
+    val globalPartyDpsBonusFraction: Double = 0.0
+)
+
+data class StatUpgradePreview(
+    val currentLabel: String,
+    val nextLabel: String,
+    val powerBefore: Double,
+    val powerAfter: Double,
+    val nextMilestoneLevel: Long? = null
+) {
+    val netPowerDelta: Double get() = SafeMath.sanitize(powerAfter - powerBefore, min = 0.0)
+}
+
 object RpgGameCatalog {
+
+    const val MAX_TAP_LEVEL = 5_000L
+    const val MAX_CRIT_LEVEL = 40L
+    const val MAX_GOLD_LEVEL = 2_500L
+    const val MAX_COMPANION_LEVEL = 2_500L
+    const val MAX_EQUIPMENT_LEVEL = 999L
+    const val MAX_STAGE_CAP = 10_000L
+    const val EMPOWER_GEM_COST = 15L
 
     // 5 Rotating gothic biomes changing every 25 stages
     val biomes: List<BiomeDef> = listOf(
@@ -410,8 +442,9 @@ object RpgGameCatalog {
     fun currentObjective(profile: PlayerProfile, claimedObjectiveIds: Set<String>): ObjectiveDef {
         val nextFixed = objectives.firstOrNull { it.id !in claimedObjectiveIds }
         if (nextFixed != null) return nextFixed
-        // Infinite procedural milestone objective after all fixed objectives
-        val nextMilestone = ((profile.maxStage / 50L) + 1L) * 50L
+        // Procedural milestone objective after all fixed objectives, capped cleanly at MAX_STAGE_CAP (10,000)
+        val rawMilestone = ((profile.maxStage / 50L) + 1L) * 50L
+        val nextMilestone = rawMilestone.coerceAtMost(MAX_STAGE_CAP)
         return ObjectiveDef(
             id = "obj_milestone_$nextMilestone",
             title = "Raggiungi lo Stage $nextMilestone",
@@ -562,6 +595,75 @@ object RpgGameCatalog {
         return if (tiers25 > 0L) SafeMath.sanitize(2.40.pow(tiers25.toDouble()), min = 1.0) else 1.0
     }
 
+    fun nextHeroTapMilestone(level: Long): Long =
+        (((level.coerceAtLeast(1L) - 1L) / 25L) + 1L) * 25L + 1L
+
+    fun nextCompanionMilestone(level: Long): Long? {
+        if (level >= MAX_COMPANION_LEVEL) return null
+        if (level < 10L) return 10L
+        val next25 = ((level / 25L) + 1L) * 25L
+        return next25.coerceAtMost(MAX_COMPANION_LEVEL)
+    }
+
+    fun companionTraits(profile: PlayerProfile): CompanionTraitBonuses {
+        val kaelenLv = (profile.companions["kaelen"] ?: 0L).coerceAtLeast(0L)
+        val lyraLv = (profile.companions["lyra"] ?: 0L).coerceAtLeast(0L)
+        val vornLv = (profile.companions["vorn"] ?: 0L).coerceAtLeast(0L)
+        val seraLv = (profile.companions["sera"] ?: 0L).coerceAtLeast(0L)
+        val aureliusLv = (profile.companions["aurelius"] ?: 0L).coerceAtLeast(0L)
+
+        val kaelenTiers = (kaelenLv / 25L).coerceAtMost(8L)
+        val lyraTiers = (lyraLv / 25L).coerceAtMost(8L)
+        val lyraCdTiers = (lyraLv / 50L).coerceAtMost(6L)
+        val vornTiers = (vornLv / 25L).coerceAtMost(8L)
+        val seraTiers = (seraLv / 25L).coerceAtMost(12L)
+        val aureliusTiers = (aureliusLv / 25L).coerceAtMost(10L)
+
+        return CompanionTraitBonuses(
+            partyToTapFraction = kaelenTiers * 0.01,
+            critDamageAdditive = lyraTiers * 0.10,
+            skillCooldownReductionFraction = lyraCdTiers * 0.02,
+            bossDamageBonusFraction = vornTiers * 0.08,
+            critChanceBonusPct = seraTiers * 0.5,
+            goldBonusFraction = seraTiers * 0.08,
+            globalPartyDpsBonusFraction = aureliusTiers * 0.05
+        )
+    }
+
+    fun companionTraitText(id: String, level: Long, useEnglish: Boolean): String {
+        val tiers25 = (level.coerceAtLeast(0L) / 25L)
+        return when (id) {
+            "kaelen" -> {
+                val pct = (tiers25.coerceAtMost(8L) * 1L)
+                if (useEnglish) "+$pct% Squad DPS -> Tap (every 25 Lv.)"
+                else "+$pct% DPS Squadra -> Tocco (ogni 25 Lv.)"
+            }
+            "lyra" -> {
+                val critPct = (tiers25.coerceAtMost(8L) * 10L)
+                val cdPct = ((level.coerceAtLeast(0L) / 50L).coerceAtMost(6L) * 2L)
+                if (useEnglish) "+$critPct% Crit Dmg • -$cdPct% Skill CD"
+                else "+$critPct% Danno Crit • -$cdPct% Ricarica"
+            }
+            "vorn" -> {
+                val bossPct = (tiers25.coerceAtMost(8L) * 8L)
+                if (useEnglish) "+$bossPct% Boss Damage (every 25 Lv.)"
+                else "+$bossPct% Danno ai Boss (ogni 25 Lv.)"
+            }
+            "sera" -> {
+                val critPct = tiers25.coerceAtMost(12L) * 0.5
+                val goldPct = tiers25.coerceAtMost(12L) * 8L
+                if (useEnglish) "+${String.format(Locale.US, "%.1f", critPct)}% Crit • +$goldPct% Gold"
+                else "+${String.format(Locale.US, "%.1f", critPct)}% Crit • +$goldPct% Oro"
+            }
+            "aurelius" -> {
+                val auraPct = (tiers25.coerceAtMost(10L) * 5L)
+                if (useEnglish) "+$auraPct% Global Squad DPS Aura"
+                else "+$auraPct% Aura DPS Squadra Globale"
+            }
+            else -> ""
+        }
+    }
+
     fun talentCost(def: TalentDef, currentLevel: Long): Double =
         SafeMath.sanitize(def.baseShardCost + currentLevel * 2.0, min = def.baseShardCost)
 
@@ -576,25 +678,60 @@ object RpgGameCatalog {
         return SafeMath.sanitize(ceil(45.0 * rarityFactor * 1.18.pow(safeLv)), min = 45.0)
     }
 
-    fun forgeGoldCost(maxStage: Long, weeklyEvent: WeeklyEventType? = null): Double {
-        val safeStage = (maxStage - 1L).coerceAtLeast(0L).toDouble()
-        val base = SafeMath.sanitize(ceil(120.0 * 1.13.pow(safeStage)), min = 120.0)
-        return if (weeklyEvent == WeeklyEventType.MASTER_FORGE) {
-            SafeMath.sanitize(ceil(base * 0.80), min = 96.0)
-        } else {
-            base
-        }
+    fun nextUpgradedEquipment(item: EquipmentItem): EquipmentItem {
+        val nextLv = (item.upgradeLevel + 1L).coerceAtMost(MAX_EQUIPMENT_LEVEL)
+        return item.copy(
+            upgradeLevel = nextLv,
+            atkBonus = SafeMath.sanitize(maxOf(item.atkBonus * 1.24, item.atkBonus + 3.0), min = 1.0),
+            dpsMultiplierPct = SafeMath.sanitize(maxOf(item.dpsMultiplierPct * 1.18, item.dpsMultiplierPct + 2.0), min = 1.0)
+        )
     }
 
-    fun computePrestigeShards(stage: Long, weeklyEvent: WeeklyEventType? = null): Double {
+    fun nextEmpoweredEquipment(item: EquipmentItem): EquipmentItem {
+        val nextLv = (item.upgradeLevel + 2L).coerceAtMost(MAX_EQUIPMENT_LEVEL)
+        val slot = EquipSlot.fromRaw(item.slot)
+        val nextCrit = if (item.critBonusPct > 0L || slot == EquipSlot.WEAPON || slot == EquipSlot.RING) {
+            (item.critBonusPct + 1L).coerceAtMost(500L)
+        } else {
+            item.critBonusPct
+        }
+        val nextGold = if (item.goldBonusPct > 0L || slot == EquipSlot.ARMOR || slot == EquipSlot.AMULET) {
+            (item.goldBonusPct + 4L).coerceAtMost(10_000L)
+        } else {
+            item.goldBonusPct
+        }
+        return item.copy(
+            upgradeLevel = nextLv,
+            atkBonus = SafeMath.sanitize(maxOf(item.atkBonus * 1.38, item.atkBonus + 8.0), min = 1.0),
+            dpsMultiplierPct = SafeMath.sanitize(maxOf(item.dpsMultiplierPct * 1.28, item.dpsMultiplierPct + 6.0), min = 1.0),
+            critBonusPct = nextCrit,
+            goldBonusPct = nextGold
+        )
+    }
+
+    fun forgeGoldCost(
+        maxStage: Long,
+        weeklyEvent: WeeklyEventType? = null,
+        talents: Map<String, Long> = emptyMap()
+    ): Double {
+        val safeStage = (maxStage - 1L).coerceAtLeast(0L).toDouble()
+        val base = SafeMath.sanitize(ceil(120.0 * 1.13.pow(safeStage)), min = 120.0)
+        val eventScale = if (weeklyEvent == WeeklyEventType.MASTER_FORGE) 0.80 else 1.0
+        val masteryDiscount = MasteryCatalog.forgeCostDiscountScale(talents)
+        return SafeMath.sanitize(ceil(base * eventScale * masteryDiscount), min = 80.0)
+    }
+
+    fun computePrestigeShards(
+        stage: Long,
+        weeklyEvent: WeeklyEventType? = null,
+        talents: Map<String, Long> = emptyMap()
+    ): Double {
         if (stage < 15L) return 0.0
         val raw = floor(1.5 * ((stage - 5L).coerceAtLeast(10L) / 10.0).pow(1.65))
         val base = SafeMath.sanitize(raw, min = 1.0)
-        return if (weeklyEvent == WeeklyEventType.ASTRAL_RIFT) {
-            SafeMath.sanitize(ceil(base * 1.30), min = 1.0)
-        } else {
-            base
-        }
+        val eventScale = if (weeklyEvent == WeeklyEventType.ASTRAL_RIFT) 1.30 else 1.0
+        val masteryScale = MasteryCatalog.prestigeGainMultiplier(talents)
+        return SafeMath.sanitize(ceil(base * eventScale * masteryScale), min = 1.0)
     }
 
     const val MAX_INVENTORY_SIZE = 60
@@ -710,10 +847,128 @@ object RpgGameCatalog {
         equipment: List<EquipmentItem>,
         weeklyEvent: WeeklyEventType? = null
     ): ComputedStats {
-        val heroClass = HeroClass.fromRaw(profile.heroClass)
-        // Strict invariant: count at most one equipped item per slot (the strongest)
-        val equippedItems = effectiveEquippedBySlot(equipment).values
+        if (MasteryCatalog.hasLegacyTalents(profile.talents)) {
+            return computeLegacyStatsForMigration(profile, equipment, weeklyEvent)
+        }
 
+        val heroClass = HeroClass.fromRaw(profile.heroClass)
+        val equippedItems = effectiveEquippedBySlot(equipment).values
+        val relicAmp = MasteryCatalog.relicAmplificationMultiplier(profile.talents)
+
+        val equipAtk = SafeMath.sanitize(equippedItems.sumOf { SafeMath.sanitize(it.atkBonus) * relicAmp })
+        val equipDpsPct = SafeMath.sanitize(equippedItems.sumOf { SafeMath.sanitize(it.dpsMultiplierPct) * relicAmp })
+        val equipCritPct = equippedItems.sumOf { it.critBonusPct }.toDouble() * relicAmp
+        val equipGoldPct = equippedItems.sumOf { it.goldBonusPct }.toDouble() * relicAmp
+
+        // Option (a): Both possessed & invested Astral Shards amplify hero damage (+35% per shard)
+        val shardMultiplier = MasteryCatalog.shardDamageMultiplier(profile)
+        val traits = companionTraits(profile)
+
+        val rawPartyDps = companions.sumOf { def ->
+            val lv = (profile.companions[def.id] ?: 0L).coerceIn(0L, MAX_COMPANION_LEVEL)
+            companionDps(def, lv)
+        }
+        val partyDps = SafeMath.sanitize(
+            rawPartyDps *
+                heroClass.dpsBonusMultiplier *
+                shardMultiplier *
+                (1.0 + equipDpsPct / 100.0) *
+                MasteryCatalog.partyDpsMultiplier(profile.talents) *
+                (1.0 + traits.globalPartyDpsBonusFraction),
+            min = 1.0
+        )
+
+        val tapLv = profile.tapDamageLevel.coerceIn(1L, MAX_TAP_LEVEL)
+        val partyToTapFraction = traits.partyToTapFraction + MasteryCatalog.partyToTapFraction(profile.talents)
+        val baseTap = (8.0 + (tapLv - 1L) * 5.0) * heroTapMilestoneMultiplier(tapLv) + equipAtk
+        val scaledBaseTap = SafeMath.sanitize(
+            baseTap * heroClass.tapBonusMultiplier * shardMultiplier * MasteryCatalog.tapMultiplier(profile.talents),
+            min = 1.0
+        )
+        val tapDamage = SafeMath.sanitize(scaledBaseTap + partyDps * partyToTapFraction, min = 1.0)
+
+        val bloodMoonCritBonus = if (weeklyEvent == WeeklyEventType.BLOOD_MOON) 6.0 else 0.0
+        val critCap = (
+            (if (weeklyEvent == WeeklyEventType.BLOOD_MOON) 81.0 else 75.0) +
+                MasteryCatalog.critChanceAdditivePct(profile.talents) +
+                traits.critChanceBonusPct
+            ).coerceAtMost(95.0)
+
+        val critChancePct = SafeMath.sanitize(
+            5.0 +
+                profile.critChanceLevel.coerceIn(0L, MAX_CRIT_LEVEL) * 1.5 +
+                heroClass.critBonusPct +
+                equipCritPct +
+                bloodMoonCritBonus +
+                MasteryCatalog.critChanceAdditivePct(profile.talents) +
+                traits.critChanceBonusPct,
+            min = 5.0,
+            max = critCap
+        )
+
+        val baseCritMult = (2.25 + MasteryCatalog.critDamageAdditive(profile.talents) + traits.critDamageAdditive)
+        val critMultiplier = SafeMath.sanitize(
+            if (weeklyEvent == WeeklyEventType.BLOOD_MOON) baseCritMult * 1.25 else baseCritMult,
+            min = 2.0
+        )
+
+        val goldEventMult = if (weeklyEvent == WeeklyEventType.GOLD_TIDE) 1.50 else 1.0
+        val goldMultiplier = SafeMath.sanitize(
+            (
+                1.0 +
+                    profile.goldBonusLevel.coerceIn(0L, MAX_GOLD_LEVEL) * 0.15 +
+                    equipGoldPct / 100.0 +
+                    traits.goldBonusFraction
+                ) * heroClass.goldBonusMultiplier *
+                goldEventMult *
+                MasteryCatalog.goldMultiplier(profile.talents),
+            min = 1.0
+        )
+
+        val bossDamageMultiplier = SafeMath.sanitize(
+            MasteryCatalog.bossDamageMultiplier(profile.talents) * (1.0 + traits.bossDamageBonusFraction),
+            min = 1.0
+        )
+        val companionBossMult = SafeMath.sanitize(
+            MasteryCatalog.companionBossDamageMultiplier(profile.talents),
+            min = 1.0
+        )
+        val skillCooldownScale = (MasteryCatalog.skillCooldownScale(profile.talents) * (1.0 - traits.skillCooldownReductionFraction))
+            .coerceIn(0.65, 1.0)
+
+        val totalPower = SafeMath.sanitize(
+            tapDamage * 2.0 + partyDps * 3.0 + profile.maxStage * 25.0,
+            min = 1.0
+        )
+        val prestigeShardsEarned = computePrestigeShards(profile.stage, weeklyEvent, profile.talents)
+
+        return ComputedStats(
+            tapDamage = tapDamage,
+            partyDps = partyDps,
+            critChancePct = critChancePct,
+            critMultiplier = critMultiplier,
+            goldMultiplier = goldMultiplier,
+            bossDamageMultiplier = bossDamageMultiplier,
+            totalPower = totalPower,
+            prestigeShardsEarned = prestigeShardsEarned,
+            companionBossDamageMultiplier = companionBossMult,
+            critGoldFraction = MasteryCatalog.critGoldFraction(profile.talents),
+            skillCooldownScale = skillCooldownScale,
+            solarSlashMultiplier = MasteryCatalog.solarSlashMultiplier(profile.talents)
+        )
+    }
+
+    /**
+     * Exact legacy computation used exclusively during lossless migration verification
+     * so we can mathematically guarantee newTotalPower >= oldTotalPower.
+     */
+    fun computeLegacyStatsForMigration(
+        profile: PlayerProfile,
+        equipment: List<EquipmentItem>,
+        weeklyEvent: WeeklyEventType? = null
+    ): ComputedStats {
+        val heroClass = HeroClass.fromRaw(profile.heroClass)
+        val equippedItems = effectiveEquippedBySlot(equipment).values
         val equipAtk = SafeMath.sanitize(equippedItems.sumOf { SafeMath.sanitize(it.atkBonus) })
         val equipDpsPct = SafeMath.sanitize(equippedItems.sumOf { SafeMath.sanitize(it.dpsMultiplierPct) })
         val equipCritPct = equippedItems.sumOf { it.critBonusPct }.toDouble()
@@ -732,7 +987,6 @@ object RpgGameCatalog {
             baseTap * heroClass.tapBonusMultiplier * shardMultiplier * (1.0 + astralMightLv * 0.30),
             min = 1.0
         )
-
         val rawPartyDps = companions.sumOf { def ->
             val lv = (profile.companions[def.id] ?: 0L).coerceAtLeast(0L)
             companionDps(def, lv)
@@ -741,37 +995,160 @@ object RpgGameCatalog {
             rawPartyDps * heroClass.dpsBonusMultiplier * shardMultiplier * (1.0 + equipDpsPct / 100.0) * (1.0 + eternalEchoLv * 0.30),
             min = 1.0
         )
-
-        val bloodMoonCritBonus = if (weeklyEvent == WeeklyEventType.BLOOD_MOON) 6.0 else 0.0
         val critChancePct = SafeMath.sanitize(
-            5.0 + profile.critChanceLevel * 1.5 + heroClass.critBonusPct + equipCritPct + bloodMoonCritBonus,
+            5.0 + profile.critChanceLevel * 1.5 + heroClass.critBonusPct + equipCritPct,
             min = 5.0,
-            max = if (weeklyEvent == WeeklyEventType.BLOOD_MOON) 81.0 else 75.0
+            max = 75.0
         )
-        val critMultiplier = if (weeklyEvent == WeeklyEventType.BLOOD_MOON) 2.25 * 1.25 else 2.25
-        val goldEventMult = if (weeklyEvent == WeeklyEventType.GOLD_TIDE) 1.50 else 1.0
         val goldMultiplier = SafeMath.sanitize(
-            (1.0 + profile.goldBonusLevel * 0.15 + equipGoldPct / 100.0 + midasLv * 0.25) * heroClass.goldBonusMultiplier * goldEventMult,
+            (1.0 + profile.goldBonusLevel * 0.15 + equipGoldPct / 100.0 + midasLv * 0.25) * heroClass.goldBonusMultiplier,
             min = 1.0
         )
         val bossDamageMultiplier = SafeMath.sanitize(1.0 + titanLv * 0.35, min = 1.0)
-
-        val totalPower = SafeMath.sanitize(
-            tapDamage * 2.0 + partyDps * 3.0 + profile.maxStage * 25.0,
-            min = 1.0
-        )
-        val prestigeShardsEarned = computePrestigeShards(profile.stage, weeklyEvent)
-
+        val totalPower = SafeMath.sanitize(tapDamage * 2.0 + partyDps * 3.0 + profile.maxStage * 25.0, min = 1.0)
         return ComputedStats(
             tapDamage = tapDamage,
             partyDps = partyDps,
             critChancePct = critChancePct,
-            critMultiplier = critMultiplier,
+            critMultiplier = 2.25,
             goldMultiplier = goldMultiplier,
             bossDamageMultiplier = bossDamageMultiplier,
             totalPower = totalPower,
-            prestigeShardsEarned = prestigeShardsEarned
+            prestigeShardsEarned = computePrestigeShards(profile.stage, weeklyEvent)
         )
+    }
+
+    fun previewTapUpgrade(
+        profile: PlayerProfile,
+        equipment: List<EquipmentItem>,
+        weeklyEvent: WeeklyEventType? = null
+    ): StatUpgradePreview {
+        val before = computeStats(profile, equipment, weeklyEvent)
+        if (profile.tapDamageLevel >= MAX_TAP_LEVEL) {
+            return StatUpgradePreview(
+                currentLabel = formatCompactNumber(before.tapDamage),
+                nextLabel = formatCompactNumber(before.tapDamage),
+                powerBefore = before.totalPower,
+                powerAfter = before.totalPower,
+                nextMilestoneLevel = null
+            )
+        }
+        val after = computeStats(profile.copy(tapDamageLevel = profile.tapDamageLevel + 1L), equipment, weeklyEvent)
+        return StatUpgradePreview(
+            currentLabel = formatCompactNumber(before.tapDamage),
+            nextLabel = formatCompactNumber(after.tapDamage),
+            powerBefore = before.totalPower,
+            powerAfter = after.totalPower,
+            nextMilestoneLevel = nextHeroTapMilestone(profile.tapDamageLevel)
+        )
+    }
+
+    fun previewCritUpgrade(
+        profile: PlayerProfile,
+        equipment: List<EquipmentItem>,
+        weeklyEvent: WeeklyEventType? = null
+    ): StatUpgradePreview {
+        val before = computeStats(profile, equipment, weeklyEvent)
+        if (profile.critChanceLevel >= MAX_CRIT_LEVEL) {
+            return StatUpgradePreview(
+                currentLabel = "${String.format(Locale.US, "%.1f", before.critChancePct)}%",
+                nextLabel = "${String.format(Locale.US, "%.1f", before.critChancePct)}%",
+                powerBefore = before.totalPower,
+                powerAfter = before.totalPower
+            )
+        }
+        val after = computeStats(profile.copy(critChanceLevel = profile.critChanceLevel + 1L), equipment, weeklyEvent)
+        return StatUpgradePreview(
+            currentLabel = "${String.format(Locale.US, "%.1f", before.critChancePct)}%",
+            nextLabel = "${String.format(Locale.US, "%.1f", after.critChancePct)}%",
+            powerBefore = before.totalPower,
+            powerAfter = after.totalPower
+        )
+    }
+
+    fun previewGoldUpgrade(
+        profile: PlayerProfile,
+        equipment: List<EquipmentItem>,
+        weeklyEvent: WeeklyEventType? = null
+    ): StatUpgradePreview {
+        val before = computeStats(profile, equipment, weeklyEvent)
+        if (profile.goldBonusLevel >= MAX_GOLD_LEVEL) {
+            return StatUpgradePreview(
+                currentLabel = "${String.format(Locale.US, "%.2f", before.goldMultiplier)}x",
+                nextLabel = "${String.format(Locale.US, "%.2f", before.goldMultiplier)}x",
+                powerBefore = before.totalPower,
+                powerAfter = before.totalPower
+            )
+        }
+        val after = computeStats(profile.copy(goldBonusLevel = profile.goldBonusLevel + 1L), equipment, weeklyEvent)
+        return StatUpgradePreview(
+            currentLabel = "${String.format(Locale.US, "%.2f", before.goldMultiplier)}x",
+            nextLabel = "${String.format(Locale.US, "%.2f", after.goldMultiplier)}x",
+            powerBefore = before.totalPower,
+            powerAfter = after.totalPower
+        )
+    }
+
+    fun previewCompanionUpgrade(
+        profile: PlayerProfile,
+        equipment: List<EquipmentItem>,
+        def: CompanionDef,
+        levelsToAdd: Int = 1,
+        weeklyEvent: WeeklyEventType? = null
+    ): StatUpgradePreview {
+        val currentLv = (profile.companions[def.id] ?: 0L).coerceIn(0L, MAX_COMPANION_LEVEL)
+        val beforeStats = computeStats(profile, equipment, weeklyEvent)
+        val curDps = companionDps(def, currentLv)
+        if (currentLv >= MAX_COMPANION_LEVEL) {
+            return StatUpgradePreview(
+                currentLabel = "${formatCompactNumber(curDps)}/s",
+                nextLabel = "${formatCompactNumber(curDps)}/s",
+                powerBefore = beforeStats.totalPower,
+                powerAfter = beforeStats.totalPower,
+                nextMilestoneLevel = null
+            )
+        }
+        val clampedNextLv = (currentLv + levelsToAdd).coerceAtMost(MAX_COMPANION_LEVEL)
+        val nextMap = profile.companions.toMutableMap().apply { put(def.id, clampedNextLv) }
+        val afterStats = computeStats(profile.copy(companions = nextMap), equipment, weeklyEvent)
+        val nextDps = companionDps(def, clampedNextLv)
+        return StatUpgradePreview(
+            currentLabel = "${formatCompactNumber(curDps)}/s",
+            nextLabel = "${formatCompactNumber(nextDps)}/s",
+            powerBefore = beforeStats.totalPower,
+            powerAfter = afterStats.totalPower,
+            nextMilestoneLevel = nextCompanionMilestone(currentLv)
+        )
+    }
+
+    fun forgeRarityProbabilities(
+        mythicForge: Boolean,
+        masterForgeEvent: Boolean = false,
+        talents: Map<String, Long> = emptyMap()
+    ): Map<Rarity, Int> {
+        val astralBonus = MasteryCatalog.forgeHighRarityBonusPct(talents)
+        return if (mythicForge) {
+            val leg = ((if (masterForgeEvent) 35 else 25) + astralBonus).coerceAtMost(50)
+            val epic = ((if (masterForgeEvent) 48 else 45) + astralBonus).coerceAtMost(60)
+            val rare = (100 - leg - epic).coerceAtLeast(5)
+            mapOf(
+                Rarity.COMMON to 0,
+                Rarity.RARE to rare,
+                Rarity.EPIC to epic,
+                Rarity.LEGENDARY to leg
+            )
+        } else {
+            val leg = ((if (masterForgeEvent) 8 else 4) + astralBonus).coerceAtMost(20)
+            val epic = ((if (masterForgeEvent) 22 else 14) + astralBonus).coerceAtMost(40)
+            val rare = if (masterForgeEvent) 38 else 34
+            val common = (100 - leg - epic - rare).coerceAtLeast(10)
+            mapOf(
+                Rarity.COMMON to common,
+                Rarity.RARE to rare,
+                Rarity.EPIC to epic,
+                Rarity.LEGENDARY to leg
+            )
+        }
     }
 
     fun rollEquipment(
@@ -779,37 +1156,19 @@ object RpgGameCatalog {
         maxStage: Long,
         mythicForge: Boolean,
         useEnglish: Boolean = false,
-        masterForgeEvent: Boolean = false
+        masterForgeEvent: Boolean = false,
+        talents: Map<String, Long> = emptyMap()
     ): EquipmentItem {
+        val probs = forgeRarityProbabilities(mythicForge, masterForgeEvent, talents)
+        val legCut = probs[Rarity.LEGENDARY] ?: 0
+        val epicCut = legCut + (probs[Rarity.EPIC] ?: 0)
+        val rareCut = epicCut + (probs[Rarity.RARE] ?: 0)
         val roll = Random.nextInt(100)
-        val rarity = if (mythicForge) {
-            if (masterForgeEvent) {
-                when {
-                    roll < 35 -> Rarity.LEGENDARY
-                    roll < 83 -> Rarity.EPIC
-                    else -> Rarity.RARE
-                }
-            } else {
-                when {
-                    roll < 25 -> Rarity.LEGENDARY
-                    roll < 70 -> Rarity.EPIC
-                    else -> Rarity.RARE
-                }
-            }
-        } else if (masterForgeEvent) {
-            when {
-                roll < 8 -> Rarity.LEGENDARY
-                roll < 30 -> Rarity.EPIC
-                roll < 68 -> Rarity.RARE
-                else -> Rarity.COMMON
-            }
-        } else {
-            when {
-                roll < 4 -> Rarity.LEGENDARY
-                roll < 18 -> Rarity.EPIC
-                roll < 52 -> Rarity.RARE
-                else -> Rarity.COMMON
-            }
+        val rarity = when {
+            roll < legCut -> Rarity.LEGENDARY
+            roll < epicCut -> Rarity.EPIC
+            roll < rareCut -> Rarity.RARE
+            else -> Rarity.COMMON
         }
 
         val slot = EquipSlot.entries.random()

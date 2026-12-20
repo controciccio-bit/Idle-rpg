@@ -709,4 +709,92 @@
     <string name="weekly_event_arena_fury_desc">+50% Oro e +25% Punti Arena in PvP</string>
     <string name="forge_event_discount_badge">Evento Forgia -20%</string>
     <string name="prestige_event_bonus_badge">Evento +30% Frammenti</string>
+
+    <!-- Dedicated Settings Screen & Hero Identity -->
+    <string name="cd_open_settings">Apri Impostazioni</string>
+    <string name="hero_identity_title">Identità Eroe</string>
+    <string name="hero_open_full_settings">Apri Impostazioni Complete</string>
+    <string name="settings_page_title">Impostazioni</string>
+    <string name="settings_instant_notice">Tutte le modifiche vengono applicate subito, senza riavvio.</string>
+    <string name="settings_language_preview_label">Anteprima immediata</string>
+    <string name="settings_language_preview_sample">Spada pronta, Oro al sicuro, Compagni schierati.</string>
+    <string name="settings_audio_haptics_header">Audio e Vibrazione</string>
+    <string name="settings_notifications_header">Notifiche</string>
+    <string name="settings_notif_perm_granted">Permesso notifiche attivo su Android.</string>
+    <string name="settings_notif_perm_denied">Permesso notifiche negato dal sistema: puoi riattivarlo nelle impostazioni di Android.</string>
+    <string name="settings_open_os_notif_settings">Apri impostazioni notifiche di sistema</string>
+    <string name="settings_account_header">Account e Salvataggio Cloud</string>
+    <string name="settings_account_status_guest">Ospite (Solo Locale)</string>
+    <string name="settings_account_status_linked">Collegato Google</string>
+    <string name="settings_account_guest_detail">Eroe locale: %1$s. Collega Google per backup automatico e Classifica.</string>
+    <string name="settings_account_linked_detail">Account attivo: %1$s</string>
+    <string name="settings_privacy_header">Privacy e Telemetria</string>
+    <string name="settings_privacy_note">Crashlytics non è attivo in questa build; nessuna pubblicità né acquisti in-app.</string>
+    <string name="settings_credits_header">Crediti e Versione</string>
+    <string name="settings_version_fmt">Versione %1$s (Build %2$d)</string>
+    <string name="settings_credits_body">Aethelgard: Cronache Astrali — Idle RPG Dark Fantasy realizzato per gioco equo senza monetizzazione.</string>
+
+    <!-- Redesigned Mastery Tree & Ascension Advisor -->
+    <string name="masteries_tree_title">Albero delle Maestrie Astrali</string>
+    <string name="mastery_respec_btn">Azzera (100%)</string>
+    <string name="mastery_respec_confirm_title">Azzerare le Maestrie?</string>
+    <string name="mastery_respec_confirm_body">Tutte le Maestrie torneranno al grado 0 e recupererai %1$s Frammenti Astrali senza perdere potenza base.</string>
+    <string name="mastery_respec_confirm_btn">Rimborsa tutto</string>
+    <string name="mastery_shards_pool_fmt">Disponibili: %1$s • Investiti: %2$s • Totale: %3$s Frammenti</string>
+    <string name="mastery_option_a_rule">Tutti i Frammenti (disponibili e investiti) danno +35% al Danno: spendere in Maestrie ti rende sempre più forte.</string>
+    <string name="mastery_active_capstone_fmt">Sigillo Supremo attivo: %1$s</string>
+    <string name="mastery_tier_foundation">Grado I • Base</string>
+    <string name="mastery_tier_specialization">Grado II • Specializzazione</string>
+    <string name="mastery_tier_capstone">Grado III • Sigillo Supremo</string>
+    <string name="mastery_effect_max_fmt">Effetto attuale (MAX): %1$s</string>
+    <string name="mastery_effect_preview_fmt">%1$s  →  %2$s</string>
+    <string name="mastery_locked_prereq_fmt">Richiede %1$s Lv.%2$d</string>
+    <string name="mastery_locked_capstone_exclusion">Bloccato: puoi attivare un solo Sigillo Supremo alla volta (usa Azzera per cambiare).</string>
+    <string name="mastery_branch_warfare_title">Ramo Guerra</string>
+    <string name="mastery_branch_warfare_sub">Tocco manuale, Colpi Critici e Caccia ai Boss</string>
+    <string name="mastery_branch_command_title">Ramo Comando</string>
+    <string name="mastery_branch_command_sub">DPS Compagni, Abilità e Difesa Arena PvP</string>
+    <string name="mastery_branch_fortune_title">Ramo Fortuna</string>
+    <string name="mastery_branch_fortune_sub">Oro, Sconti Forgia, Missioni e Rinascita</string>
+    <string name="mastery_war_fury_name">Furia del Tocco</string>
+    <string name="mastery_war_fury_desc" formatted="false">+25% al Tocco e +15% ai Critici per grado.</string>
+    <string name="mastery_war_midas_crit_name">Lama di Mida</string>
+    <string name="mastery_war_midas_crit_desc" formatted="false">+2% Prob. Critica e +1.5% Oro Critico per grado.</string>
+    <string name="mastery_war_cap_name">Sigillo del Carnefice</string>
+    <string name="mastery_war_cap_desc" formatted="false">Lama Solare x2.2, +60% ai Boss e +40% al Tocco.</string>
+    <string name="mastery_cmd_vanguard_name">Ordine d\'Avanguardia</string>
+    <string name="mastery_cmd_vanguard_desc">+30% DPS globale dei Compagni per grado.</string>
+    <string name="mastery_cmd_ward_name">Baluardo Tattico</string>
+    <string name="mastery_cmd_ward_desc" formatted="false">+25% DPS contro Boss e +1.5s Scudo iniziale in PvP per grado.</string>
+    <string name="mastery_cmd_cap_name">Sigillo dell\'Arconte</string>
+    <string name="mastery_cmd_cap_desc" formatted="false">-20% Ricarica Abilità, +8% Potenza DPS al Tocco e +20% Vita PvP.</string>
+    <string name="mastery_for_artisans_name">Patto dell\'Artigiano</string>
+    <string name="mastery_for_artisans_desc" formatted="false">+25% Oro dai nemici e -5% costo Oro Forgia per grado.</string>
+    <string name="mastery_for_herald_name">Araldo del Regno</string>
+    <string name="mastery_for_herald_desc" formatted="false">+25% Oro e +15% Gemme extra dalle Missioni per grado.</string>
+    <string name="mastery_for_cap_name">Sigillo Signore Astrale</string>
+    <string name="mastery_for_cap_desc" formatted="false">+35% Frammenti all\'Ascensione, +40% bonus Reliquie e +2% probabilità Leggendarie.</string>
+    <string name="preview_power_delta_pos">+%1$s Potenza</string>
+
+    <!-- Ascension Advisor & Gameplay Audit Previews -->
+    <string name="prestige_confirm_preview_fmt">Moltiplicatore Frammenti: +%1$s%%  →  +%2$s%%</string>
+    <string name="prestige_reset_keeps_line">Mantiene: Frammenti, Maestrie, Reliquie, Gemme, Missioni e Lega PvP.</string>
+    <string name="prestige_reset_clears_line">Azzera: Stage attuale, Oro e livelli Compagni della run.</string>
+    <string name="prestige_advisor_title">Consigliere d\'Ascensione</string>
+    <string name="prestige_advisor_push15">Avanza fino allo Stage 15 per sbloccare la tua prima Rinascita Astrale.</string>
+    <string name="prestige_advisor_first_good">Prima Ascensione consigliata: +%1$s Frammenti accelereranno subito ogni run.</string>
+    <string name="prestige_advisor_sweet_spot">Momento ideale! Guadagni +%1$s%% rispetto al totale attuale di Frammenti.</string>
+    <string name="prestige_advisor_wait_more">Suggerimento: spingi qualche stage o Boss in più verso +%1$s Frammenti (+25%% crescita).</string>
+    <string name="heroes_next_milestone_fmt">Prossimo x2 al Lv.%1$d</string>
+    <string name="heroes_preview_delta_fmt">%1$s → %2$s (+%3$s Potenza)</string>
+    <string name="heroes_preview_simple_fmt">%1$s → %2$s</string>
+    <string name="forge_odds_header">Probabilità Forgia Attuali</string>
+    <string name="forge_odds_standard_fmt">Standard: Com %1$d%% • Raro %2$d%% • Epico %3$d%% • Leg %4$d%%</string>
+    <string name="forge_odds_mythic_fmt">Mitica: Raro %1$d%% • Epico %2$d%% • Leg %3$d%%</string>
+    <string name="forge_upgrade_preview_fmt">Lv.%1$d → Lv.%2$d (+%3$s ATK • +%4$s%% DPS)</string>
+    <string name="forge_empower_btn_fmt">Tempratura Astrale +2 Lv (%1$d Gemme)</string>
+    <string name="missions_herald_bonus_fmt">Bonus Araldo attivo: +%1$d%% Oro • +%2$d%% Gemme</string>
+    <string name="pvp_mastery_ward_fmt">Maestrie PvP: +%1$ss Scudo iniziale • +%2$d%% Vita</string>
+    <string name="toast_item_empowered">Tempratura Astrale! %1$s al Lv.%2$d!</string>
+    <string name="toast_mastery_respec">Maestrie azzerate! +%1$s Frammenti rimborsati.</string>
 </resources>

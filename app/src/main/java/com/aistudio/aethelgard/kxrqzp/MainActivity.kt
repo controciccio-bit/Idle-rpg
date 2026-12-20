@@ -385,6 +385,7 @@ fun AppContent(
             AethelgardApp(
                 currentUserId = uid,
                 defaultDisplayName = displayName,
+                accountEmail = user?.email,
                 firebaseAvailable = firebaseReady,
                 repository = repository,
                 externalTelemetry = telemetry,

@@ -709,4 +709,92 @@
     <string name="weekly_event_arena_fury_desc">+50% Gold &amp; +25% Arena Points in PvP</string>
     <string name="forge_event_discount_badge">Forge Event -20%</string>
     <string name="prestige_event_bonus_badge">Event +30% Shards</string>
+
+    <!-- Dedicated Settings Screen & Hero Identity -->
+    <string name="cd_open_settings">Open Settings</string>
+    <string name="hero_identity_title">Hero Identity</string>
+    <string name="hero_open_full_settings">Open Full Settings</string>
+    <string name="settings_page_title">Settings</string>
+    <string name="settings_instant_notice">All changes apply immediately without restarting.</string>
+    <string name="settings_language_preview_label">Instant preview</string>
+    <string name="settings_language_preview_sample">Blade ready, Gold secured, Companions deployed.</string>
+    <string name="settings_audio_haptics_header">Audio &amp; Haptics</string>
+    <string name="settings_notifications_header">Notifications</string>
+    <string name="settings_notif_perm_granted">Android notification permission granted.</string>
+    <string name="settings_notif_perm_denied">Notification permission denied by system: enable it in Android settings.</string>
+    <string name="settings_open_os_notif_settings">Open system notification settings</string>
+    <string name="settings_account_header">Account &amp; Cloud Save</string>
+    <string name="settings_account_status_guest">Guest (Local Only)</string>
+    <string name="settings_account_status_linked">Google Linked</string>
+    <string name="settings_account_guest_detail">Local hero: %1$s. Link Google for automatic backup and Rankings.</string>
+    <string name="settings_account_linked_detail">Active account: %1$s</string>
+    <string name="settings_privacy_header">Privacy &amp; Telemetry</string>
+    <string name="settings_privacy_note">Crashlytics is disabled in this build; zero ads and zero in-app purchases.</string>
+    <string name="settings_credits_header">Credits &amp; Version</string>
+    <string name="settings_version_fmt">Version %1$s (Build %2$d)</string>
+    <string name="settings_credits_body">Aethelgard: Astral Chronicles — Dark Fantasy Idle RPG crafted for fair play with zero monetization.</string>
+
+    <!-- Redesigned Mastery Tree & Ascension Advisor -->
+    <string name="masteries_tree_title">Astral Mastery Tree</string>
+    <string name="mastery_respec_btn">Respec (100%)</string>
+    <string name="mastery_respec_confirm_title">Reset Masteries?</string>
+    <string name="mastery_respec_confirm_body">All Masteries reset to Rank 0 and %1$s Astral Shards are refunded without losing base power.</string>
+    <string name="mastery_respec_confirm_btn">Refund All</string>
+    <string name="mastery_shards_pool_fmt">Held: %1$s • Invested: %2$s • Total: %3$s Shards</string>
+    <string name="mastery_option_a_rule">Both held and invested Shards grant +35% Damage each: investing in Masteries always makes you stronger.</string>
+    <string name="mastery_active_capstone_fmt">Active Capstone: %1$s</string>
+    <string name="mastery_tier_foundation">Tier I • Foundation</string>
+    <string name="mastery_tier_specialization">Tier II • Specialization</string>
+    <string name="mastery_tier_capstone">Tier III • Capstone</string>
+    <string name="mastery_effect_max_fmt">Current effect (MAX): %1$s</string>
+    <string name="mastery_effect_preview_fmt">%1$s  →  %2$s</string>
+    <string name="mastery_locked_prereq_fmt">Requires %1$s Lv.%2$d</string>
+    <string name="mastery_locked_capstone_exclusion">Locked: only one Capstone can be active at a time (Respec to switch).</string>
+    <string name="mastery_branch_warfare_title">Warfare Branch</string>
+    <string name="mastery_branch_warfare_sub">Manual Tap, Critical Strikes &amp; Boss Hunting</string>
+    <string name="mastery_branch_command_title">Command Branch</string>
+    <string name="mastery_branch_command_sub">Companion DPS, Skills &amp; PvP Arena Ward</string>
+    <string name="mastery_branch_fortune_title">Fortune Branch</string>
+    <string name="mastery_branch_fortune_sub">Gold, Forge Discounts, Missions &amp; Rebirth</string>
+    <string name="mastery_war_fury_name">Tap Fury</string>
+    <string name="mastery_war_fury_desc" formatted="false">+25% Tap damage and +15% Critical damage per rank.</string>
+    <string name="mastery_war_midas_crit_name">Midas Edge</string>
+    <string name="mastery_war_midas_crit_desc" formatted="false">+2% Crit Chance and +1.5% Crit Gold per rank.</string>
+    <string name="mastery_war_cap_name">Executioner\'s Seal</string>
+    <string name="mastery_war_cap_desc" formatted="false">Solar Slash x2.2, +60% Boss damage, and +40% Tap damage.</string>
+    <string name="mastery_cmd_vanguard_name">Vanguard Order</string>
+    <string name="mastery_cmd_vanguard_desc">+30% global Companion DPS per rank.</string>
+    <string name="mastery_cmd_ward_name">Tactical Ward</string>
+    <string name="mastery_cmd_ward_desc" formatted="false">+25% Boss DPS and +1.5s starting PvP Shield per rank.</string>
+    <string name="mastery_cmd_cap_name">Archon\'s Seal</string>
+    <string name="mastery_cmd_cap_desc" formatted="false">-20% Skill Cooldown, +8% DPS to Tap, and +20% PvP Health.</string>
+    <string name="mastery_for_artisans_name">Artisan\'s Pact</string>
+    <string name="mastery_for_artisans_desc" formatted="false">+25% Enemy Gold and -5% Forge Gold Cost per rank.</string>
+    <string name="mastery_for_herald_name">Realm Herald</string>
+    <string name="mastery_for_herald_desc" formatted="false">+25% Mission Gold and +15% Mission Gems per rank.</string>
+    <string name="mastery_for_cap_name">Astral Lord\'s Seal</string>
+    <string name="mastery_for_cap_desc" formatted="false">+35% Ascension Shards, +40% Relic stats, and +2% Legendary Forge odds.</string>
+    <string name="preview_power_delta_pos">+%1$s Power</string>
+
+    <!-- Ascension Advisor & Gameplay Audit Previews -->
+    <string name="prestige_confirm_preview_fmt">Shard Multiplier: +%1$s%%  →  +%2$s%%</string>
+    <string name="prestige_reset_keeps_line">Keeps: Shards, Masteries, Relics, Gems, Missions &amp; PvP League.</string>
+    <string name="prestige_reset_clears_line">Resets: Current Stage, Gold &amp; run Companion levels.</string>
+    <string name="prestige_advisor_title">Ascension Advisor</string>
+    <string name="prestige_advisor_push15">Push to Stage 15 to unlock your first Astral Rebirth.</string>
+    <string name="prestige_advisor_first_good">First Ascension recommended: +%1$s Shards will rapidly boost every run.</string>
+    <string name="prestige_advisor_sweet_spot">Sweet spot! You gain +%1$s%% over your current total Shards.</string>
+    <string name="prestige_advisor_wait_more">Tip: push a few more stages or Bosses toward +%1$s Shards (+25%% growth).</string>
+    <string name="heroes_next_milestone_fmt">Next x2 at Lv.%1$d</string>
+    <string name="heroes_preview_delta_fmt">%1$s → %2$s (+%3$s Power)</string>
+    <string name="heroes_preview_simple_fmt">%1$s → %2$s</string>
+    <string name="forge_odds_header">Current Forge Odds</string>
+    <string name="forge_odds_standard_fmt">Standard: Com %1$d%% • Rare %2$d%% • Epic %3$d%% • Leg %4$d%%</string>
+    <string name="forge_odds_mythic_fmt">Mythic: Rare %1$d%% • Epic %2$d%% • Leg %3$d%%</string>
+    <string name="forge_upgrade_preview_fmt">Lv.%1$d → Lv.%2$d (+%3$s ATK • +%4$s%% DPS)</string>
+    <string name="forge_empower_btn_fmt">Astral Empower +2 Lv (%1$d Gems)</string>
+    <string name="missions_herald_bonus_fmt">Herald Bonus active: +%1$d%% Gold • +%2$d%% Gems</string>
+    <string name="pvp_mastery_ward_fmt">PvP Masteries: +%1$ss starting Shield • +%2$d%% HP</string>
+    <string name="toast_item_empowered">Astral Empower! %1$s reached Lv.%2$d!</string>
+    <string name="toast_mastery_respec">Masteries reset! +%1$s Shards refunded.</string>
 </resources>

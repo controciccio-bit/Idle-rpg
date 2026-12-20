@@ -19,6 +19,7 @@ import com.aistudio.aethelgard.kxrqzp.data.model.EquipmentItem
 import com.aistudio.aethelgard.kxrqzp.data.model.GeneratedMission
 import com.aistudio.aethelgard.kxrqzp.data.model.HeroClass
 import com.aistudio.aethelgard.kxrqzp.data.model.LeaderboardEntry
+import com.aistudio.aethelgard.kxrqzp.data.model.MasteryCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.MissionEngine
 import com.aistudio.aethelgard.kxrqzp.data.model.MissionMetric
 import com.aistudio.aethelgard.kxrqzp.data.model.MissionPeriod
@@ -169,17 +170,23 @@ class RpgViewModel(
                 val objProgress = obj.progressExtractor(profile).coerceAtMost(obj.target)
 
                 val syncedMissions = MissionEngine.syncPeriods(profile.missionState, profile, clockNow)
+                val missionGoldMult = MasteryCatalog.missionGoldMultiplier(profile.talents)
+                val missionGemMult = MasteryCatalog.missionGemMultiplier(profile.talents)
                 val dailyList = MissionEngine.generatePeriodMissions(
                     MissionPeriod.DAILY,
                     syncedMissions.dailyKey,
                     syncedMissions.dailyAnchorStage,
-                    syncedMissions.dailyAnchorPrestige
+                    syncedMissions.dailyAnchorPrestige,
+                    rewardGoldMult = missionGoldMult,
+                    rewardGemMult = missionGemMult
                 )
                 val weeklyList = MissionEngine.generatePeriodMissions(
                     MissionPeriod.WEEKLY,
                     syncedMissions.weeklyKey,
                     syncedMissions.weeklyAnchorStage,
-                    syncedMissions.weeklyAnchorPrestige
+                    syncedMissions.weeklyAnchorPrestige,
+                    rewardGoldMult = missionGoldMult,
+                    rewardGemMult = missionGemMult
                 )
                 val syncedPvp = PvpRules.syncState(profile.pvpState, clockNow)
                 val seasonReady = PvpRules.hasSeasonReward(syncedPvp)
@@ -367,12 +374,21 @@ class RpgViewModel(
             hasPendingCloudChanges = localSnap.pendingCloudSync
 
             applyAndNormalizeEquipment(localSnap.equipment, syncDuplicatesToCloud = false, persistLocal = false)
-            val withOffline = applyOfflineEarningsIfEligible(localSnap.profile)
+            val (migratedLocal, didMigrateLocal) = MasteryCatalog.migrateLegacyTalents(
+                localSnap.profile,
+                _equipment.value,
+                currentWeeklyEventType()
+            )
+            val withOffline = applyOfflineEarningsIfEligible(migratedLocal)
             _workingProfile.value = withOffline
             hasInitializedProfile = true
+            if (didMigrateLocal) {
+                hasPendingCloudChanges = true
+                persistLocalSnapshot(markDirty = true)
+            }
             _syncStatus.value = when {
                 isGuest -> SyncStatus.GUEST
-                localSnap.pendingCloudSync -> SyncStatus.LOCAL_PENDING
+                hasPendingCloudChanges -> SyncStatus.LOCAL_PENDING
                 else -> SyncStatus.SYNCED
             }
             spawnEnemyForStage(withOffline.stage, withOffline.prestigeCount, farmingMode = false)
@@ -407,21 +423,27 @@ class RpgViewModel(
 
             val remoteProfile = initResult.getOrNull()
             if (remoteProfile != null) {
+                val (migratedRemote, didMigrateRemote) = MasteryCatalog.migrateLegacyTalents(
+                    remoteProfile,
+                    _equipment.value,
+                    currentWeeklyEventType()
+                )
                 val currentLocal = _workingProfile.value
                 if (currentLocal == null) {
-                    val withOffline = applyOfflineEarningsIfEligible(remoteProfile)
+                    val withOffline = applyOfflineEarningsIfEligible(migratedRemote)
                     _workingProfile.value = withOffline
                     hasInitializedProfile = true
-                    _syncStatus.value = SyncStatus.SYNCED
-                    persistLocalSnapshot(markDirty = false)
+                    _syncStatus.value = if (didMigrateRemote) SyncStatus.LOCAL_PENDING else SyncStatus.SYNCED
+                    persistLocalSnapshot(markDirty = didMigrateRemote)
+                    if (didMigrateRemote) flushProgressToCloud(force = true)
                     spawnEnemyForStage(withOffline.stage, withOffline.prestigeCount, farmingMode = false)
                     refreshDailyEventState()
                     startCombatLoop()
                 } else {
-                    val (merged, localWon) = LocalSaveStore.resolveConflict(currentLocal, remoteProfile)
+                    val (merged, localWon) = LocalSaveStore.resolveConflict(currentLocal, migratedRemote)
                     _workingProfile.value = merged
-                    persistLocalSnapshot(markDirty = localWon || hasPendingCloudChanges)
-                    if (localWon || hasPendingCloudChanges) {
+                    persistLocalSnapshot(markDirty = localWon || didMigrateRemote || hasPendingCloudChanges)
+                    if (localWon || didMigrateRemote || hasPendingCloudChanges) {
                         flushProgressToCloud(force = true)
                     } else {
                         _syncStatus.value = SyncStatus.SYNCED
@@ -700,7 +722,11 @@ class RpgViewModel(
 
         val furyActive = (updatedDurations[ActiveSkill.CRIMSON_FURY] ?: 0f) > 0f
         val dpsScale = if (furyActive) 2.0 else 1.0
-        val bossScale = if (combat.enemy.isBoss) stats.bossDamageMultiplier else 1.0
+        val bossScale = if (combat.enemy.isBoss) {
+            stats.bossDamageMultiplier * stats.companionBossDamageMultiplier
+        } else {
+            1.0
+        }
         val tickDamage = if (isShielded) 0.0 else SafeMath.sanitize(stats.partyDps * 0.1 * dpsScale * bossScale, min = 0.0)
 
         var newHp = SafeMath.sanitize(combat.currentHp - tickDamage, min = -1.0, max = combat.enemy.maxHp)
@@ -956,10 +982,17 @@ class RpgViewModel(
         val newHp = combat.currentHp - damage
         var mState = MissionEngine.syncPeriods(profile.missionState, profile, now)
         mState = MissionEngine.recordProgress(mState, MissionMetric.ACTIVE_TAPS, delta = 1.0)
+        var critGoldBonus = 0.0
         if (isCrit) {
             mState = MissionEngine.recordProgress(mState, MissionMetric.CRIT_TAPS, delta = 1.0)
+            if (stats.critGoldFraction > 0.0) {
+                val maxCritGold = SafeMath.sanitize(combat.enemy.goldReward * stats.goldMultiplier * 0.25, min = 1.0)
+                critGoldBonus = minOf(SafeMath.sanitize(damage * stats.critGoldFraction, min = 1.0), maxCritGold)
+                mState = MissionEngine.recordProgress(mState, MissionMetric.EARN_GOLD, delta = critGoldBonus)
+            }
         }
         val updatedProfile = profile.copy(
+            gold = SafeMath.sanitize(profile.gold + critGoldBonus),
             totalTaps = profile.totalTaps + 1L,
             missionState = mState,
             lastActiveEpochMs = now
@@ -1004,7 +1037,7 @@ class RpgViewModel(
         val stats = RpgGameCatalog.computeStats(profile, _equipment.value, currentWeeklyEventType())
 
         val nextCooldowns = combat.skillCooldownSec.toMutableMap().apply {
-            this[skill] = skill.cooldownSec.toFloat()
+            this[skill] = (skill.cooldownSec * stats.skillCooldownScale).toFloat().coerceAtLeast(2f)
         }
         val nextDurations = combat.skillRemainingSec.toMutableMap().apply {
             if (skill.durationSec > 0) this[skill] = skill.durationSec.toFloat()
@@ -1017,7 +1050,7 @@ class RpgViewModel(
         if (skill == ActiveSkill.SOLAR_SLASH) {
             val isShielded = combat.enemy.isBoss && combat.bossShieldRemainingSec > 0f
             val burstDamage = if (isShielded) 0.0 else SafeMath.sanitize(
-                stats.tapDamage * 15.0 * if (combat.enemy.isBoss) stats.bossDamageMultiplier else 1.0,
+                stats.tapDamage * stats.solarSlashMultiplier * if (combat.enemy.isBoss) stats.bossDamageMultiplier else 1.0,
                 min = 15.0
             )
             val popup = FloatingDamage(
@@ -1090,12 +1123,13 @@ class RpgViewModel(
 
     fun upgradeTapMastery() {
         val profile = _workingProfile.value ?: return
+        if (profile.tapDamageLevel >= RpgGameCatalog.MAX_TAP_LEVEL) return
         val cost = RpgGameCatalog.tapUpgradeCost(profile.tapDamageLevel)
         if (profile.gold < cost) return
         _workingProfile.value = withMissionUpdate(
             profile.copy(
                 gold = SafeMath.sanitize(profile.gold - cost),
-                tapDamageLevel = profile.tapDamageLevel + 1L,
+                tapDamageLevel = (profile.tapDamageLevel + 1L).coerceAtMost(RpgGameCatalog.MAX_TAP_LEVEL),
                 level = profile.level + 1L,
                 lastActiveEpochMs = System.currentTimeMillis()
             ),
@@ -1111,11 +1145,11 @@ class RpgViewModel(
     fun upgradeCritMastery() {
         val profile = _workingProfile.value ?: return
         val cost = RpgGameCatalog.critUpgradeCost(profile.critChanceLevel)
-        if (profile.gold < cost || profile.critChanceLevel >= 40L) return
+        if (profile.gold < cost || profile.critChanceLevel >= RpgGameCatalog.MAX_CRIT_LEVEL) return
         _workingProfile.value = withMissionUpdate(
             profile.copy(
                 gold = SafeMath.sanitize(profile.gold - cost),
-                critChanceLevel = profile.critChanceLevel + 1L,
+                critChanceLevel = (profile.critChanceLevel + 1L).coerceAtMost(RpgGameCatalog.MAX_CRIT_LEVEL),
                 lastActiveEpochMs = System.currentTimeMillis()
             ),
             MissionMetric.UPGRADE_HERO,
@@ -1128,12 +1162,13 @@ class RpgViewModel(
 
     fun upgradeGoldMastery() {
         val profile = _workingProfile.value ?: return
+        if (profile.goldBonusLevel >= RpgGameCatalog.MAX_GOLD_LEVEL) return
         val cost = RpgGameCatalog.goldUpgradeCost(profile.goldBonusLevel)
         if (profile.gold < cost) return
         _workingProfile.value = withMissionUpdate(
             profile.copy(
                 gold = SafeMath.sanitize(profile.gold - cost),
-                goldBonusLevel = profile.goldBonusLevel + 1L,
+                goldBonusLevel = (profile.goldBonusLevel + 1L).coerceAtMost(RpgGameCatalog.MAX_GOLD_LEVEL),
                 lastActiveEpochMs = System.currentTimeMillis()
             ),
             MissionMetric.UPGRADE_HERO,
@@ -1147,12 +1182,15 @@ class RpgViewModel(
     fun upgradeCompanion(companion: CompanionDef, levelsToAdd: Int) {
         val profile = _workingProfile.value ?: return
         val currentLv = profile.companions[companion.id] ?: 0L
-        val cost = RpgGameCatalog.companionMultiUpgradeCost(companion, currentLv, levelsToAdd)
+        if (currentLv >= RpgGameCatalog.MAX_COMPANION_LEVEL) return
+        val effectiveAdd = minOf(levelsToAdd.toLong(), RpgGameCatalog.MAX_COMPANION_LEVEL - currentLv).toInt()
+        if (effectiveAdd <= 0) return
+        val cost = RpgGameCatalog.companionMultiUpgradeCost(companion, currentLv, effectiveAdd)
         if (profile.gold < cost) return
 
         val isUnlock = currentLv == 0L
         val updatedCompanions = profile.companions.toMutableMap().apply {
-            this[companion.id] = currentLv + levelsToAdd
+            this[companion.id] = (currentLv + effectiveAdd).coerceAtMost(RpgGameCatalog.MAX_COMPANION_LEVEL)
         }
         _workingProfile.value = withMissionUpdate(
             profile.copy(
@@ -1161,7 +1199,7 @@ class RpgViewModel(
                 lastActiveEpochMs = System.currentTimeMillis()
             ),
             MissionMetric.UPGRADE_COMPANIONS,
-            delta = levelsToAdd.toDouble()
+            delta = effectiveAdd.toDouble()
         )
         hasPendingCloudChanges = true
         _feedbackEvents.tryEmit(FeedbackEvent(if (isUnlock) SfxType.BOSS_DEFEATED else SfxType.UPGRADE, haptic = isUnlock))
@@ -1215,7 +1253,7 @@ class RpgViewModel(
     fun forgeEquipment(mythic: Boolean, autoSalvageWeakest: Boolean = false) {
         val profile = _workingProfile.value ?: return
         val eventType = currentWeeklyEventType()
-        val goldCost = if (mythic) 0.0 else RpgGameCatalog.forgeGoldCost(profile.maxStage, eventType)
+        val goldCost = if (mythic) 0.0 else RpgGameCatalog.forgeGoldCost(profile.maxStage, eventType, profile.talents)
         val gemCost = if (mythic) 30L else 0L
 
         val currentItems = _equipment.value
@@ -1256,7 +1294,8 @@ class RpgViewModel(
             maxStage = profile.maxStage,
             mythicForge = mythic,
             useEnglish = isEnglishUi(),
-            masterForgeEvent = eventType == WeeklyEventType.MASTER_FORGE
+            masterForgeEvent = eventType == WeeklyEventType.MASTER_FORGE,
+            talents = profile.talents
         )
         val nextGold = SafeMath.sanitize(profile.gold - goldCost)
         val gemsAfterSalvage = profile.gems + salvageGemsEarned
@@ -1378,20 +1417,15 @@ class RpgViewModel(
 
     fun upgradeEquipment(item: EquipmentItem) {
         val profile = _workingProfile.value ?: return
+        if (item.upgradeLevel >= RpgGameCatalog.MAX_EQUIPMENT_LEVEL) return
         val cost = RpgGameCatalog.equipmentUpgradeCost(item)
         if (profile.gold < cost) {
             _toastEvents.tryEmit(vmString(R.string.toast_insufficient_gold_upgrade, fallback = "Oro insufficiente per potenziare"))
             return
         }
         val nextGold = SafeMath.sanitize(profile.gold - cost)
-        val nextLevel = (item.upgradeLevel + 1L).coerceAtMost(999L)
-        val upgradedLocal = item.copy(
-            upgradeLevel = nextLevel,
-            atkBonus = SafeMath.sanitize(item.atkBonus * 1.25 + 4.0, min = 1.0),
-            dpsMultiplierPct = SafeMath.sanitize(item.dpsMultiplierPct * 1.18 + 2.0, min = 1.0),
-            critBonusPct = item.critBonusPct + if (nextLevel % 4L == 0L) 1L else 0L,
-            goldBonusPct = item.goldBonusPct + if (item.goldBonusPct > 0L && nextLevel % 2L == 0L) 2L else 0L
-        )
+        val upgradedLocal = RpgGameCatalog.nextUpgradedEquipment(item)
+        val nextLevel = upgradedLocal.upgradeLevel
         _workingProfile.value = profile.copy(gold = nextGold, lastActiveEpochMs = System.currentTimeMillis())
         _equipment.value = _equipment.value.map { if (it.id == item.id) upgradedLocal else it }
         hasPendingCloudChanges = true
@@ -1409,6 +1443,37 @@ class RpgViewModel(
             }
         } else {
             _toastEvents.tryEmit(vmString(R.string.toast_item_upgraded, item.name, nextLevel, fallback = "${item.name} potenziata al Lv.$nextLevel!"))
+        }
+    }
+
+    fun empowerEquipment(item: EquipmentItem) {
+        val profile = _workingProfile.value ?: return
+        if (item.upgradeLevel >= RpgGameCatalog.MAX_EQUIPMENT_LEVEL) return
+        val gemCost = RpgGameCatalog.EMPOWER_GEM_COST
+        if (profile.gems < gemCost) {
+            _toastEvents.tryEmit(vmString(R.string.toast_insufficient_resources, fallback = "Risorse insufficienti per forgiare!"))
+            return
+        }
+        val nextGems = (profile.gems - gemCost).coerceAtLeast(0L)
+        val empoweredLocal = RpgGameCatalog.nextEmpoweredEquipment(item)
+        val nextLevel = empoweredLocal.upgradeLevel
+        _workingProfile.value = profile.copy(gems = nextGems, lastActiveEpochMs = System.currentTimeMillis())
+        _equipment.value = _equipment.value.map { if (it.id == item.id) empoweredLocal else it }
+        hasPendingCloudChanges = true
+        _feedbackEvents.tryEmit(FeedbackEvent(SfxType.ASCENSION, haptic = true))
+        persistLocalSnapshot(markDirty = true)
+
+        if (!isGuest && repository != null && !item.id.startsWith("local_")) {
+            viewModelScope.launch {
+                val result = repository.empowerEquipment(currentUserId, item, nextGems)
+                result.onSuccess {
+                    _toastEvents.tryEmit(vmString(R.string.toast_item_empowered, item.name, nextLevel, fallback = "Tempratura Astrale! ${item.name} al Lv.$nextLevel"))
+                }.onFailure {
+                    _syncStatus.value = SyncStatus.OFFLINE
+                }
+            }
+        } else {
+            _toastEvents.tryEmit(vmString(R.string.toast_item_empowered, item.name, nextLevel, fallback = "Tempratura Astrale! ${item.name} al Lv.$nextLevel"))
         }
     }
 
@@ -1521,25 +1586,36 @@ class RpgViewModel(
         flushProgressToCloud(force = true)
     }
 
-    fun upgradeTalent(talent: TalentDef) {
+    fun upgradeMasteryNode(nodeId: String) {
         val profile = _workingProfile.value ?: return
-        val currentLv = profile.talents[talent.id] ?: 0L
-        if (currentLv >= talent.maxLevel) return
-        val cost = RpgGameCatalog.talentCost(talent, currentLv)
-        if (profile.astralShards < cost) return
-
-        val nextTalents = profile.talents.toMutableMap().apply {
-            this[talent.id] = currentLv + 1L
-        }
-        _workingProfile.value = profile.copy(
-            astralShards = SafeMath.sanitize(profile.astralShards - cost),
-            talents = nextTalents,
-            lastActiveEpochMs = System.currentTimeMillis()
-        )
+        val upgraded = MasteryCatalog.applyUpgrade(profile, nodeId) ?: return
+        _workingProfile.value = upgraded.copy(lastActiveEpochMs = System.currentTimeMillis())
         hasPendingCloudChanges = true
         _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE, haptic = true))
         persistLocalSnapshot(markDirty = true)
         flushProgressToCloud(force = true)
+    }
+
+    fun respecMasteries() {
+        val profile = _workingProfile.value ?: return
+        val refunded = MasteryCatalog.investedShards(profile.talents)
+        if (refunded <= 0.0 && profile.talents.isEmpty()) return
+        _workingProfile.value = MasteryCatalog.respec(profile).copy(lastActiveEpochMs = System.currentTimeMillis())
+        hasPendingCloudChanges = true
+        _feedbackEvents.tryEmit(FeedbackEvent(SfxType.ASCENSION, haptic = true))
+        _toastEvents.tryEmit(
+            vmString(
+                R.string.toast_mastery_respec,
+                RpgGameCatalog.formatCompactNumber(refunded),
+                fallback = "Maestrie azzerate! +${RpgGameCatalog.formatCompactNumber(refunded)} Frammenti rimborsati."
+            )
+        )
+        persistLocalSnapshot(markDirty = true)
+        flushProgressToCloud(force = true)
+    }
+
+    fun upgradeTalent(talent: TalentDef) {
+        upgradeMasteryNode(talent.id)
     }
 
     fun performPrestige() {
@@ -1616,14 +1692,23 @@ class RpgViewModel(
         val profile = _workingProfile.value ?: return
         val now = System.currentTimeMillis()
         val synced = MissionEngine.syncPeriods(profile.missionState, profile, now)
+        val missionGoldMult = MasteryCatalog.missionGoldMultiplier(profile.talents)
+        val missionGemMult = MasteryCatalog.missionGemMultiplier(profile.talents)
         val dailyList = MissionEngine.generatePeriodMissions(
             MissionPeriod.DAILY,
             synced.dailyKey,
             synced.dailyAnchorStage,
-            synced.dailyAnchorPrestige
+            synced.dailyAnchorPrestige,
+            rewardGoldMult = missionGoldMult,
+            rewardGemMult = missionGemMult
         )
         val updatedState = MissionEngine.claimDailyAllClear(synced, dailyList) ?: return
-        val (gold, gems, shards) = MissionEngine.dailyAllClearReward(synced.dailyAnchorStage, synced.dailyAnchorPrestige)
+        val (gold, gems, shards) = MissionEngine.dailyAllClearReward(
+            synced.dailyAnchorStage,
+            synced.dailyAnchorPrestige,
+            rewardGoldMult = missionGoldMult,
+            rewardGemMult = missionGemMult
+        )
         _workingProfile.value = profile.copy(
             gold = SafeMath.sanitize(profile.gold + gold),
             gems = profile.gems + gems,
@@ -1683,7 +1768,12 @@ class RpgViewModel(
             return
         }
         val stats = RpgGameCatalog.computeStats(profile, _equipment.value, currentWeeklyEventType(now))
-        val playerMaxHp = PvpRules.playerBattleMaxHp(stats, profile.maxStage)
+        val playerMaxHp = PvpRules.playerBattleMaxHp(
+            stats = stats,
+            maxStage = profile.maxStage,
+            hpMultiplier = MasteryCatalog.pvpMaxHpBonusScale(profile.talents)
+        )
+        val startingShield = MasteryCatalog.pvpStartingShieldSec(profile.talents)
         _workingProfile.value = profile.copy(pvpState = nextPvp, lastActiveEpochMs = now)
         hasPendingCloudChanges = true
         persistLocalSnapshot(markDirty = true)
@@ -1698,7 +1788,7 @@ class RpgViewModel(
             timeRemainingSec = PvpRules.MATCH_DURATION_SEC,
             ghostSkillCooldownSec = 7.5f,
             ghostTelegraphActive = false,
-            playerShieldRemainingSec = 0f,
+            playerShieldRemainingSec = startingShield,
             lastOutcome = null
         )
         _feedbackEvents.tryEmit(FeedbackEvent(SfxType.BOSS_DEFEATED, haptic = true))
@@ -1849,14 +1939,16 @@ class RpgViewModel(
 
         _workingProfile.value = withMissionUpdate(profile, MissionMetric.USE_SKILLS, delta = 1.0)
 
-        val nextCd = battle.skillCooldownSec.toMutableMap().apply { this[skill] = skill.cooldownSec.toFloat() }
+        val nextCd = battle.skillCooldownSec.toMutableMap().apply {
+            this[skill] = (skill.cooldownSec * stats.skillCooldownScale).toFloat().coerceAtLeast(2f)
+        }
         val nextDur = battle.skillRemainingSec.toMutableMap().apply {
             if (skill.durationSec > 0) this[skill] = skill.durationSec.toFloat()
         }
 
         when (skill) {
             ActiveSkill.SOLAR_SLASH -> {
-                val burst = SafeMath.sanitize(stats.tapDamage * 12.0, min = 20.0)
+                val burst = SafeMath.sanitize(stats.tapDamage * 12.0 * (stats.solarSlashMultiplier / 15.0), min = 20.0)
                 val newOppHp = (battle.opponentHp - burst).coerceAtLeast(0.0)
                 val popup = FloatingDamage(
                     id = damageIdGen.getAndIncrement(),
@@ -1886,7 +1978,7 @@ class RpgViewModel(
                 // Repurposed in PvP as protective Astral Shield (-65% incoming damage for 6s)
                 _feedbackEvents.tryEmit(FeedbackEvent(SfxType.UPGRADE, haptic = true))
                 _pvpBattleState.value = battle.copy(
-                    playerShieldRemainingSec = 6.0f,
+                    playerShieldRemainingSec = maxOf(battle.playerShieldRemainingSec, 6.0f),
                     skillCooldownSec = nextCd,
                     skillRemainingSec = nextDur
                 )
@@ -2064,7 +2156,7 @@ class RpgViewModel(
             return
         }
         val equipSnapshot = _equipment.value
-        val stats = RpgGameCatalog.computeStats(profile, equipSnapshot)
+        val stats = RpgGameCatalog.computeStats(profile, equipSnapshot, currentWeeklyEventType(now))
         val equippedSummary = RpgGameCatalog.effectiveEquippedBySlot(equipSnapshot).values
             .joinToString(" • ") { it.name }
             .take(120)

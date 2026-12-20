@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -149,6 +150,7 @@ const val ROUTE_HEROES = "heroes"
 const val ROUTE_FORGE = "forge"
 const val ROUTE_PVP = "pvp"
 const val ROUTE_REALM = "realm"
+const val ROUTE_SETTINGS = "settings"
 
 private data class NavTab(
     val route: String,
@@ -168,6 +170,7 @@ private val navTabs = listOf(
 fun AethelgardApp(
     currentUserId: String,
     defaultDisplayName: String,
+    accountEmail: String? = null,
     firebaseAvailable: Boolean = true,
     repository: RpgRepository? = null,
     externalTelemetry: GameTelemetry? = null,
@@ -530,56 +533,20 @@ fun AethelgardApp(
                 )
             }
 
+            val isSettingsRoute = currentDestination?.route == ROUTE_SETTINGS
+
             if (showProfileDialog) {
                 BackHandler { showProfileDialog = false }
-                HeroProfileDialog(
+                HeroIdentityDialog(
                     currentName = data.profile.heroName,
                     currentClass = HeroClass.fromRaw(data.profile.heroClass),
-                    isGuest = data.isGuest,
-                    settings = settings,
-                    onToggleSound = settingsStore::setSoundEnabled,
-                    onToggleHaptics = settingsStore::setHapticsEnabled,
-                    onToggleReduceEffects = settingsStore::setReduceEffects,
-                    onToggleBatterySaver = settingsStore::setBatterySaver,
-                    onToggleNotifications = { enabled ->
-                        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            !ReturnNotificationScheduler.hasNotificationPermission(context)
-                        ) {
-                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            settingsStore.setNotificationsEnabled(enabled)
-                            if (enabled) {
-                                ReturnNotificationScheduler.scheduleNextReturnNotification(
-                                    context = context,
-                                    profile = data.profile,
-                                    settings = settingsStore.settings.value
-                                )
-                            } else {
-                                ReturnNotificationScheduler.cancelScheduled(context)
-                            }
-                        }
-                    },
-                    onToggleAnalyticsConsent = { granted ->
-                        settingsStore.setAnalyticsConsent(granted = granted, prompted = true)
-                        telemetry.applyConsentState(granted)
-                    },
-                    onSelectLanguage = settingsStore::setLanguage,
-                    onSelectTextSize = settingsStore::setTextSize,
-                    onToggleLeftHanded = settingsStore::setLeftHandedMode,
-                    onToggleReduceFlashes = settingsStore::setReduceFlashes,
-                    onToggleHighContrast = settingsStore::setHighContrast,
                     onSave = { newName, newClass ->
                         viewModel.updateHeroIdentity(newName, newClass)
                         showProfileDialog = false
                     },
-                    onLinkGoogle = {
+                    onOpenSettings = {
                         showProfileDialog = false
-                        onRequestGoogleLink(viewModel.prepareSnapshotForLinking())
-                    },
-                    onSignOut = {
-                        showProfileDialog = false
-                        viewModel.flushProgressToCloud(force = true)
-                        signOut(credentialManager, scope)
+                        navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true }
                     },
                     onDismiss = { showProfileDialog = false }
                 )
@@ -605,6 +572,13 @@ fun AethelgardApp(
                             shards = data.profile.astralShards,
                             syncStatus = data.syncStatus,
                             onProfileClick = { showProfileDialog = true },
+                            onSettingsClick = {
+                                if (currentDestination?.route == ROUTE_SETTINGS) {
+                                    navController.popBackStack()
+                                } else {
+                                    navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true }
+                                }
+                            },
                             onSyncClick = {
                                 if (data.isGuest) {
                                     manualGuestLinkReasonRes = R.string.guest_prompt_sync_reason
@@ -615,7 +589,7 @@ fun AethelgardApp(
                         )
                     },
                     bottomBar = {
-                        if (!useRail) {
+                        if (!useRail && !isSettingsRoute) {
                             Column {
                                 HorizontalDivider(color = AntiqueBrass.copy(alpha = 0.45f), thickness = 1.dp)
                                 NavigationBar(
@@ -688,7 +662,7 @@ fun AethelgardApp(
                             .fillMaxSize()
                             .padding(innerPadding)
                     ) {
-                        if (useRail) {
+                        if (useRail && !isSettingsRoute) {
                             NavigationRail(
                                 containerColor = ObsidianSurface,
                                 modifier = Modifier.fillMaxHeight()
@@ -839,6 +813,7 @@ fun AethelgardApp(
                                     },
                                     onEquipItem = viewModel::equipItem,
                                     onUpgradeItem = viewModel::upgradeEquipment,
+                                    onEmpowerItem = viewModel::empowerEquipment,
                                     onSalvageItem = viewModel::salvageEquipment,
                                     onSalvageAllCommon = viewModel::salvageAllCommonUnequipped
                                 )
@@ -870,7 +845,8 @@ fun AethelgardApp(
                                     leftHandedMode = settings.leftHandedMode,
                                     openMissionsSignal = openMissionsSignal,
                                     onPerformPrestige = viewModel::performPrestige,
-                                    onUpgradeTalent = viewModel::upgradeTalent,
+                                    onUpgradeMasteryNode = viewModel::upgradeMasteryNode,
+                                    onRespecMasteries = viewModel::respecMasteries,
                                     onClaimQuest = viewModel::claimQuest,
                                     onClaimGeneratedMission = viewModel::claimGeneratedMission,
                                     onClaimDailyAllClear = viewModel::claimDailyAllClearBonus,
@@ -879,6 +855,54 @@ fun AethelgardApp(
                                     onRequestLinkGoogle = {
                                         manualGuestLinkReasonRes = R.string.guest_prompt_leaderboard_reason
                                     }
+                                )
+                            }
+                            composable(ROUTE_SETTINGS) {
+                                SettingsScreen(
+                                    heroName = data.profile.heroName,
+                                    isGuest = data.isGuest,
+                                    accountEmail = accountEmail,
+                                    accountDisplayName = defaultDisplayName,
+                                    settings = settings,
+                                    onSelectLanguage = settingsStore::setLanguage,
+                                    onToggleSound = settingsStore::setSoundEnabled,
+                                    onToggleHaptics = settingsStore::setHapticsEnabled,
+                                    onSelectTextSize = settingsStore::setTextSize,
+                                    onToggleLeftHanded = settingsStore::setLeftHandedMode,
+                                    onToggleHighContrast = settingsStore::setHighContrast,
+                                    onToggleReduceFlashes = settingsStore::setReduceFlashes,
+                                    onToggleReduceEffects = settingsStore::setReduceEffects,
+                                    onToggleBatterySaver = settingsStore::setBatterySaver,
+                                    onToggleNotifications = { enabled ->
+                                        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                            !ReturnNotificationScheduler.hasNotificationPermission(context)
+                                        ) {
+                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            settingsStore.setNotificationsEnabled(enabled)
+                                            if (enabled) {
+                                                ReturnNotificationScheduler.scheduleNextReturnNotification(
+                                                    context = context,
+                                                    profile = data.profile,
+                                                    settings = settingsStore.settings.value
+                                                )
+                                            } else {
+                                                ReturnNotificationScheduler.cancelScheduled(context)
+                                            }
+                                        }
+                                    },
+                                    onToggleAnalyticsConsent = { granted ->
+                                        settingsStore.setAnalyticsConsent(granted = granted, prompted = true)
+                                        telemetry.applyConsentState(granted)
+                                    },
+                                    onLinkGoogle = {
+                                        onRequestGoogleLink(viewModel.prepareSnapshotForLinking())
+                                    },
+                                    onSignOut = {
+                                        viewModel.flushProgressToCloud(force = true)
+                                        signOut(credentialManager, scope)
+                                    },
+                                    onBack = { navController.popBackStack() }
                                 )
                             }
                         }
@@ -898,6 +922,7 @@ private fun HeroHudTopBar(
     shards: Double,
     syncStatus: SyncStatus,
     onProfileClick: () -> Unit,
+    onSettingsClick: () -> Unit,
     onSyncClick: () -> Unit
 ) {
     val syncIcon = when (syncStatus) {
@@ -937,6 +962,7 @@ private fun HeroHudTopBar(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
                             .clickable(onClick = onProfileClick)
                             .testTag("hero_profile_button")
                     ) {
@@ -975,15 +1001,27 @@ private fun HeroHudTopBar(
                         }
                     }
 
-                    IconButton(
-                        onClick = onSyncClick,
-                        modifier = Modifier.testTag("cloud_status_profile_button")
-                    ) {
-                        Icon(
-                            imageVector = syncIcon,
-                            contentDescription = stringResource(syncStatus.labelRes),
-                            tint = syncTint
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = onSyncClick,
+                            modifier = Modifier.testTag("cloud_status_profile_button")
+                        ) {
+                            Icon(
+                                imageVector = syncIcon,
+                                contentDescription = stringResource(syncStatus.labelRes),
+                                tint = syncTint
+                            )
+                        }
+                        IconButton(
+                            onClick = onSettingsClick,
+                            modifier = Modifier.testTag("settings_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Settings,
+                                contentDescription = stringResource(R.string.cd_open_settings),
+                                tint = BrightGold
+                            )
+                        }
                     }
                 }
 
@@ -1112,25 +1150,11 @@ private fun OfflineEarningsDialog(
 }
 
 @Composable
-private fun HeroProfileDialog(
+private fun HeroIdentityDialog(
     currentName: String,
     currentClass: HeroClass,
-    isGuest: Boolean,
-    settings: GameSettings,
-    onToggleSound: (Boolean) -> Unit,
-    onToggleHaptics: (Boolean) -> Unit,
-    onToggleReduceEffects: (Boolean) -> Unit,
-    onToggleBatterySaver: (Boolean) -> Unit,
-    onToggleNotifications: (Boolean) -> Unit,
-    onToggleAnalyticsConsent: (Boolean) -> Unit,
-    onSelectLanguage: (AppLanguage) -> Unit,
-    onSelectTextSize: (TextSizePreference) -> Unit,
-    onToggleLeftHanded: (Boolean) -> Unit,
-    onToggleReduceFlashes: (Boolean) -> Unit,
-    onToggleHighContrast: (Boolean) -> Unit,
     onSave: (String, HeroClass) -> Unit,
-    onLinkGoogle: () -> Unit,
-    onSignOut: () -> Unit,
+    onOpenSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var nameInput by remember(currentName) { mutableStateOf(currentName) }
@@ -1140,7 +1164,7 @@ private fun HeroProfileDialog(
         onDismissRequest = onDismiss,
         containerColor = ObsidianCard,
         title = {
-            Text(stringResource(R.string.settings_title), color = BrightGold)
+            Text(stringResource(R.string.hero_identity_title), color = BrightGold)
         },
         text = {
             Column(
@@ -1225,193 +1249,23 @@ private fun HeroProfileDialog(
                 }
 
                 HorizontalDivider(color = ObsidianBorder, modifier = Modifier.padding(vertical = 4.dp))
-                Text(stringResource(R.string.settings_preferences_header), style = MaterialTheme.typography.labelLarge, color = ArcaneCyan)
 
-                SettingToggleRow(
-                    label = stringResource(R.string.settings_sound),
-                    checked = settings.soundEnabled,
-                    onCheckedChange = onToggleSound,
-                    testTag = "toggle_sound"
-                )
-                SettingToggleRow(
-                    label = stringResource(R.string.settings_haptics),
-                    checked = settings.hapticsEnabled,
-                    onCheckedChange = onToggleHaptics,
-                    testTag = "toggle_haptics"
-                )
-                SettingToggleRow(
-                    label = stringResource(R.string.settings_reduce_effects),
-                    checked = settings.reduceEffects,
-                    onCheckedChange = onToggleReduceEffects,
-                    testTag = "toggle_reduce_effects"
-                )
-                SettingToggleRow(
-                    label = stringResource(R.string.settings_battery_saver),
-                    checked = settings.batterySaver,
-                    onCheckedChange = onToggleBatterySaver,
-                    testTag = "toggle_battery_saver"
-                )
-                SettingToggleRow(
-                    label = stringResource(R.string.settings_notifications),
-                    checked = settings.notificationsEnabled,
-                    onCheckedChange = onToggleNotifications,
-                    testTag = "toggle_notifications"
-                )
-                SettingToggleRow(
-                    label = stringResource(R.string.settings_analytics),
-                    checked = settings.analyticsConsentGranted,
-                    onCheckedChange = onToggleAnalyticsConsent,
-                    testTag = "toggle_analytics_consent"
-                )
-
-                Text(
-                    text = stringResource(R.string.settings_language_label),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = ArcaneCyan,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-                Row(
+                OutlinedButton(
+                    onClick = onOpenSettings,
+                    border = BorderStroke(1.dp, ArcaneCyan.copy(alpha = 0.7f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .heightIn(min = 48.dp)
+                        .testTag("open_full_settings_button")
                 ) {
-                    val options = listOf(
-                        AppLanguage.AUTO to R.string.language_auto,
-                        AppLanguage.IT to R.string.language_italian,
-                        AppLanguage.EN to R.string.language_english
+                    Icon(
+                        imageVector = Icons.Filled.Settings,
+                        contentDescription = null,
+                        tint = ArcaneCyan,
+                        modifier = Modifier.size(18.dp)
                     )
-                    options.forEach { (lang, labelRes) ->
-                        val isSelected = settings.language == lang
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { onSelectLanguage(lang) },
-                            label = {
-                                Text(
-                                    text = stringResource(labelRes),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = ObsidianElevated,
-                                labelColor = TextSecondary,
-                                selectedContainerColor = BurnishedGold,
-                                selectedLabelColor = ObsidianVoid
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = isSelected,
-                                borderColor = ObsidianBorder,
-                                selectedBorderColor = BrightGold
-                            ),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("language_option_${lang.name.lowercase()}")
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = ObsidianBorder, modifier = Modifier.padding(vertical = 4.dp))
-                Text(
-                    text = stringResource(R.string.settings_accessibility_header),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = ArcaneCyan
-                )
-                Text(
-                    text = stringResource(R.string.settings_text_size),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextPrimary
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val sizeOptions = listOf(
-                        TextSizePreference.SMALL to R.string.text_size_small,
-                        TextSizePreference.NORMAL to R.string.text_size_normal,
-                        TextSizePreference.LARGE to R.string.text_size_large
-                    )
-                    sizeOptions.forEach { (pref, labelRes) ->
-                        val isSelected = settings.textSize == pref
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { onSelectTextSize(pref) },
-                            label = {
-                                Text(
-                                    text = stringResource(labelRes),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = ObsidianElevated,
-                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                selectedContainerColor = BurnishedGold,
-                                selectedLabelColor = ObsidianVoid
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = isSelected,
-                                borderColor = MaterialTheme.colorScheme.outline,
-                                selectedBorderColor = BrightGold
-                            ),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("text_size_option_${pref.name.lowercase()}")
-                        )
-                    }
-                }
-                SettingToggleRow(
-                    label = stringResource(R.string.settings_left_handed),
-                    checked = settings.leftHandedMode,
-                    onCheckedChange = onToggleLeftHanded,
-                    testTag = "toggle_left_handed"
-                )
-                SettingToggleRow(
-                    label = stringResource(R.string.settings_reduce_flashes),
-                    checked = settings.reduceFlashes,
-                    onCheckedChange = onToggleReduceFlashes,
-                    testTag = "toggle_reduce_flashes"
-                )
-                SettingToggleRow(
-                    label = stringResource(R.string.settings_high_contrast),
-                    checked = settings.highContrast,
-                    onCheckedChange = onToggleHighContrast,
-                    testTag = "toggle_high_contrast"
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                if (isGuest) {
-                    GothicButton(
-                        onClick = onLinkGoogle,
-                        containerColor = ArcaneCyan,
-                        contentColor = ObsidianVoid,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("link_google_account_button")
-                    ) {
-                        Icon(Icons.Filled.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.settings_link_google), style = MaterialTheme.typography.labelLarge)
-                    }
-                } else {
-                    OutlinedButton(
-                        onClick = onSignOut,
-                        border = BorderStroke(1.dp, CrimsonBoss.copy(alpha = 0.7f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("sign_out_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = CrimsonBoss, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.settings_sign_out), color = CrimsonBoss)
-                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.hero_open_full_settings), color = ArcaneCyan)
                 }
             }
         },
@@ -1431,38 +1285,4 @@ private fun HeroProfileDialog(
             }
         }
     )
-}
-
-@Composable
-private fun SettingToggleRow(
-    label: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    testTag: String
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = TextPrimary,
-            modifier = Modifier.weight(1f)
-        )
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = ObsidianVoid,
-                checkedTrackColor = BurnishedGold
-            ),
-            modifier = Modifier.testTag(testTag)
-        )
-    }
 }

@@ -476,14 +476,9 @@ class RpgRepository(
             val uid = requireUserId()
             check(uid == userId) { "UID non corrispondente" }
             require(item.id.isNotBlank()) { "ID oggetto non valido" }
-            require(item.upgradeLevel < 999L) { "Livello massimo raggiunto" }
+            require(item.upgradeLevel < RpgGameCatalog.MAX_EQUIPMENT_LEVEL) { "Livello massimo raggiunto" }
 
-            val nextLevel = (item.upgradeLevel + 1L).coerceAtMost(999L)
-            val nextAtk = SafeMath.sanitize(item.atkBonus * 1.25 + 4.0, min = 1.0, max = 1e150)
-            val nextDps = SafeMath.sanitize(item.dpsMultiplierPct * 1.18 + 2.0, min = 1.0, max = 1e150)
-            val nextCrit = (item.critBonusPct + if (nextLevel % 4L == 0L) 1L else 0L).coerceIn(0L, 500L)
-            val nextGoldPct = (item.goldBonusPct + if (item.goldBonusPct > 0L && nextLevel % 2L == 0L) 2L else 0L).coerceIn(0L, 10_000L)
-
+            val upgraded = RpgGameCatalog.nextUpgradedEquipment(item)
             val userRef = db.collection("users").document(uid)
             val itemRef = userRef.collection("equipment").document(item.id)
 
@@ -491,11 +486,11 @@ class RpgRepository(
             batch.update(
                 itemRef,
                 mapOf(
-                    "upgradeLevel" to nextLevel,
-                    "atkBonus" to nextAtk,
-                    "dpsMultiplierPct" to nextDps,
-                    "critBonusPct" to nextCrit,
-                    "goldBonusPct" to nextGoldPct,
+                    "upgradeLevel" to upgraded.upgradeLevel.coerceIn(1L, 999L),
+                    "atkBonus" to SafeMath.sanitize(upgraded.atkBonus, min = 1.0, max = 1e150),
+                    "dpsMultiplierPct" to SafeMath.sanitize(upgraded.dpsMultiplierPct, min = 1.0, max = 1e150),
+                    "critBonusPct" to upgraded.critBonusPct.coerceIn(0L, 500L),
+                    "goldBonusPct" to upgraded.goldBonusPct.coerceIn(0L, 10_000L),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )
@@ -503,6 +498,47 @@ class RpgRepository(
                 userRef,
                 mapOf(
                     "gold" to SafeMath.sanitize(newGold, min = 0.0, max = 1e150),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun empowerEquipment(userId: String, item: EquipmentItem, newGems: Long): Result<Unit> {
+        val path = "users/$userId/equipment/${item.id}"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "UID non corrispondente" }
+            require(item.id.isNotBlank()) { "ID oggetto non valido" }
+            require(item.upgradeLevel < RpgGameCatalog.MAX_EQUIPMENT_LEVEL) { "Livello massimo raggiunto" }
+
+            val empowered = RpgGameCatalog.nextEmpoweredEquipment(item)
+            val userRef = db.collection("users").document(uid)
+            val itemRef = userRef.collection("equipment").document(item.id)
+
+            val batch = db.batch()
+            batch.update(
+                itemRef,
+                mapOf(
+                    "upgradeLevel" to empowered.upgradeLevel.coerceIn(1L, 999L),
+                    "atkBonus" to SafeMath.sanitize(empowered.atkBonus, min = 1.0, max = 1e150),
+                    "dpsMultiplierPct" to SafeMath.sanitize(empowered.dpsMultiplierPct, min = 1.0, max = 1e150),
+                    "critBonusPct" to empowered.critBonusPct.coerceIn(0L, 500L),
+                    "goldBonusPct" to empowered.goldBonusPct.coerceIn(0L, 10_000L),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.update(
+                userRef,
+                mapOf(
+                    "gems" to newGems.coerceIn(0L, 100_000_000L),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )

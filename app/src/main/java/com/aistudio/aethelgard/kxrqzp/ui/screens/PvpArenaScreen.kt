@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.aistudio.aethelgard.kxrqzp.R
 import com.aistudio.aethelgard.kxrqzp.data.local.GameSettings
 import com.aistudio.aethelgard.kxrqzp.data.model.HeroClass
+import com.aistudio.aethelgard.kxrqzp.data.model.MasteryCatalog
 import com.aistudio.aethelgard.kxrqzp.data.model.MissionEngine
 import com.aistudio.aethelgard.kxrqzp.data.model.PvpLeague
 import com.aistudio.aethelgard.kxrqzp.data.model.PvpOpponent
@@ -400,6 +401,20 @@ private fun PvpLobbyView(
                                 color = ArcaneCyan
                             )
                         }
+                    }
+
+                    val shieldSec = MasteryCatalog.pvpStartingShieldSec(data.profile.talents)
+                    val hpBonusPct = ((MasteryCatalog.pvpMaxHpBonusScale(data.profile.talents) - 1.0) * 100.0).toInt()
+                    if (shieldSec > 0f || hpBonusPct > 0) {
+                        Text(
+                            text = stringResource(
+                                R.string.pvp_mastery_ward_fmt,
+                                String.format(java.util.Locale.US, "%.1f", shieldSec),
+                                hpBonusPct
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = EmeraldReady
+                        )
                     }
                 }
             }
