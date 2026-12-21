@@ -112,6 +112,9 @@ class RpgViewModel(
     private val _equipmentMigrationReport = MutableStateFlow<EquipmentMigrationReport?>(null)
     val equipmentMigrationReport: StateFlow<EquipmentMigrationReport?> = _equipmentMigrationReport.asStateFlow()
 
+    private val _stageRescaleReport = MutableStateFlow<StageRescaleReport?>(null)
+    val stageRescaleReport: StateFlow<StageRescaleReport?> = _stageRescaleReport.asStateFlow()
+
     private val isGuest: Boolean = currentUserId == LocalSaveStore.GUEST_USER_ID
 
     private val _tutorialCompleted = MutableStateFlow(false)
@@ -457,10 +460,33 @@ class RpgViewModel(
                 baseCompensated
             }
 
-            val withOffline = applyOfflineEarningsIfEligible(profileAfterEquipMig)
+            val stageRescale = RpgGameCatalog.checkAndRescaleBlockedProfile(
+                profile = profileAfterEquipMig,
+                equipment = equipmentAfterMig,
+                weeklyEvent = currentWeeklyEventType()
+            )
+            val profileAfterRescale = if (stageRescale.wasRescaled) {
+                val statsBefore = RpgGameCatalog.computeStats(profileAfterEquipMig, equipmentAfterMig, currentWeeklyEventType())
+                val statsAfter = RpgGameCatalog.computeStats(stageRescale.updatedProfile, equipmentAfterMig, currentWeeklyEventType())
+                _stageRescaleReport.value = StageRescaleReport(
+                    stageBefore = stageRescale.stageBefore,
+                    stageAfter = stageRescale.stageAfter,
+                    killTimeBeforeSec = stageRescale.killTimeBeforeSec,
+                    killTimeAfterSec = stageRescale.killTimeAfterSec,
+                    gemsGranted = stageRescale.gemsGranted,
+                    shardsGranted = stageRescale.shardsGranted,
+                    powerBefore = statsBefore.totalPower,
+                    powerAfter = statsAfter.totalPower
+                )
+                stageRescale.updatedProfile
+            } else {
+                profileAfterEquipMig
+            }
+
+            val withOffline = applyOfflineEarningsIfEligible(profileAfterRescale)
             _workingProfile.value = withOffline
             hasInitializedProfile = true
-            if (didMigrateTalents || forceEquipEcon || equipMig.itemsAdjusted > 0) {
+            if (didMigrateTalents || forceEquipEcon || equipMig.itemsAdjusted > 0 || stageRescale.wasRescaled) {
                 hasPendingCloudChanges = true
                 persistLocalSnapshot(markDirty = true)
             }
@@ -508,12 +534,34 @@ class RpgViewModel(
                 )
                 val currentLocal = _workingProfile.value
                 if (currentLocal == null) {
-                    val withOffline = applyOfflineEarningsIfEligible(migratedRemote)
+                    val remoteRescale = RpgGameCatalog.checkAndRescaleBlockedProfile(
+                        profile = migratedRemote,
+                        equipment = _equipment.value,
+                        weeklyEvent = currentWeeklyEventType()
+                    )
+                    val safeRemote = if (remoteRescale.wasRescaled) {
+                        val statsBefore = RpgGameCatalog.computeStats(migratedRemote, _equipment.value, currentWeeklyEventType())
+                        val statsAfter = RpgGameCatalog.computeStats(remoteRescale.updatedProfile, _equipment.value, currentWeeklyEventType())
+                        _stageRescaleReport.value = StageRescaleReport(
+                            stageBefore = remoteRescale.stageBefore,
+                            stageAfter = remoteRescale.stageAfter,
+                            killTimeBeforeSec = remoteRescale.killTimeBeforeSec,
+                            killTimeAfterSec = remoteRescale.killTimeAfterSec,
+                            gemsGranted = remoteRescale.gemsGranted,
+                            shardsGranted = remoteRescale.shardsGranted,
+                            powerBefore = statsBefore.totalPower,
+                            powerAfter = statsAfter.totalPower
+                        )
+                        remoteRescale.updatedProfile
+                    } else {
+                        migratedRemote
+                    }
+                    val withOffline = applyOfflineEarningsIfEligible(safeRemote)
                     _workingProfile.value = withOffline
                     hasInitializedProfile = true
-                    _syncStatus.value = if (didMigrateRemote) SyncStatus.LOCAL_PENDING else SyncStatus.SYNCED
-                    persistLocalSnapshot(markDirty = didMigrateRemote)
-                    if (didMigrateRemote) flushProgressToCloud(force = true)
+                    _syncStatus.value = if (didMigrateRemote || remoteRescale.wasRescaled) SyncStatus.LOCAL_PENDING else SyncStatus.SYNCED
+                    persistLocalSnapshot(markDirty = didMigrateRemote || remoteRescale.wasRescaled)
+                    if (didMigrateRemote || remoteRescale.wasRescaled) flushProgressToCloud(force = true)
                     spawnEnemyForStage(withOffline.stage, withOffline.prestigeCount, farmingMode = false)
                     refreshDailyEventState()
                     startCombatLoop()
@@ -527,17 +575,43 @@ class RpgViewModel(
                     } else {
                         merged
                     }
-                    _workingProfile.value = safeMerged
+                    val resolvedRescale = RpgGameCatalog.checkAndRescaleBlockedProfile(
+                        profile = safeMerged,
+                        equipment = _equipment.value,
+                        weeklyEvent = currentWeeklyEventType()
+                    )
+                    val finalMerged = if (resolvedRescale.wasRescaled) {
+                        val statsBefore = RpgGameCatalog.computeStats(safeMerged, _equipment.value, currentWeeklyEventType())
+                        val statsAfter = RpgGameCatalog.computeStats(resolvedRescale.updatedProfile, _equipment.value, currentWeeklyEventType())
+                        _stageRescaleReport.value = StageRescaleReport(
+                            stageBefore = resolvedRescale.stageBefore,
+                            stageAfter = resolvedRescale.stageAfter,
+                            killTimeBeforeSec = resolvedRescale.killTimeBeforeSec,
+                            killTimeAfterSec = resolvedRescale.killTimeAfterSec,
+                            gemsGranted = resolvedRescale.gemsGranted,
+                            shardsGranted = resolvedRescale.shardsGranted,
+                            powerBefore = statsBefore.totalPower,
+                            powerAfter = statsAfter.totalPower
+                        )
+                        resolvedRescale.updatedProfile
+                    } else {
+                        safeMerged
+                    }
+                    _workingProfile.value = finalMerged
+                    if (resolvedRescale.wasRescaled) {
+                        spawnEnemyForStage(finalMerged.stage, finalMerged.prestigeCount, farmingMode = false)
+                    }
                     if (pendingLocalMigratedItems.isNotEmpty()) {
                         repository.syncMigratedEquipment(
                             userId = currentUserId,
                             changedItems = pendingLocalMigratedItems,
-                            newGems = safeMerged.gems,
-                            newAstralShards = safeMerged.astralShards
+                            newGems = finalMerged.gems,
+                            newAstralShards = finalMerged.astralShards
                         )
                     }
-                    persistLocalSnapshot(markDirty = localWon || didMigrateRemote || pendingLocalMigratedItems.isNotEmpty() || hasPendingCloudChanges)
-                    if (localWon || didMigrateRemote || pendingLocalMigratedItems.isNotEmpty() || hasPendingCloudChanges) {
+                    val shouldSaveAndSync = localWon || didMigrateRemote || pendingLocalMigratedItems.isNotEmpty() || hasPendingCloudChanges || resolvedRescale.wasRescaled
+                    persistLocalSnapshot(markDirty = shouldSaveAndSync)
+                    if (shouldSaveAndSync) {
                         flushProgressToCloud(force = true)
                     } else {
                         _syncStatus.value = SyncStatus.SYNCED
@@ -681,6 +755,12 @@ class RpgViewModel(
 
     fun dismissEquipmentMigrationReport() {
         _equipmentMigrationReport.value = null
+    }
+
+    fun dismissStageRescaleReport() {
+        _stageRescaleReport.value = null
+        persistLocalSnapshot(markDirty = true)
+        flushProgressToCloud(force = true)
     }
 
     private fun refreshDailyEventState() {
@@ -3101,8 +3181,33 @@ class RpgViewModel(
         if (success) {
             val loaded = localSaveStore.load(currentUserId)
             if (loaded != null) {
-                _workingProfile.value = loaded.profile
+                val stageRescale = RpgGameCatalog.checkAndRescaleBlockedProfile(
+                    profile = loaded.profile,
+                    equipment = loaded.equipment
+                )
+                val finalProfile = if (stageRescale.wasRescaled) {
+                    val statsBefore = RpgGameCatalog.computeStats(loaded.profile, loaded.equipment)
+                    val statsAfter = RpgGameCatalog.computeStats(stageRescale.updatedProfile, loaded.equipment)
+                    _stageRescaleReport.value = StageRescaleReport(
+                        stageBefore = stageRescale.stageBefore,
+                        stageAfter = stageRescale.stageAfter,
+                        killTimeBeforeSec = stageRescale.killTimeBeforeSec,
+                        killTimeAfterSec = stageRescale.killTimeAfterSec,
+                        gemsGranted = stageRescale.gemsGranted,
+                        shardsGranted = stageRescale.shardsGranted,
+                        powerBefore = statsBefore.totalPower,
+                        powerAfter = statsAfter.totalPower
+                    )
+                    hasPendingCloudChanges = true
+                    stageRescale.updatedProfile
+                } else {
+                    loaded.profile
+                }
+                _workingProfile.value = finalProfile
                 _equipment.value = loaded.equipment
+                spawnEnemyForStage(finalProfile.stage, finalProfile.prestigeCount, farmingMode = false)
+                persistLocalSnapshot(markDirty = true)
+                flushProgressToCloud(force = true)
                 _toastEvents.tryEmit(vmString(R.string.toast_backup_imported, fallback = "Salvataggio importato con successo!"))
             }
         }

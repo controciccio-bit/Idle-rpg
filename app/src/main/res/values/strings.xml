@@ -1019,4 +1019,12 @@
     <string name="settings_import_backup">Importa Salvataggio (Incolla JSON)</string>
     <string name="toast_backup_exported">Salvataggio copiato negli appunti con successo!</string>
     <string name="toast_backup_imported">Salvataggio importato con successo!</string>
+    <string name="stage_rescale_title">Ribilanciamento Ritmo di Gioco</string>
+    <string name="stage_rescale_body">Il tuo profilo era bloccato su uno stage non giocabile (tempo di abbattimento nemico &gt; 60s). Lo stage e stato ricalibrato per garantire un combattimento fluido (3-8s) con la tua build attuale.</string>
+    <string name="stage_rescale_stage_fmt">Stage: da %1$d a %2$d</string>
+    <string name="stage_rescale_ttk_fmt">Tempo abbattimento nemico: da %1$s a %2$s</string>
+    <string name="stage_rescale_comp_fmt">Compensazione ricevuta: +%1$d Gemme, +%2$s Frammenti</string>
+    <string name="stage_rescale_power_fmt">Potenza in classifica: %1$s -&gt; %2$s (allineata)</string>
+    <string name="stage_rescale_preserved_note">Valute, Prestigio, Maestrie, Equipaggiamento, Forgia e Missioni conservati al 100%.</string>
+    <string name="stage_rescale_confirm">Continua a Giocare</string>
 </resources>

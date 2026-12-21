@@ -2,6 +2,7 @@ package com.aistudio.aethelgard.kxrqzp.ui.screens
 
 import android.Manifest
 import android.os.Build
+import java.util.Locale
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -144,6 +145,7 @@ import com.aistudio.aethelgard.kxrqzp.ui.theme.TextSecondary
 import com.aistudio.aethelgard.kxrqzp.ui.viewmodel.EquipmentMigrationReport
 import com.aistudio.aethelgard.kxrqzp.ui.viewmodel.OfflineEarningsReport
 import com.aistudio.aethelgard.kxrqzp.ui.viewmodel.RpgViewModel
+import com.aistudio.aethelgard.kxrqzp.ui.viewmodel.StageRescaleReport
 import com.aistudio.aethelgard.kxrqzp.ui.viewmodel.UiState
 import com.google.firebase.firestore.FirebaseFirestore
 
@@ -229,6 +231,7 @@ fun AethelgardApp(
     val pvpBattleState by viewModel.pvpBattleState.collectAsStateWithLifecycle()
     val offlineReport by viewModel.offlineReport.collectAsStateWithLifecycle()
     val equipmentMigrationReport by viewModel.equipmentMigrationReport.collectAsStateWithLifecycle()
+    val stageRescaleReport by viewModel.stageRescaleReport.collectAsStateWithLifecycle()
     var isAppInForeground by remember { mutableStateOf(true) }
     var openMissionsSignal by remember { mutableLongStateOf(0L) }
 
@@ -518,6 +521,13 @@ fun AethelgardApp(
                 EquipmentMigrationDialog(
                     report = mig,
                     onDismiss = { viewModel.dismissEquipmentMigrationReport() }
+                )
+            }
+
+            stageRescaleReport?.let { rescale ->
+                StageRescaleDialog(
+                    report = rescale,
+                    onDismiss = { viewModel.dismissStageRescaleReport() }
                 )
             }
 
@@ -1312,6 +1322,101 @@ private fun EquipmentMigrationDialog(
                 modifier = Modifier.testTag("dismiss_migration_report_button")
             ) {
                 Text(stringResource(R.string.migration_equip_cta), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    )
+}
+
+private fun formatDurationCompact(seconds: Double): String {
+    if (seconds.isNaN() || seconds.isInfinite() || seconds >= 1_000.0) {
+        return "${RpgGameCatalog.formatCompactNumber(seconds)}s"
+    }
+    return String.format(Locale.US, "%.1fs", seconds.coerceAtLeast(0.0))
+}
+
+@Composable
+private fun StageRescaleDialog(
+    report: StageRescaleReport,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ObsidianCard,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.testTag("stage_rescale_dialog"),
+        title = {
+            Text(stringResource(R.string.stage_rescale_title), color = BrightGold)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.stage_rescale_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextPrimary
+                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = ObsidianElevated,
+                    border = BorderStroke(1.dp, BurnishedGold.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            stringResource(
+                                R.string.stage_rescale_stage_fmt,
+                                report.stageBefore,
+                                report.stageAfter
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextPrimary
+                        )
+                        Text(
+                            stringResource(
+                                R.string.stage_rescale_ttk_fmt,
+                                formatDurationCompact(report.killTimeBeforeSec),
+                                formatDurationCompact(report.killTimeAfterSec)
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = EmeraldReady
+                        )
+                        Text(
+                            stringResource(
+                                R.string.stage_rescale_comp_fmt,
+                                report.gemsGranted,
+                                RpgGameCatalog.formatCompactNumber(report.shardsGranted)
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = ArcaneCyan
+                        )
+                        Text(
+                            stringResource(
+                                R.string.stage_rescale_power_fmt,
+                                RpgGameCatalog.formatCompactNumber(report.powerBefore),
+                                RpgGameCatalog.formatCompactNumber(report.powerAfter)
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary
+                        )
+                        Text(
+                            stringResource(R.string.stage_rescale_preserved_note),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = EmeraldReady
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            GothicButton(
+                onClick = onDismiss,
+                containerColor = BurnishedGold,
+                contentColor = ObsidianVoid,
+                modifier = Modifier.testTag("dismiss_stage_rescale_button")
+            ) {
+                Text(stringResource(R.string.stage_rescale_confirm), style = MaterialTheme.typography.labelLarge)
             }
         }
     )

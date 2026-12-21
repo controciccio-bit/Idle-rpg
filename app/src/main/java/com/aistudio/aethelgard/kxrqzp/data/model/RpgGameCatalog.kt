@@ -135,6 +135,27 @@ data class EquipmentMigrationResult(
     val floorShardsGranted: Double = 0.0
 )
 
+data class StageRescaleResult(
+    val wasRescaled: Boolean,
+    val stageBefore: Long,
+    val stageAfter: Long,
+    val killTimeBeforeSec: Double,
+    val killTimeAfterSec: Double,
+    val gemsGranted: Long,
+    val shardsGranted: Double,
+    val updatedProfile: PlayerProfile
+)
+
+data class PacingAuditResult(
+    val stage: Long,
+    val normalEnemyHp: Double,
+    val adequateDps: Double,
+    val estimatedKillTimeSec: Double,
+    val isTargetPaced: Boolean,
+    val isPlayable: Boolean,
+    val warningMessage: String? = null
+)
+
 data class BulkPurchaseQuote(
     val levelsToBuy: Int,
     val targetLevel: Long,
@@ -522,6 +543,16 @@ object RpgGameCatalog {
         return pool[(seed % pool.size).toInt()]
     }
 
+    fun normalEnemyHpForStage(stage: Long): Double {
+        val safeStage = stage.coerceAtLeast(1L)
+        val effectiveStageExp = (safeStage - 1L).coerceAtMost(3_900L).toDouble()
+        val extraStages = (safeStage - 3_901L).coerceAtLeast(0L).toDouble()
+        return SafeMath.sanitize(
+            380.0 * 1.153.pow(effectiveStageExp) * 1.015.pow(extraStages),
+            min = 250.0
+        )
+    }
+
     fun enemyForStage(stage: Long, prestigeCount: Long = 0L): EnemyTemplate {
         val safeStage = stage.coerceAtLeast(1L)
         val biome = biomeForStage(safeStage)
@@ -534,10 +565,7 @@ object RpgGameCatalog {
         // targeting 3–8s normal kills and 20–45s boss kills (with skills) across all stages.
         val effectiveStageExp = (safeStage - 1L).coerceAtMost(3_900L).toDouble()
         val extraStages = (safeStage - 3_901L).coerceAtLeast(0L).toDouble()
-        val baseHp = SafeMath.sanitize(
-            380.0 * 1.153.pow(effectiveStageExp) * 1.015.pow(extraStages),
-            min = 250.0
-        )
+        val baseHp = normalEnemyHpForStage(safeStage)
         val baseGold = SafeMath.sanitize(
             18.0 * 1.140.pow(effectiveStageExp) * 1.010.pow(extraStages),
             min = 12.0
@@ -1017,6 +1045,157 @@ object RpgGameCatalog {
         // Each uninvested/lifetime shard adds +0.35 to shardMultiplier (1.0 + totalShards * 0.35)
         val extraShardsRaw = ceil((currentShardMult * (neededMult - 1.0)) / 0.35)
         return SafeMath.sanitize(extraShardsRaw, min = 0.0, max = 150.0)
+    }
+
+    fun calculateEffectiveCombatDps(
+        tapDamage: Double,
+        partyDps: Double,
+        critChancePct: Double = 0.0,
+        critMultiplier: Double = 1.0,
+        tapsPerSec: Double = 2.0
+    ): Double {
+        val safeCritChance = (critChancePct / 100.0).coerceIn(0.0, 1.0)
+        val safeCritMult = critMultiplier.coerceAtLeast(1.0)
+        val critFactor = 1.0 + safeCritChance * (safeCritMult - 1.0)
+        val effectiveTapDps = tapDamage.coerceAtLeast(0.0) * tapsPerSec.coerceAtLeast(0.0) * critFactor
+        return SafeMath.sanitize(partyDps.coerceAtLeast(0.0) + effectiveTapDps, min = 1.0)
+    }
+
+    fun calculateEffectiveCombatDps(stats: ComputedStats, tapsPerSec: Double = 2.0): Double =
+        calculateEffectiveCombatDps(
+            tapDamage = stats.tapDamage,
+            partyDps = stats.partyDps,
+            critChancePct = stats.critChancePct,
+            critMultiplier = stats.critMultiplier,
+            tapsPerSec = tapsPerSec
+        )
+
+    fun estimateNormalEnemyKillTime(
+        stage: Long,
+        effectiveDps: Double
+    ): Double {
+        val enemyHp = normalEnemyHpForStage(stage)
+        val safeDps = effectiveDps.coerceAtLeast(1.0)
+        return SafeMath.sanitize(enemyHp / safeDps, min = 0.001)
+    }
+
+    fun findHighestPlayableStage(
+        currentStage: Long,
+        effectiveDps: Double,
+        minTtkSec: Double = 3.0,
+        maxTtkSec: Double = 8.0
+    ): Long {
+        val safeDps = effectiveDps.coerceAtLeast(1.0)
+        val maxSafeStage = currentStage.coerceAtLeast(1L)
+
+        val targetHp = maxTtkSec * safeDps
+        val ln1153 = kotlin.math.ln(1.153)
+        val rawStage = if (targetHp > 380.0) {
+            floor(1.0 + kotlin.math.ln(targetHp / 380.0) / ln1153).toLong()
+        } else {
+            1L
+        }
+        val approxStage = rawStage.coerceIn(1L, maxSafeStage)
+
+        var candidate = approxStage
+        while (candidate < maxSafeStage && estimateNormalEnemyKillTime(candidate + 1L, safeDps) <= maxTtkSec) {
+            candidate++
+        }
+        while (candidate > 1L && estimateNormalEnemyKillTime(candidate, safeDps) > maxTtkSec) {
+            candidate--
+        }
+        return candidate.coerceIn(1L, maxSafeStage)
+    }
+
+    fun checkAndRescaleBlockedProfile(
+        profile: PlayerProfile,
+        stats: ComputedStats
+    ): StageRescaleResult {
+        val effectiveDps = calculateEffectiveCombatDps(stats)
+        val currentTtk = estimateNormalEnemyKillTime(profile.stage, effectiveDps)
+
+        if (currentTtk <= 60.0) {
+            return StageRescaleResult(
+                wasRescaled = false,
+                stageBefore = profile.stage,
+                stageAfter = profile.stage,
+                killTimeBeforeSec = currentTtk,
+                killTimeAfterSec = currentTtk,
+                gemsGranted = 0L,
+                shardsGranted = 0.0,
+                updatedProfile = profile
+            )
+        }
+
+        val targetStage = findHighestPlayableStage(profile.stage, effectiveDps)
+        val newTtk = estimateNormalEnemyKillTime(targetStage, effectiveDps)
+        val lostStages = (profile.stage - targetStage).coerceAtLeast(0L)
+
+        val gemsGranted = lostStages * 1L
+        val shardsGranted = lostStages * 2.0
+
+        val rescaledProfile = profile.copy(
+            stage = targetStage,
+            maxStage = targetStage,
+            gems = (profile.gems + gemsGranted).coerceIn(0L, 100_000_000L),
+            astralShards = SafeMath.sanitize(profile.astralShards + shardsGranted)
+        )
+
+        return StageRescaleResult(
+            wasRescaled = true,
+            stageBefore = profile.stage,
+            stageAfter = targetStage,
+            killTimeBeforeSec = currentTtk,
+            killTimeAfterSec = newTtk,
+            gemsGranted = gemsGranted,
+            shardsGranted = shardsGranted,
+            updatedProfile = rescaledProfile
+        )
+    }
+
+    fun checkAndRescaleBlockedProfile(
+        profile: PlayerProfile,
+        equipment: List<EquipmentItem>,
+        weeklyEvent: WeeklyEventType? = null
+    ): StageRescaleResult {
+        val stats = computeStats(profile, equipment, weeklyEvent)
+        return checkAndRescaleBlockedProfile(profile, stats)
+    }
+
+    fun auditStagePacing(
+        stage: Long,
+        adequateDps: Double,
+        minTargetSec: Double = 3.0,
+        maxTargetSec: Double = 8.0,
+        maxAllowedSec: Double = 60.0
+    ): PacingAuditResult {
+        val safeStage = stage.coerceAtLeast(1L)
+        val hp = normalEnemyHpForStage(safeStage)
+        val ttk = estimateNormalEnemyKillTime(safeStage, adequateDps)
+        val isTarget = ttk in minTargetSec..maxTargetSec
+        val isPlayable = ttk <= maxAllowedSec
+        val warning = when {
+            ttk > maxAllowedSec -> "CRITICO: Stage $safeStage TTK ${formatCompactNumber(ttk)}s supera il blocco di ${maxAllowedSec}s."
+            ttk > maxTargetSec -> "ATTENZIONE: Stage $safeStage TTK ${formatCompactNumber(ttk)}s supera il target di ${maxTargetSec}s."
+            ttk < minTargetSec -> "INFORMATIVO: Stage $safeStage TTK ${formatCompactNumber(ttk)}s inferiore al minimo di ${minTargetSec}s."
+            else -> null
+        }
+        return PacingAuditResult(
+            stage = safeStage,
+            normalEnemyHp = hp,
+            adequateDps = adequateDps,
+            estimatedKillTimeSec = ttk,
+            isTargetPaced = isTarget,
+            isPlayable = isPlayable,
+            warningMessage = warning
+        )
+    }
+
+    fun auditReachableStagesPacing(
+        sampleStages: List<Long>,
+        dpsEstimator: (Long) -> Double
+    ): List<PacingAuditResult> {
+        return sampleStages.map { s -> auditStagePacing(s, dpsEstimator(s)) }
     }
 
     const val MAX_INVENTORY_SIZE = 60

@@ -85,6 +85,17 @@ data class EquipmentMigrationReport(
     val powerAfter: Double
 )
 
+data class StageRescaleReport(
+    val stageBefore: Long,
+    val stageAfter: Long,
+    val killTimeBeforeSec: Double,
+    val killTimeAfterSec: Double,
+    val gemsGranted: Long,
+    val shardsGranted: Double,
+    val powerBefore: Double,
+    val powerAfter: Double
+)
+
 data class EquipBestReport(
     val changes: List<EquipBestChange>
 )
